@@ -129,6 +129,8 @@ pager next advances overview -> installation; drawer present; zero page errors.
 
 ## Log
 
+- L15: After the base commit, the user proposed a desktop arrangement probe: a full-viewport-height sidebar and complete collapse leaving only an expand icon, captured as interactive artboard `04-full-height-sidebar.html` in the `design/reader-tone/` study. The user approved the desktop behavior via a canvas comment (y28hybiw) but rejected it at phone width; the artboard scopes the arrangement to >860px and keeps the current mobile reader behavior (no sidebar, full-width bar, TOC drawer) below that width. Implementation decision pending: it would retire the full-width-header constraint on desktop.
+
 - L1: Additional output formats beyond PDF and EPUB were requested for evaluation (Kindle, HTML with simulated page-turning or a compiled docs site).
 - L2: Kindle was discarded after the pros/cons analysis.
 - L3: Section navigation replaced simulated pagination by decision.

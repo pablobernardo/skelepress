@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "y28hybiw",
+      "file": "04-full-height-sidebar.html",
+      "selector": "#app > nav",
+      "excerpt": "‹ Hide contents Skelepress The Pandoc toolkit manual Maintainer handbook November 2026 CONTENTS Introduction Installation The configuration contract Schema overview Contract versioning Rendering PDF Rendering EPUB Rendering HTML The bookkit tool Language catalogs Migration guides",
+      "comment": "en el modo movil queda raro este formato que propones, aunque lo que propones para escritorio me gusta",
+      "createdAt": "2026-11-29T22:05:02.619Z",
+      "status": "resolved",
+      "sentAt": "2026-11-29T22:05:02.655Z",
+      "resolvedAt": "2026-11-29T22:05:21.940Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "resolution": "Scoped the full-height/complete-collapse proposal to desktop (>860px); at phone width the artboard restores the current reader behavior — no sidebar, full-width bar with search, TOC drawer inside the content."
+    },
+    {
+      "id": "zeh9z7qt",
+      "file": "04-full-height-sidebar.html",
+      "selector": "#TOC-drawer",
+      "excerpt": "Introduction Installation The configuration contract Rendering PDF Rendering EPUB Rendering HTML The bookkit tool Language catalogs Migration guides",
+      "comment": "en el formato oscuro estos enlaces se ven mal en ese tono de azul sobre el fondo oscuro",
+      "createdAt": "2026-11-29T22:06:54.577Z",
+      "status": "resolved",
+      "sentAt": "2026-11-29T22:06:54.612Z",
+      "resolvedAt": "2026-11-29T22:07:20.038Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "resolution": "Drawer links were falling to the browser default blue because the artboard lacked the reader's generic anchor rule; added a { color: var(--accent); } as in templates/reader.html, so dark mode shows the palette accent (#8fb4e8 on dark) instead of UA blue."
+    },
+    {
+      "id": "3s6ghldw",
+      "file": "04-full-height-sidebar.html",
+      "selector": "#app > div > header:nth-of-type(1)",
+      "excerpt": "◐",
+      "comment": "recomiendas añadir algo más al principio del header antes de la caja del buscador o así limpio queda mejor, que opinas?",
+      "createdAt": "2026-11-29T22:10:54.683Z",
+      "status": "resolved",
+      "sentAt": "2026-11-29T22:10:54.718Z",
+      "resolvedAt": "2026-11-29T22:11:14.977Z",
+      "resolution": "Recommended keeping the bar start clean: book title duplicates the sidebar masthead, a chapter breadcrumb duplicates the sticky content-title, and a second toggle would duplicate the sidebar control; the free left space reads as the stable tool-dock pattern, and the collapsed state already has the expand icon as anchor. Artboard unchanged — it shows the recommended state."
+    }
+  ]
+}

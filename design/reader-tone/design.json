@@ -3,8 +3,33 @@
   "brief": "Compare tonal separation options between the sidebar and the central content column of the skelepress HTML reader, in both light and dark themes. Baseline is the current v3.6.0 design with a single --paper surface.",
   "feature": "odd/tasks/html-output.md",
   "artboards": [
-    { "file": "01-baseline-flat.html", "title": "Baseline — flat paper", "tradeoff": "Faithful current design: one surface everywhere, sidebar separated only by the 1px rule; zero risk, misses the cheapest hierarchy gain", "width": 1440, "height": 900 },
-    { "file": "02-tinted-page.html", "title": "Option A — tinted desk", "tradeoff": "Sidebar and chrome recede while content keeps the paper metaphor (matches the stacked-sheets direction); requires a new derived hover token for the TOC", "width": 1440, "height": 900 },
-    { "file": "03-tinted-content.html", "title": "Option B — tinted sheet", "tradeoff": "More local change with the sidebar untouched, but it inverts the paper metaphor and the light-theme range is nearly invisible at low tint", "width": 1440, "height": 900 }
+    {
+      "file": "01-baseline-flat.html",
+      "title": "Baseline \u2014 flat paper",
+      "tradeoff": "Faithful current design: one surface everywhere, sidebar separated only by the 1px rule; zero risk, misses the cheapest hierarchy gain",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-tinted-page.html",
+      "title": "Option A \u2014 tinted desk",
+      "tradeoff": "Sidebar and chrome recede while content keeps the paper metaphor (matches the stacked-sheets direction); requires a new derived hover token for the TOC",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-tinted-content.html",
+      "title": "Option B \u2014 tinted sheet",
+      "tradeoff": "More local change with the sidebar untouched, but it inverts the paper metaphor and the light-theme range is nearly invisible at low tint",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-full-height-sidebar.html",
+      "title": "Candidate \u2014 full-height sidebar, complete collapse",
+      "tradeoff": "User-direction probe, desktop (>860px) only: the sidebar spans the full viewport height and hides entirely, leaving only an expand icon in the bar; at phone width the current mobile reader behavior is kept unchanged",
+      "width": 1440,
+      "height": 900
+    }
   ]
 }
