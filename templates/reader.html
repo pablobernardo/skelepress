@@ -13,6 +13,8 @@ $if(subtitle)$<meta name="description" content="$subtitle$">$endif$
 :root {
   --ink: #1f2933;
   --paper: #fdfdfc;
+  --page-bg: #f3f5f8;
+  --toc-hover: #e7ecf2;
   --accent: #35619c;
   --rule: #d9d9d4;
   --code-bg: #f4f4f0;
@@ -27,6 +29,8 @@ $if(subtitle)$<meta name="description" content="$subtitle$">$endif$
   :root:not([data-theme="light"]) {
     --ink: #d5d9dd;
     --paper: #14181c;
+    --page-bg: #101418;
+    --toc-hover: #1f262c;
     --accent: #8fb4e8;
     --rule: #2c3238;
     --code-bg: #1c2126;
@@ -36,6 +40,8 @@ $if(subtitle)$<meta name="description" content="$subtitle$">$endif$
 html[data-theme="dark"] {
   --ink: #d5d9dd;
   --paper: #14181c;
+  --page-bg: #101418;
+  --toc-hover: #1f262c;
   --accent: #8fb4e8;
   --rule: #2c3238;
   --code-bg: #1c2126;
@@ -44,7 +50,7 @@ html[data-theme="dark"] {
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--page-bg);
   color: var(--ink);
   font: 16px/1.65 var(--text-font);
 }
@@ -75,21 +81,21 @@ body {
 #TOC ul { list-style: none; margin: 0; padding: 0; }
 #TOC ul ul { padding-left: .9em; }
 #TOC a { display: block; padding: .18rem .45rem; border-radius: 4px; color: inherit; text-decoration: none; }
-#TOC a:hover { background: var(--code-bg); }
-#TOC li.toc-active > a { background: var(--code-bg); color: var(--accent); font-weight: 600; }
+#TOC a:hover { background: var(--toc-hover); }
+#TOC li.toc-active > a { background: var(--toc-hover); color: var(--accent); font-weight: 600; }
 /* Reading bar: search and theme live above the content, in the column the
    reader is actually in, so they survive the narrow-screen sidebar fold. */
-.content { min-width: 0; }
+.content { min-width: 0; background: var(--paper); }
 .content > main, .content > .content-title { max-width: 56rem; margin: 0 auto; }
 .no-sidebar .content > main, .no-sidebar .content > .content-title { max-width: 66rem; }
 .reader-bar {
   position: sticky; top: 0; z-index: 5;
   display: flex; gap: .6rem; align-items: center;
   padding: .7rem 1.25rem;
-  background: var(--paper);
+  background: var(--page-bg);
   border-bottom: 1px solid var(--rule);
 }
-.search { position: relative; flex: 1; }
+.search { position: relative; flex: 1; max-width: 30rem; margin-left: auto; }
 .search input {
   width: 100%; box-sizing: border-box;
   padding: .4rem .6rem;
