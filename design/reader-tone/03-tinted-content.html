@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Reader tone — option B: tinted sheet (content column stands out)</title>
+<style>
+/* Artboard: Option B. The content column itself changes tone (the sheet);
+   sidebar, header and page keep --paper. Sticky occluders (reader bar is
+   page-level; the content title) take the content tone to avoid seams. */
+* { box-sizing: border-box; }
+:root {
+  --ink: #1f2933;
+  --paper: #fdfdfc;
+  --accent: #35619c;
+  --rule: #d9d9d4;
+  --code-bg: #f4f4f0;
+  /* tuned by the slider */
+  --sheet: #ffffff;
+  --ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-font: Georgia, "Times New Roman", serif;
+  --code-font: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+html[data-theme="dark"] {
+  --ink: #d5d9dd;
+  --paper: #14181c;
+  --accent: #8fb4e8;
+  --rule: #2c3238;
+  --code-bg: #1c2126;
+  --sheet: #1b2128;
+}
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.65 var(--text-font); }
+
+.reader-bar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; gap: .6rem; align-items: center;
+  height: 3rem; padding: 0 1.25rem;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--ui-font);
+}
+.reader-bar button, .reader-bar .credit {
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper); color: var(--ink);
+  font: .78rem var(--ui-font); padding: .4rem .7rem; cursor: pointer;
+}
+.reader-bar button:hover { background: var(--code-bg); }
+.reader-bar button:focus-visible, .search input:focus-visible, .panel input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search { flex: 1; }
+.search input {
+  width: 100%; padding: .4rem .6rem;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper); color: var(--ink); font: .85rem var(--ui-font);
+}
+.reader-bar .icon-btn { padding: .4rem .55rem; }
+.credit { color: var(--ink); opacity: .6; text-decoration: none; display: inline-flex; }
+
+.layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 3rem); }
+.sidebar {
+  position: sticky; top: 3rem; max-height: 100vh; overflow-y: auto;
+  padding: 1.4rem 1rem 3rem;
+  font-family: var(--ui-font); font-size: .85rem;
+  background: var(--paper);
+  border-right: 1px solid var(--rule);
+}
+.masthead .title { font-size: 1rem; font-weight: 700; margin: 0 0 .15rem; }
+.masthead .subtitle { font-size: .8rem; color: var(--accent); margin: 0 0 .3rem; }
+.masthead .author, .masthead .date { font-size: .75rem; color: var(--ink); opacity: .75; margin: 0; }
+.toc-title { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: 1rem 0 .4rem; }
+#TOC ul { list-style: none; margin: 0; padding: 0; }
+#TOC ul ul { padding-left: .9em; }
+#TOC a { display: block; padding: .18rem .45rem; border-radius: 4px; color: inherit; text-decoration: none; }
+#TOC a:hover { background: var(--code-bg); }
+#TOC li.toc-active > a { background: var(--code-bg); color: var(--accent); font-weight: 600; }
+
+/* the sheet: the content column changes tone */
+.content { min-width: 0; background: var(--sheet); border-left: 1px solid var(--rule); }
+.content > main, .content-title { max-width: 56rem; margin: 0 auto; }
+.content-title {
+  position: sticky; top: 3.15rem; z-index: 4;
+  padding: .85rem 1.25rem .6rem; background: var(--sheet); text-align: center;
+  font-family: var(--ui-font);
+}
+.content-title .ct-title { font-weight: 700; font-size: .95rem; display: block; }
+.content-title .ct-subtitle { font-size: .75rem; color: var(--accent); display: block; }
+main { padding: 1.5rem 1.25rem 4rem; }
+main h1 { font: 1.25rem/1.25 var(--ui-font); margin: 0 0 .6rem; }
+main h2 { font: 1rem/1.3 var(--ui-font); margin: 1.6rem 0 .4rem; }
+main p { margin: .6rem 0; }
+code { font-family: var(--code-font); font-size: .88em; background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--rule); opacity: .82; }
+table { width: 100%; border-collapse: collapse; font-family: var(--ui-font); font-size: .92em; }
+th, td { border: 1px solid var(--rule); padding: .45rem .6rem; text-align: left; }
+thead { background: var(--code-bg); }
+
+.panel {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 20;
+  max-width: 21rem; padding: .8rem 1rem;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  font: .8rem/1.4 var(--ui-font);
+}
+.panel h2 { margin: 0 0 .3rem; font-size: .8rem; }
+.panel p { margin: .3rem 0 0; opacity: .8; }
+.panel .values { font-family: var(--code-font); font-size: .72rem; opacity: .9; }
+.panel label { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; }
+.panel input[type="range"] { flex: 1; }
+.panel .copy { margin-top: .5rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); color: var(--ink); font: .75rem var(--ui-font); padding: .3rem .6rem; cursor: pointer; }
+.panel .copy:hover { background: var(--code-bg); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="reader-bar">
+  <button type="button" aria-label="Show or hide the side contents panel">‹</button>
+  <div class="search"><input type="search" placeholder="Search chapters…" aria-label="Search chapters"></div>
+  <button type="button" class="icon-btn" aria-label="Switch between chapter view and full view">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="4.5" y="1.5" width="9" height="11.5" rx="1"/>
+      <rect x="2.5" y="4" width="9" height="11.5" rx="1"/>
+      <rect x="0.5" y="6.5" width="9" height="11.5" rx="1"/>
+    </svg>
+  </button>
+  <button type="button" class="icon-btn theme-toggle" aria-label="Toggle dark mode" title="Toggle light or dark">◐</button>
+  <a class="credit" href="#" aria-label="Generated with Skelepress">
+    <svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+    </svg>
+  </a>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Table of contents">
+    <div class="masthead">
+      <p class="title">Skelepress</p>
+      <p class="subtitle">The Pandoc toolkit manual</p>
+      <p class="author">Maintainer handbook</p>
+      <p class="date">November 2026</p>
+    </div>
+    <p class="toc-title">Contents</p>
+    <div id="TOC">
+      <ul>
+        <li><a href="#">Introduction</a></li>
+        <li><a href="#">Installation</a></li>
+        <li class="toc-active"><a href="#">The configuration contract</a>
+          <ul>
+            <li><a href="#">Schema overview</a></li>
+            <li><a href="#">Contract versioning</a></li>
+          </ul>
+        </li>
+        <li><a href="#">Rendering PDF</a></li>
+        <li><a href="#">Rendering EPUB</a></li>
+        <li><a href="#">Rendering HTML</a></li>
+        <li><a href="#">The bookkit tool</a></li>
+        <li><a href="#">Language catalogs</a></li>
+        <li><a href="#">Migration guides</a></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="content">
+    <header class="content-title">
+      <span class="ct-title">The configuration contract</span>
+      <span class="ct-subtitle">The Pandoc toolkit manual</span>
+    </header>
+    <main>
+      <h1>The configuration contract</h1>
+      <p>Every consuming repository describes its book in a single
+         <code>skelepress.config.yaml</code> file. The schema
+         <code>schemas/skelepress-config.schema.json</code> is the single source of
+         truth: it lists the sections and the required fields, and it is what the
+         validator applies before anything reaches the renderer.</p>
+      <h2>Schema overview</h2>
+      <p>The validator implements an explicit JSON Schema subset, so a configuration
+         that fails validation never renders. A minimal book declares its sources
+         and its output formats:</p>
+      <pre><code>version: 1
+book:
+  title: Field Manual
+  sources:
+    - chapters/01-intro.md
+    - chapters/02-setup.md
+  formats: [pdf, epub, html]</code></pre>
+      <h2>Contract versioning</h2>
+      <p>The contract version is independent of the toolkit version. Breaking
+         changes in the CLI, the schema, or default behaviour require a major
+         toolkit release, a migration guide, and updated examples.</p>
+      <table>
+        <thead><tr><th>Contract version</th><th>Toolkit line</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>3.6.x</td><td>Current</td></tr>
+          <tr><td>1</td><td>3.4.x – 3.5.x</td><td>Supported</td></tr>
+        </tbody>
+      </table>
+      <blockquote><p>There is no defaults baseline to merge: what the schema does
+        not list, the renderer does not invent.</p></blockquote>
+    </main>
+  </div>
+</div>
+<div class="panel">
+  <h2>Option B — tinted sheet</h2>
+  <p>The content column changes tone; sidebar and chrome keep the paper tone.
+     In light the useful range is narrow — try both extremes to judge it.</p>
+  <label>Tint <input type="range" id="tint" min="0" max="100" value="50" aria-label="Tint strength"></label>
+  <p class="values" id="values"></p>
+  <button type="button" class="copy" id="copy">Copy as prompt</button>
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  document.querySelector(".theme-toggle").addEventListener("click", function () {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    apply();
+  });
+  function hex(c) { return "#" + c.map(function (v) { return Math.round(v).toString(16).padStart(2, "0"); }).join(""); }
+  function parse(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
+  function mix(a, b, t) { return a.map(function (v, i) { return v + (b[i] - v) * t; }); }
+  var LIGHT = { paper: parse("#fdfdfc"), far: parse("#ffffff") };
+  var DARK  = { paper: parse("#14181c"), far: parse("#232b33") };
+  function apply() {
+    var t = document.getElementById("tint").value / 100;
+    var p = root.dataset.theme === "dark" ? DARK : LIGHT;
+    root.style.setProperty("--sheet", hex(mix(p.paper, p.far, t)));
+    document.getElementById("values").textContent =
+      "light --content-bg " + hex(mix(LIGHT.paper, LIGHT.far, t)) +
+      " · dark --content-bg " + hex(mix(DARK.paper, DARK.far, t));
+  }
+  document.getElementById("tint").addEventListener("input", apply);
+  document.getElementById("copy").addEventListener("click", function () {
+    var t = document.getElementById("tint").value;
+    var text = "Reader tone — Option B (tinted sheet), tint " + t + "%: " +
+      document.getElementById("values").textContent.replace(" · dark ", "; dark ");
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); }
+    this.textContent = "Copied";
+    var b = this; setTimeout(function () { b.textContent = "Copy as prompt"; }, 1200);
+  });
+  apply();
+})();
+</script>
+</body>
+</html>

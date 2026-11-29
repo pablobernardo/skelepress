@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "02-tinted-page.html",
+  "handoffs": {
+    "02-tinted-page.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-29T21:38:52.271Z",
+      "startedAt": "2026-11-29T21:39:06.566Z",
+      "implementedAt": "2026-11-29T21:47:08.822Z",
+      "feature": "odd/tasks/html-output.md",
+      "note": "Added second polish mark: .search now caps at max-width 30rem with margin-left auto, so the full-width search box no longer stretches edge to edge — free space sits on its left, the box docks next to the view/theme/credit controls. Artboard mirrors the rule.",
+      "previewUrl": "http://127.0.0.1:8799/honest-machine-manual-20261129.html"
+    }
+  }
+}
