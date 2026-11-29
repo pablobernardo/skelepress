@@ -7,7 +7,7 @@ The project follows semantic versioning and keeps two versioned contracts:
 - `VERSION` for the toolkit version
 - `skelepress.config.yaml -> version` for the configuration contract
 
-## [Unreleased]
+## [3.7.0] - 2026-11-29
 
 ### Added
 
@@ -20,6 +20,16 @@ The project follows semantic versioning and keeps two versioned contracts:
   `cwebp` (bootstrap.sh installs it; apt/brew `webp`, pacman `libwebp`,
   dnf/yum/apk `libwebp-tools`); `skelepress doctor` checks it when the option
   is enabled, and a render without it degrades with a note instead of failing. Contract version stays `1`.
+
+### Changed
+
+- The HTML reader separates the desk from the sheet in both themes: a new
+  `--page-bg` tone recedes the page, the reading bar and the sidebar, while
+  the reading column keeps the paper background. The sidebar TOC hover and
+  active rows get their own `--toc-hover` tone instead of sharing the
+  code-block background, and the reading-bar search input caps at 30rem,
+  docking next to the view, theme and credit controls instead of spanning
+  the full bar width (#264).
 
 ## [3.6.0] - 2026-11-26
 
