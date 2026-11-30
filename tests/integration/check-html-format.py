@@ -207,6 +207,12 @@ class HtmlArtifactTest(unittest.TestCase):
         # No bar toggle on narrow screens: the drawer's own summary is the
         # single control for that panel, so no duplicate hamburger exists.
         self.assertNotIn('class="sidebar-toggle"', text)
+        # Script-owned controls hide themselves without script: the bootstrap
+        # marks <html> as .js and the CSS keeps the bar and fold button out of
+        # the no-JS document (advisory R3-004).
+        self.assertIn('document.documentElement.classList.add("js")', text)
+        self.assertIn("html:not(.js) .reader-bar", text)
+        self.assertIn("html:not(.js) .sidebar-fold", text)
         # Navigation is per chapter: the script installs a pager at the end of
         # each top-level section; no single document-ending pager exists.
         self.assertNotIn('class="pager" hidden', text)
