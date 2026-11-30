@@ -55,22 +55,36 @@ body {
   font: 16px/1.65 var(--text-font);
 }
 /* ---- layout: a static sidebar on wide screens; the document flows first on
-   narrow ones, where the reading experience does not depend on the TOC. ---- */
-.layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 3rem); }
+   narrow ones, where the reading experience does not depend on the TOC. On a
+   wide screen the sidebar spans the full viewport height, with its own fold
+   control at its top; the reading bar belongs to the content column. ---- */
+.layout { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
 @media (max-width: 860px) {
   .layout { display: block; }
   .sidebar { display: none; }
 }
 .sidebar {
-  position: sticky; top: 3rem;
+  position: sticky; top: 0;
   max-height: 100vh; overflow-y: auto;
-  padding: 1.4rem 1rem 3rem;
+  padding: .9rem 1rem 3rem;
   font-family: var(--ui-font);
   font-size: .85rem;
 }
-/* Sidebar collapse is horizontal: the whole column folds away and the
-   content reclaims its width. A script-applied class on the layout; without
-   script the sidebar stays visible. */
+/* Sidebar fold control: it lives at the top of the sidebar itself, not in
+   the reading bar. Narrow screens show neither: their toggle is the bar's
+   hamburger, and the drawer inside the document is the panel. */
+.sidebar-fold {
+  display: flex; align-items: center; gap: .45rem;
+  width: 100%; margin-bottom: .6rem;
+  padding: .4rem .55rem;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper); color: var(--ink);
+  font: .78rem var(--ui-font); text-align: left;
+  cursor: pointer;
+}
+.sidebar-fold:hover { background: var(--toc-hover); }
+.sidebar-fold .arrow { display: block; }
+@media (max-width: 860px) { .sidebar-fold { display: none; } }
 .layout.no-sidebar { grid-template-columns: 1fr; }
 .layout.no-sidebar .sidebar { display: none; }
 .masthead { margin-bottom: 1.2rem; }
@@ -84,15 +98,17 @@ body {
 #TOC a:hover { background: var(--toc-hover); }
 #TOC li.toc-active > a { background: var(--toc-hover); color: var(--accent); font-weight: 600; }
 /* Reading bar: search and theme live above the content, in the column the
-   reader is actually in, so they survive the narrow-screen sidebar fold. */
+   reader is actually in, so they survive the narrow-screen sidebar fold.
+   On a wide screen the column owns the bar: the grid's second cell is the
+   reading column, and the sidebar carries its own fold control at its top. */
 .content { min-width: 0; background: var(--paper); }
 .content > main, .content > .content-title { max-width: 56rem; margin: 0 auto; }
-.no-sidebar .content > main, .no-sidebar .content > .content-title { max-width: 66rem; }
+
 .reader-bar {
   position: sticky; top: 0; z-index: 5;
   display: flex; gap: .6rem; align-items: center;
   padding: .7rem 1.25rem;
-  background: var(--page-bg);
+  background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
 .search { position: relative; flex: 1; max-width: 30rem; margin-left: auto; }
@@ -116,7 +132,7 @@ body {
 .search-results .match-chapter { font-weight: 600; }
 .search-results .match-extract { display: block; font-size: .75rem; opacity: .75; }
 .search-results .no-hits { opacity: .6; padding: .25rem .45rem; font-size: .8rem; }
-.reader-bar .sidebar-toggle,
+.reader-bar .expand-sidebar,
 .reader-bar .mode-toggle,
 .reader-bar .theme-toggle {
   padding: .4rem .7rem; white-space: nowrap;
@@ -125,10 +141,9 @@ body {
   font: .78rem var(--ui-font);
   cursor: pointer;
 }
-.reader-bar .sidebar-toggle:hover, .reader-bar .mode-toggle:hover,
+.reader-bar .expand-sidebar:hover, .reader-bar .mode-toggle:hover,
 .reader-bar .theme-toggle:hover { background: var(--code-bg); }
 .view-icon { display: block; }
-.reader-bar .sidebar-toggle { flex: 0 0 auto; }
 .credit {
   flex: 0 0 auto;
   color: var(--ink);
@@ -144,7 +159,7 @@ body {
 /* The document title sits fixed over the reading column: it answers where
    am I right where the reading happens, without loading the control bar. */
 .content-title {
-  position: sticky; top: 3.15rem; z-index: 4;
+  position: sticky; top: 0; z-index: 4;
   padding: .85rem 1.25rem .6rem;
   margin: 0;
   background: var(--paper);
@@ -162,7 +177,7 @@ body {
   color: var(--accent);
   margin-top: .15rem;
 }
-.reader-bar .sidebar-toggle[aria-pressed="true"],
+.reader-bar .expand-sidebar[aria-pressed="true"],
 .reader-bar .mode-toggle[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
@@ -173,12 +188,23 @@ body {
 }
 .skip-link:focus { left: .5rem; top: .5rem; background: var(--paper); color: var(--accent); padding: .4rem .6rem; border: 1px solid var(--rule); z-index: 10; }
 /* ---- content ---- */
-main {
-  padding: 1rem 1.25rem 4rem;
-  max-width: 56rem;
-  margin: 0 auto;
+/* Restore without script: with the script absent, the sidebar stays visible
+   and the expand icon stays hidden — the [hidden] attribute ships in the
+   markup, and only the script removes it. No display: none here: the
+   attribute is the single owner of the icon's visibility, so removing it
+   actually shows the button. */
+.expand-sidebar {
+  padding: .4rem .55rem;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper); color: var(--ink);
+  font: .78rem var(--ui-font);
+  cursor: pointer;
 }
-.no-sidebar main { max-width: 66rem; }
+.expand-sidebar:hover { background: var(--code-bg); }
+main { padding: 1rem 1.25rem 4rem; max-width: 56rem; margin: 0 auto; }
+.layout.no-sidebar main {
+  max-width: 66rem;
+}
 main > section.level1, main > section.page-break {
   padding-top: 2.2rem;
 }
@@ -253,34 +279,12 @@ details.toc-drawer #TOC-drawer { padding: .8rem 1rem 1rem; font-family: var(--ui
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
-<header class="reader-bar">
-  <button type="button" class="sidebar-toggle" aria-pressed="false"
-    title="Show or hide the side contents panel" aria-label="Show or hide the side contents panel">‹</button>
-  <div class="search">
-    <input type="search" placeholder="Search chapters…" aria-label="Search chapters">
-    <ul class="search-results" aria-live="polite"></ul>
-  </div>
-  <button type="button" class="mode-toggle" aria-pressed="false"
-    title="Highlighted while the whole book is one view; unhighlighted reads chapter by chapter"
-    aria-label="Switch between chapter view and full view">
-    <svg class="view-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
-      <rect x="4.5" y="1.5" width="9" height="11.5" rx="1"/>
-      <rect x="2.5" y="4" width="9" height="11.5" rx="1"/>
-      <rect x="0.5" y="6.5" width="9" height="11.5" rx="1"/>
-    </svg>
-  </button>
-  <button type="button" class="theme-toggle" aria-label="Toggle dark mode"
-     title="Toggle light or dark">◐</button>
-  <a class="credit" href="https://github.com/pablobernardo/skelepress"
-     aria-label="Generated with Skelepress — open the toolkit repository"
-     title="Generated with Skelepress" target="_blank" rel="noopener">
-    <svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
-      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
-    </svg>
-  </a>
-</header>
 <div class="layout">
   <nav class="sidebar" aria-label="Table of contents">
+    <button type="button" class="sidebar-fold"
+      title="Hide the side contents panel" aria-label="Hide the side contents panel">
+      <span class="arrow" aria-hidden="true">‹</span> Hide contents
+    </button>
     <div class="masthead">
       <p class="title">$title$</p>
       $if(subtitle)$<p class="subtitle">$subtitle$</p>$endif$
@@ -295,6 +299,33 @@ details.toc-drawer #TOC-drawer { padding: .8rem 1rem 1rem; font-family: var(--ui
     $endif$
   </nav>
   <div class="content">
+    <header class="reader-bar">
+      <button type="button" class="expand-sidebar" aria-pressed="false"
+        title="Show the side contents panel" aria-label="Show the side contents panel"
+        hidden>›</button>
+      <div class="search">
+        <input type="search" placeholder="Search chapters…" aria-label="Search chapters">
+        <ul class="search-results" aria-live="polite"></ul>
+      </div>
+      <button type="button" class="mode-toggle" aria-pressed="false"
+        title="Highlighted while the whole book is one view; unhighlighted reads chapter by chapter"
+        aria-label="Switch between chapter view and full view">
+        <svg class="view-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="4.5" y="1.5" width="9" height="11.5" rx="1"/>
+          <rect x="2.5" y="4" width="9" height="11.5" rx="1"/>
+          <rect x="0.5" y="6.5" width="9" height="11.5" rx="1"/>
+        </svg>
+      </button>
+      <button type="button" class="theme-toggle" aria-label="Toggle dark mode"
+         title="Toggle light or dark">◐</button>
+      <a class="credit" href="https://github.com/pablobernardo/skelepress"
+         aria-label="Generated with Skelepress — open the toolkit repository"
+         title="Generated with Skelepress" target="_blank" rel="noopener">
+        <svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+        </svg>
+      </a>
+    </header>
     <header class="content-title">
       <span class="ct-title">$title$</span>
       $if(subtitle)$<span class="ct-subtitle">$subtitle$</span>$endif$
@@ -515,53 +546,61 @@ $body$
     installPager(section, index);
   });
 
-  /* Horizontal sidebar collapse: the grid's first column folds to zero and
-     the content reclaims its width. A stored choice; storage failure keeps
-     the sidebar visible. */
+  /* Sidebar collapse on wide screens: two controls for one state. The fold
+     button lives at the top of the sidebar itself; the expand icon appears in
+     the reading bar only while the sidebar is folded (the "hidden" attribute
+     is script-owned, so without script nothing is hidden and both controls
+     behave sanely). A stored choice; storage failure keeps the sidebar
+     visible. Narrow windows keep the old drawer behavior untouched. */
   var layout = document.querySelector(".layout");
-  var sidebarToggle = document.querySelector(".sidebar-toggle");
+  var sidebarFold = document.querySelector(".sidebar-fold");
+  var expandSidebar = document.querySelector(".expand-sidebar");
   function setSidebar(visible) {
     if (!layout) return;
     layout.classList.toggle("no-sidebar", !visible);
-    if (sidebarToggle) sidebarToggle.setAttribute("aria-pressed", visible ? "false" : "true");
-  }
-  if (sidebarToggle && layout) {
-    /* On a narrow window the sidebar never shows as a column: the moveable
-       part is the contents drawer in the document, so the toggle drives that
-       instead. No script: the drawer still opens by its own summary. */
-    var narrowWindow = window.matchMedia("(max-width: 860px)");
-    function drawerBox() { return document.querySelector("details.toc-drawer"); }
-    function syncToggle() {
-      var pressed;
-      if (narrowWindow.matches) {
-        /* The drawer has no side to point at: the hamburger means menu. */
-        sidebarToggle.textContent = "☰";
-        var drawer = drawerBox();
-        pressed = !!(drawer && drawer.open);
-      } else {
-        /* The arrow points where the sidebar went: › when folded (invite it
-           back), ‹ when shown (fold it away). */
-        sidebarToggle.textContent = layout.classList.contains("no-sidebar") ? "›" : "‹";
-        pressed = layout.classList.contains("no-sidebar");
-      }
-      sidebarToggle.setAttribute("aria-pressed", pressed ? "true" : "false");
+    if (sidebarFold) sidebarFold.setAttribute("aria-pressed", visible ? "false" : "true");
+    if (expandSidebar) {
+      expandSidebar.hidden = visible;
+      expandSidebar.setAttribute("aria-pressed", visible ? "false" : "true");
     }
-    if (narrowWindow.addEventListener) narrowWindow.addEventListener("change", syncToggle);
-    sidebarToggle.addEventListener("click", function () {
-      if (narrowWindow.matches) {
-        var drawer = drawerBox();
-        if (drawer) drawer.open = !drawer.open;
-      } else {
-        var visibleNow = !layout.classList.contains("no-sidebar");
-        setSidebar(!visibleNow);
-        try { localStorage.setItem("skelepress-sidebar", visibleNow ? "visible" : "hidden"); } catch (e) { /* in-memory */ }
-      }
-      syncToggle();
+  }
+  if ((sidebarFold || expandSidebar) && layout) {
+    sidebarFold.addEventListener("click", function () {
+      setSidebar(false);
+      try { localStorage.setItem("skelepress-sidebar", "hidden"); } catch (e) { /* in-memory */ }
     });
+    expandSidebar.addEventListener("click", function () {
+      setSidebar(true);
+      try { localStorage.setItem("skelepress-sidebar", "visible"); } catch (e) { /* in-memory */ }
+    });
+    /* A resize onto a narrow window is a different panel world: drop the
+       fold choice so the drawer-based narrow behavior is authoritative. */
+    var wideWindow = window.matchMedia("(min-width: 861px)");
+    if (wideWindow.addEventListener) {
+      wideWindow.addEventListener("change", function (event) {
+        if (event.matches) {
+          try {
+            if (localStorage.getItem("skelepress-sidebar") === "hidden") setSidebar(false);
+            else setSidebar(true);
+          } catch (e) { setSidebar(true); }
+        } else {
+          layout.classList.remove("no-sidebar");
+          if (expandSidebar) expandSidebar.hidden = true;
+        }
+      });
+    }
     try {
       if (localStorage.getItem("skelepress-sidebar") === "hidden") setSidebar(false);
-    } catch (e) { /* in-memory */ }
-    syncToggle();
+      else setSidebar(true);
+    } catch (e) { setSidebar(true); }
+  }
+  /* Narrow windows: no bar toggle at all — the contents drawer in the
+     document is its own control (a native <details> summary that works
+     without script), and it sits directly under the fixed title. */
+  var narrowWindow = window.matchMedia("(max-width: 860px)");
+  if (narrowWindow.matches) {
+    if (layout) layout.classList.remove("no-sidebar");
+    if (expandSidebar) expandSidebar.hidden = true;
   }
 
   /* Chapter mode: one visible chapter at a time, driven by the per-chapter

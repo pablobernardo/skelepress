@@ -192,14 +192,21 @@ class HtmlArtifactTest(unittest.TestCase):
         # Render deferral is guarded by a support query, never unconditional.
         self.assertIn("@supports (content-visibility: auto)", text)
         self.assertIn("contain-intrinsic-size", text)
-        # The reading bar is a full-width header above the layout: it comes
-        # before both the sidebar and the content, holding every control; the
-        # title itself lives over the reading column, not in the bar.
-        self.assertIn("reader-bar", text)
-        self.assertLess(text.index('reader-bar'), text.index('class="layout"'))
-        self.assertLess(text.index('reader-bar'), text.index('class="content-title"'))
-        # The sidebar toggle starts as a fold arrow with an accessible name.
-        self.assertIn('aria-label="Show or hide the side contents panel"', text)
+        # On wide screens the sidebar spans the full height with its own
+        # fold button inside it, and the reading bar belongs to the content
+        # column: after the sidebar, before the title over the sheet.
+        self.assertIn('class="reader-bar"', text)
+        self.assertGreater(text.index('class="reader-bar"'), text.index('class="layout"'))
+        self.assertLess(text.index('class="reader-bar"'), text.index('class="content-title"'))
+        self.assertIn('class="sidebar-fold"', text)
+        self.assertLess(text.index('sidebar-fold'), text.index('class="masthead"'))
+        self.assertIn('aria-label="Hide the side contents panel"', text)
+        # The expand icon restores the folded sidebar; script-owned visibility.
+        self.assertIn('class="expand-sidebar"', text)
+        self.assertIn('aria-label="Show the side contents panel"', text)
+        # No bar toggle on narrow screens: the drawer's own summary is the
+        # single control for that panel, so no duplicate hamburger exists.
+        self.assertNotIn('class="sidebar-toggle"', text)
         # Navigation is per chapter: the script installs a pager at the end of
         # each top-level section; no single document-ending pager exists.
         self.assertNotIn('class="pager" hidden', text)
