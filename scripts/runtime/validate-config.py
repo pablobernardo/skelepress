@@ -25,6 +25,7 @@ except Exception:
 try:
     from schema_runtime import (
         DEFAULT_HTML_THEME,
+        HTML_READER_PRESETS,
         check_type,
         load_yaml,
         resolve_from_base,
@@ -34,6 +35,7 @@ except Exception:  # imported as a module from elsewhere: fix the path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from schema_runtime import (
         DEFAULT_HTML_THEME,
+        HTML_READER_PRESETS,
         check_type,
         load_yaml,
         resolve_from_base,
@@ -55,7 +57,7 @@ except Exception:  # imported as a module from elsewhere: fix the path
 # The toolkit root, so a builtin template name resolves where the renderer looks
 # for it: a name is a shipped template, not a project file.
 TOOLKIT_ROOT = Path(__file__).resolve().parents[2]
-HTML_THEMES = (DEFAULT_HTML_THEME,)
+HTML_THEMES = (DEFAULT_HTML_THEME, *HTML_READER_PRESETS)
 
 
 def fail(msg: str) -> NoReturn:

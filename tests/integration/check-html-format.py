@@ -8,6 +8,7 @@ pandoc exists.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -73,6 +74,17 @@ class HtmlPlanTest(unittest.TestCase):
         # The html job does not claim typesetting that only LaTeX can decide.
         self.assertNotIn("-V", argv)
 
+    def test_reader_preset_is_selected_by_the_html_plan(self):
+        _, omitted = self.single_job("html")
+        for theme in ("default", "technical-compact", "reading-comfortable"):
+            with self.subTest(theme=theme):
+                self.config["output"]["html"] = {"theme": theme}
+                _, job = self.single_job("html")
+                self.assertEqual(job["side_effects"]["html"]["theme"], theme)
+                self.assertTrue(any("templates/reader.html" in arg for arg in job["pandoc"]["argv"]))
+                if theme == "default":
+                    self.assertEqual(job, omitted)
+
     def test_custom_css_paths_resolve_against_base_dir_in_declaration_order(self):
         config_dir = self.root / "config"
         config_dir.mkdir()
@@ -109,7 +121,8 @@ class HtmlPlanTest(unittest.TestCase):
         bad_path = "Invalid path in 'output.html.custom_css[{index}]': expected a readable UTF-8 CSS file ({path})"
         reader_only = "'{option}' requires 'output.html.reader: true' (got {value})"
         cases = (
-            ({"theme": "no-such-theme"}, "'output.html.theme' must be one of: default (got 'no-such-theme')"),
+            ({"theme": "no-such-theme"}, "'output.html.theme' must be one of: default, technical-compact, "
+                                         "reading-comfortable (got 'no-such-theme')"),
             ({"theme": 17}, "'output.html.theme' must be of type string (got 17)"),
             ({"custom_css": "styles/valid.css"}, "'output.html.custom_css' must be of type array (got 'styles/valid.css')"),
             ({"custom_css": [17]}, "'output.html.custom_css[0]' must be of type string (got 17)"),
@@ -246,6 +259,38 @@ class HtmlArtifactTest(unittest.TestCase):
         # Nothing may reach back to the project tree: the artifact is all
         # the reader needs.
         self.assertNotIn("media/pic.png", text)
+
+    def test_only_the_selected_preset_is_embedded_without_metadata_override(self):
+        artifact = self.root / "out/html-reader-test.html"
+        result = self.run_cli("render")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        def get_styles():
+            return re.findall(r"<style\b[^>]*>.*?</style>", artifact.read_text(encoding="utf-8"), re.S)
+
+        base_styles = get_styles()
+        self.assertEqual(len(base_styles), 1)
+        self.assertNotIn("data-reader-preset", base_styles[0])
+
+        # The layout belongs to output.html.theme, not the document metadata Pandoc reads.
+        (self.root / "layout.yaml").write_text(
+            "title: Html Reader\nreader-technical-compact: true\nreader-reading-comfortable: true\n",
+            encoding="utf-8",
+        )
+        self.config["pandoc"]["metadata_file"] = "layout.yaml"
+        for theme in ("default", "technical-compact", "reading-comfortable"):
+            with self.subTest(theme=theme):
+                self.config["output"]["html"] = {"theme": theme}
+                result = self.run_cli("render")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                styles = get_styles()
+                if theme == "default":
+                    self.assertEqual(styles, base_styles)
+                else:
+                    self.assertEqual(len(styles), 2)
+                    self.assertEqual(styles[0], base_styles[0])
+                    self.assertTrue(styles[1].startswith(f'<style data-reader-preset="{theme}">'))
+                self.assertEqual(list(artifact.parent.iterdir()), [artifact])
 
     def test_wave2_reader_shell(self):
         result = self.run_cli("render")

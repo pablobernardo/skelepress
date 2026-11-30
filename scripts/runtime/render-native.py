@@ -31,7 +31,7 @@ except Exception:  # imported as a module from elsewhere: fix the path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import top_level_division_runtime
 
-from schema_runtime import DEFAULT_HTML_THEME, resolve_from_base
+from schema_runtime import DEFAULT_HTML_THEME, HTML_READER_PRESETS, resolve_from_base
 
 try:
     import yaml  # type: ignore
@@ -292,6 +292,14 @@ def relative_cover_image(metadata_path: Path | None, document: dict, base_dir_pa
     return str((base_dir_path / raw).resolve())
 
 
+def reader_preset_args(theme: str) -> list[str]:
+    """Set every flag so publication metadata cannot select a preset."""
+    return [
+        f"--variable=reader-{preset}={'true' if theme == preset else ''}"
+        for preset in HTML_READER_PRESETS
+    ]
+
+
 def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_name: str) -> dict:
     """Compute one render job without writing files or launching processes."""
     cfg = cfg_user
@@ -458,6 +466,7 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
             cmd.append(top_level_division_argument)
 
     elif format_name == FORMAT_HTML:
+        html_theme = output_html_cfg.get("theme", DEFAULT_HTML_THEME)
         html_template_path: Path | None = None
         html_template_note = False
         if html_reader:
@@ -479,6 +488,7 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
         cmd.extend(["-s", "--section-divs"])
         if html_reader and html_template_path is not None:
             cmd.append(f"--template={html_template_path}")
+            cmd.extend(reader_preset_args(html_theme))
         cmd.append("--embed-resources")
         # HTML only: image work is deferred to the moment the reader gets there.
         cmd.append(f"--lua-filter={root_dir / 'filters/lazy-images.lua'}")
@@ -492,7 +502,7 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
                 "reader": html_reader,
                 "template_note": html_template_note,
                 "image_conversion": html_image_conversion,
-                "theme": output_html_cfg.get("theme", DEFAULT_HTML_THEME),
+                "theme": html_theme,
                 "custom_css": [
                     str(resolve_from_base(base_dir_path, path))
                     for path in output_html_cfg.get("custom_css", [])

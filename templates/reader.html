@@ -52,7 +52,7 @@ body {
   margin: 0;
   background: var(--page-bg);
   color: var(--ink);
-  font: 16px/1.65 var(--text-font);
+  font: var(--reader-font-size, 16px)/var(--reader-line-height, 1.65) var(--text-font);
 }
 /* ---- layout: a static sidebar on wide screens; the document flows first on
    narrow ones, where the reading experience does not depend on the TOC. On a
@@ -102,7 +102,7 @@ body {
    On a wide screen the column owns the bar: the grid's second cell is the
    reading column, and the sidebar carries its own fold control at its top. */
 .content { min-width: 0; background: var(--paper); }
-.content > main, .content > .content-title { max-width: 56rem; margin: 0 auto; }
+.content > main, .content > .content-title { max-width: var(--reader-width, 56rem); margin: 0 auto; }
 
 .reader-bar {
   position: sticky; top: 0; z-index: 5;
@@ -205,9 +205,9 @@ body {
   cursor: pointer;
 }
 .expand-sidebar:hover { background: var(--code-bg); }
-main { padding: 1rem 1.25rem 4rem; max-width: 56rem; margin: 0 auto; }
+main { padding: 1rem 1.25rem 4rem; max-width: var(--reader-width, 56rem); margin: 0 auto; }
 .layout.no-sidebar main {
-  max-width: 66rem;
+  max-width: var(--reader-folded-width, 66rem);
 }
 main > section.level1, main > section.page-break {
   padding-top: 2.2rem;
@@ -241,12 +241,12 @@ h3 { font-size: 1.05rem; margin: 1.4rem 0 .5rem; }
 p, li { max-width: 70ch; }
 a { color: var(--accent); }
 code { font-family: var(--code-font); font-size: .88em; background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
-pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; }
+pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px; padding: var(--reader-code-padding, .8rem 1rem); overflow-x: auto; }
 pre code { background: none; padding: 0; }
 blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--rule); color: var(--ink); opacity: .82; }
 img { max-width: 100%; height: auto; }
 table { width: 100%; border-collapse: collapse; font-family: var(--ui-font); font-size: .92em; }
-th, td { border: 1px solid var(--rule); padding: .45rem .6rem; text-align: left; }
+th, td { border: 1px solid var(--rule); padding: var(--reader-cell-padding, .45rem .6rem); text-align: left; }
 thead { background: var(--code-bg); }
 hr { border: none; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
 /* ---- chapter pager: filled in by script; without it the TOC still carries navigation ---- */
@@ -285,6 +285,32 @@ details.toc-drawer #TOC-drawer { padding: .8rem 1rem 1rem; font-family: var(--ui
    sidebar TOC links and the native drawer — needs no script. */
 html:not(.js) .reader-bar, html:not(.js) .sidebar-fold { display: none; }
 </style>
+$if(reader-technical-compact)$
+<style data-reader-preset="technical-compact">
+:root {
+  --reader-font-size: 15px;
+  --reader-line-height: 1.5;
+  --reader-width: 64rem;
+  --reader-folded-width: 72rem;
+  --reader-code-padding: .5rem .75rem;
+  --reader-cell-padding: .25rem .5rem;
+}
+main p { margin-block: .7em; }
+main pre { tab-size: 4; }
+main table { font-variant-numeric: tabular-nums; }
+</style>
+$endif$
+$if(reader-reading-comfortable)$
+<style data-reader-preset="reading-comfortable">
+:root {
+  --reader-font-size: 18px;
+  --reader-line-height: 1.8;
+  --reader-width: 43rem;
+  --reader-folded-width: var(--reader-width);
+}
+main p { margin-block: 1.15em; }
+</style>
+$endif$
 <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>

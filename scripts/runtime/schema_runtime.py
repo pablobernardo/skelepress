@@ -43,6 +43,7 @@ except Exception:
 
 
 DEFAULT_HTML_THEME = "default"
+HTML_READER_PRESETS = ("technical-compact", "reading-comfortable")
 
 
 def resolve_from_base(base_dir_path: Path, raw_path: str) -> Path:
