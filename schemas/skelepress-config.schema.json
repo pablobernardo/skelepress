@@ -94,6 +94,8 @@
           "additionalProperties": false,
           "properties": {
             "reader": { "type": "boolean" },
+            "theme": { "type": "string" },
+            "custom_css": { "type": "array", "items": { "type": "string" } },
             "image_conversion": { "type": "boolean" }
           }
         },

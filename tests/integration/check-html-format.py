@@ -8,6 +8,7 @@ pandoc exists.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -39,15 +40,17 @@ class HtmlPlanTest(unittest.TestCase):
         }
         self.path = self.root / "skelepress.config.yaml"
 
-    def run_cli(self, *args):
+    def run_cli(self, *args, env=None):
         self.path.write_text(json.dumps(self.config))
         return subprocess.run([str(ROOT / "bin/skelepress"), *args, "-c", str(self.path)],
                               capture_output=True, text=True,
-                              env={**os.environ, "SKELEPRESS_LANG": "en"})
+                              env={**os.environ, "SKELEPRESS_LANG": "en", **(env or {})})
 
     def single_job(self, artifact_format):
         result = self.run_cli("render", "--dry-run", "--json")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, "✅ Config valid\n")
+        self.assertFalse((self.root / "out").exists())
         plan = json.loads(result.stdout)
         # A single format keeps the version-1 plan shape; only the envelope differs.
         job = plan if "jobs" not in plan else plan["jobs"][0]
@@ -64,9 +67,144 @@ class HtmlPlanTest(unittest.TestCase):
         joined = " ".join(argv)
         self.assertIn("--metadata title=Formats", joined)
         self.assertIn("--metadata lang=es", joined)
-        self.assertEqual(job["side_effects"]["html"], {"reader": True, "template_note": False, "image_conversion": False})
+        self.assertEqual(job["side_effects"]["html"], {
+            "reader": True, "template_note": False, "image_conversion": False,
+            "theme": "default", "custom_css": [],
+        })
         # The html job does not claim typesetting that only LaTeX can decide.
         self.assertNotIn("-V", argv)
+
+    def test_reader_preset_is_selected_by_the_html_plan(self):
+        _, omitted = self.single_job("html")
+        for theme in ("default", "technical-compact", "reading-comfortable"):
+            with self.subTest(theme=theme):
+                self.config["output"]["html"] = {"theme": theme}
+                _, job = self.single_job("html")
+                self.assertEqual(job["side_effects"]["html"]["theme"], theme)
+                self.assertTrue(any("templates/reader.html" in arg for arg in job["pandoc"]["argv"]))
+                if theme == "default":
+                    self.assertEqual(job, omitted)
+
+    def test_custom_css_paths_resolve_against_base_dir_in_declaration_order(self):
+        config_dir = self.root / "config"
+        config_dir.mkdir()
+        self.path = config_dir / self.path.name
+        self.config["project"]["base_dir"] = ".."
+        styles = self.root / "styles"
+        styles.mkdir()
+        paths = [styles / "second.css", styles / "first.css"]
+        for stylesheet in paths:
+            stylesheet.write_text("/* léctura */\n", encoding="utf-8")
+        self.config["output"]["html"] = {
+            "theme": "default",
+            "custom_css": ["styles/second.css", str(paths[1].resolve())],
+        }
+        plan, job = self.single_job("html")
+        self.assertEqual(job["side_effects"]["html"], {
+            "reader": True, "template_note": False, "image_conversion": False,
+            "theme": "default", "custom_css": [str(path.resolve()) for path in paths],
+        })
+        self.assertNotIn("léctura", json.dumps(plan, ensure_ascii=False))
+
+    def test_unsafe_css_is_rejected_before_any_format_runs(self):
+        self.config["output"]["formats"] = ["pdf", "html", "epub"]
+        self.config["output"]["html"] = {"custom_css": ["styles/rejected.css"]}
+        styles = self.root / "styles"
+        styles.mkdir()
+        css = styles / "rejected.css"
+        out = self.root / "out"
+        out.mkdir()
+        pdf = out / "formats-test.pdf"
+        pdf.write_bytes(b"unchanged PDF\n")
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        pandoc = bin_dir / "pandoc"
+        pandoc.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
+        pandoc.chmod(0o755)
+        prefix = f"'{css.resolve()}' at line 2"
+        close = f"Unsafe CSS in {prefix}: remove the HTML style closing sequence."
+        imports = f"Unsupported CSS in {prefix}: @import is not allowed; list the stylesheet in 'output.html.custom_css'."
+        remote = f"Unsupported CSS URL in {prefix}: %r; use a local file, data URL, or document fragment."
+        missing = f"Invalid CSS resource in {prefix}: cannot read 'missing.svg'; use a readable file relative to the stylesheet."
+        syntax = f"Invalid CSS in {prefix}: use a static URL or a well-formed CSS string."
+        cases = (
+            ('/* the HTML sequence </StYlE is not allowed */', close),
+            ('main::after { content: "</style"; }', close),
+            ('@IMPORT "local.css";', imports),
+            (r'@\69mport url(local.css);', imports),
+            ('main { background: url(http://example.invalid/art.svg); }', remote % 'http://example.invalid/art.svg'),
+            ('main { background: URL("HTTPS://example.invalid/art.svg"); }', remote % 'HTTPS://example.invalid/art.svg'),
+            ('main { background: image-set("//example.invalid/art.svg" 1x); }', remote % '//example.invalid/art.svg'),
+            (r'main { background: u\72l(\2f\2f example.invalid/art.svg); }', remote % '//example.invalid/art.svg'),
+            ('main { background: image-set(var(--source) 1x); }', syntax),
+            ('main { background: url("missing.svg"); }', missing),
+            ('main { background: url("unterminated); }', syntax),
+        )
+        for source, message in cases:
+            css.write_text("/* fixture */\n" + source + "\n", encoding="utf-8")
+            diagnostic = f"❌ {message}\n"
+            for args in (("validate-config",), ("render", "--dry-run", "--json"), ("render",)):
+                with self.subTest(source=source, command=args):
+                    result = self.run_cli(*args, env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    expected = ("", diagnostic) if "--json" in args else (diagnostic, "")
+                    self.assertEqual((result.stdout, result.stderr), expected)
+                    self.assertEqual(list(out.iterdir()), [pdf])
+                    self.assertEqual(pdf.read_bytes(), b"unchanged PDF\n")
+
+    def test_custom_css_does_not_change_pdf_or_epub_plans(self):
+        stylesheet = self.root / "override.css"
+        stylesheet.write_text("main { color: navy; }\n", encoding="utf-8")
+        for target in ("pdf", "epub"):
+            with self.subTest(target=target):
+                self.config["output"]["formats"] = [target]
+                self.config["output"].pop("html", None)
+                _, original = self.single_job(target)
+                self.config["output"]["html"] = {"custom_css": [stylesheet.name]}
+                _, configured = self.single_job(target)
+                self.assertEqual(configured, original)
+
+    def test_invalid_reader_settings_reject_all_formats_without_writing(self):
+        self.config["output"]["formats"] = ["pdf", "html", "epub"]
+        styles = self.root / "styles"
+        styles.mkdir()
+        (styles / "valid.css").write_text("body {}\n", encoding="utf-8")
+        (styles / "invalid.css").write_bytes(b"\xff")
+        (styles / "not-a-file.css").mkdir()
+        out = self.root / "out"
+        out.mkdir()
+        sentinel = out / "formats-test.pdf"
+        sentinel.write_bytes(b"original publication\n")
+        before = {path.name: path.read_bytes() for path in out.iterdir()}
+        bad_path = "Invalid path in 'output.html.custom_css[{index}]': expected a readable UTF-8 CSS file ({path})"
+        reader_only = "'{option}' requires 'output.html.reader: true' (got {value})"
+        cases = (
+            ({"theme": "no-such-theme"}, "'output.html.theme' must be one of: default, technical-compact, "
+                                         "reading-comfortable (got 'no-such-theme')"),
+            ({"theme": 17}, "'output.html.theme' must be of type string (got 17)"),
+            ({"custom_css": "styles/valid.css"}, "'output.html.custom_css' must be of type array (got 'styles/valid.css')"),
+            ({"custom_css": [17]}, "'output.html.custom_css[0]' must be of type string (got 17)"),
+            ({"custom_css": ["styles/valid.css", "styles/missing.css"]},
+             bad_path.format(index=1, path=styles.resolve() / "missing.css")),
+            ({"custom_css": ["styles/invalid.css"]},
+             bad_path.format(index=0, path=styles.resolve() / "invalid.css")),
+            ({"custom_css": ["styles/not-a-file.css"]},
+             bad_path.format(index=0, path=styles.resolve() / "not-a-file.css")),
+            ({"reader": False, "theme": "technical-compact"},
+             reader_only.format(option="output.html.theme", value="'technical-compact'")),
+            ({"reader": False, "custom_css": ["styles/valid.css"]},
+             reader_only.format(option="output.html.custom_css", value="['styles/valid.css']")),
+        )
+        for html, message in cases:
+            self.config["output"]["html"] = html
+            diagnostic = f"❌ {message}\n"
+            for args in (("validate-config",), ("render", "--dry-run", "--json"), ("render",)):
+                with self.subTest(html=html, command=args):
+                    result = self.run_cli(*args)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    expected = ("", diagnostic) if "--json" in args else (diagnostic, "")
+                    self.assertEqual((result.stdout, result.stderr), expected)
+                    self.assertEqual({path.name: path.read_bytes() for path in out.iterdir()}, before)
 
     def test_html_artifact_named_by_format(self):
         _, job = self.single_job("html")
@@ -76,19 +214,26 @@ class HtmlPlanTest(unittest.TestCase):
         self.config["output"]["html"] = {"reader": False}
         _, job = self.single_job("html")
         argv = job["pandoc"]["argv"]
-        self.assertEqual(job["side_effects"]["html"], {"reader": False, "template_note": False, "image_conversion": False})
+        self.assertEqual(job["side_effects"]["html"], {
+            "reader": False, "template_note": False, "image_conversion": False,
+            "theme": "default", "custom_css": [],
+        })
         self.assertFalse(any("reader.html" in flag for flag in argv), argv)
         self.assertIn("--section-divs", argv)
         self.assertIn("--embed-resources", argv)
+        self.config["output"]["html"].update(theme="default", custom_css=[])
+        _, explicit = self.single_job("html")
+        self.assertEqual(explicit, job)
 
-    def test_template_note_is_recorded_but_pdf_job_unchanged(self):
+    def test_template_note_is_recorded_but_non_html_jobs_unchanged(self):
         self.config["pandoc"]["template"] = "book"
-        self.config["output"]["formats"] = ["pdf", "html"]
+        self.config["output"]["formats"] = ["pdf", "html", "epub"]
         result = self.run_cli("render", "--dry-run", "--json")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         plan = json.loads(result.stdout)
         by_format = {next(k for k in j["pandoc"]["target"] if k != "markdown"): j for j in plan["jobs"]}
         self.assertNotIn("html", by_format["pdf"]["side_effects"])
+        self.assertNotIn("html", by_format["epub"]["side_effects"])
         self.assertEqual(by_format["html"]["side_effects"]["html"]["template_note"], True)
 
     def test_unknown_html_field_is_rejected(self):
@@ -172,6 +317,81 @@ class HtmlArtifactTest(unittest.TestCase):
         # Nothing may reach back to the project tree: the artifact is all
         # the reader needs.
         self.assertNotIn("media/pic.png", text)
+
+    def test_only_the_selected_preset_is_embedded_without_metadata_override(self):
+        artifact = self.root / "out/html-reader-test.html"
+        result = self.run_cli("render")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        def get_styles():
+            return re.findall(r"<style\b[^>]*>.*?</style>", artifact.read_text(encoding="utf-8"), re.S)
+
+        base_styles = get_styles()
+        self.assertEqual(len(base_styles), 1)
+        self.assertNotIn("data-reader-preset", base_styles[0])
+
+        # The layout belongs to output.html.theme, not the document metadata Pandoc reads.
+        (self.root / "layout.yaml").write_text(
+            "title: Html Reader\nreader-technical-compact: true\nreader-reading-comfortable: true\n",
+            encoding="utf-8",
+        )
+        self.config["pandoc"]["metadata_file"] = "layout.yaml"
+        for theme in ("default", "technical-compact", "reading-comfortable"):
+            with self.subTest(theme=theme):
+                self.config["output"]["html"] = {"theme": theme}
+                result = self.run_cli("render")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                styles = get_styles()
+                if theme == "default":
+                    self.assertEqual(styles, base_styles)
+                else:
+                    self.assertEqual(len(styles), 2)
+                    self.assertEqual(styles[0], base_styles[0])
+                    self.assertTrue(styles[1].startswith(f'<style data-reader-preset="{theme}">'))
+                self.assertEqual(list(artifact.parent.iterdir()), [artifact])
+
+    def test_custom_css_is_self_contained_and_follows_the_selected_preset(self):
+        styles = self.root / "styles"
+        source_dir = styles / "nested"
+        source_dir.mkdir(parents=True)
+        (source_dir / "picture one.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="7" height="9"/>', encoding="utf-8",
+        )
+        inline = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+        (source_dir / "first.css").write_text(
+            f'main {{ color: navy; background-image: url("picture%20one.svg"); }}\n'
+            f'main h1 {{ background-image: url("{inline}"); }}\n'
+            'main svg { fill: url(#accent); }\n'
+            'main::before { content: "$title$ @import text"; }\n',
+            encoding="utf-8",
+        )
+        (styles / "second.css").write_text("main { color: maroon; }\n", encoding="utf-8")
+        self.config["output"]["html"] = {
+            "theme": "technical-compact", "custom_css": ["styles/nested/first.css", "styles/second.css"],
+        }
+        result = self.run_cli("render")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertNotIn("color: maroon", result.stdout)
+        artifact = self.root / "out/html-reader-test.html"
+        text = artifact.read_text(encoding="utf-8")
+        head, _, _ = text.partition("</head>")
+        markers = (
+            "--ink: #1f2933", 'data-reader-preset="technical-compact"',
+            "color: navy", "color: maroon",
+        )
+        positions = []
+        for marker in markers:
+            position = head.find(marker)
+            self.assertGreaterEqual(position, 0, f"Missing style marker: {marker!r}")
+            positions.append(position)
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('url("data:image/svg+xml;base64,', head)
+        self.assertIn(inline, head)
+        self.assertIn("url(#accent)", head)
+        self.assertIn('content: "$title$ @import text"', head)
+        self.assertNotIn("picture%20one.svg", head)
+        self.assertEqual(list(artifact.parent.iterdir()), [artifact])
 
     def test_wave2_reader_shell(self):
         result = self.run_cli("render")

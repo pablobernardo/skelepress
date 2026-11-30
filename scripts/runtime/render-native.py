@@ -11,7 +11,7 @@ import tempfile
 import unicodedata
 from datetime import datetime
 from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 try:
     import template_runtime
@@ -30,6 +30,11 @@ try:
 except Exception:  # imported as a module from elsewhere: fix the path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import top_level_division_runtime
+
+from schema_runtime import DEFAULT_HTML_THEME, HTML_READER_PRESETS, resolve_from_base
+
+if TYPE_CHECKING:
+    from reader_css_runtime import Style
 
 try:
     import yaml  # type: ignore
@@ -290,6 +295,14 @@ def relative_cover_image(metadata_path: Path | None, document: dict, base_dir_pa
     return str((base_dir_path / raw).resolve())
 
 
+def reader_preset_args(theme: str) -> list[str]:
+    """Set every flag so publication metadata cannot select a preset."""
+    return [
+        f"--variable=reader-{preset}={'true' if theme == preset else ''}"
+        for preset in HTML_READER_PRESETS
+    ]
+
+
 def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_name: str) -> dict:
     """Compute one render job without writing files or launching processes."""
     cfg = cfg_user
@@ -456,6 +469,7 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
             cmd.append(top_level_division_argument)
 
     elif format_name == FORMAT_HTML:
+        html_theme = output_html_cfg.get("theme", DEFAULT_HTML_THEME)
         html_template_path: Path | None = None
         html_template_note = False
         if html_reader:
@@ -477,6 +491,7 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
         cmd.extend(["-s", "--section-divs"])
         if html_reader and html_template_path is not None:
             cmd.append(f"--template={html_template_path}")
+            cmd.extend(reader_preset_args(html_theme))
         cmd.append("--embed-resources")
         # HTML only: image work is deferred to the moment the reader gets there.
         cmd.append(f"--lua-filter={root_dir / 'filters/lazy-images.lua'}")
@@ -490,6 +505,11 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
                 "reader": html_reader,
                 "template_note": html_template_note,
                 "image_conversion": html_image_conversion,
+                "theme": html_theme,
+                "custom_css": [
+                    str(resolve_from_base(base_dir_path, path))
+                    for path in output_html_cfg.get("custom_css", [])
+                ],
             }
         }
 
@@ -996,17 +1016,32 @@ def output_label_key(format_name: str) -> str:
     return "render.output.pdf"
 
 
+def prepare_reader_styles(plan: dict) -> list[Style]:
+    """Snapshot declared CSS/assets before any job can write output."""
+    for job in plan.get("jobs", [plan]):
+        paths = job["side_effects"].get("html", {}).get("custom_css")
+        if paths:
+            from reader_css_runtime import ReaderCssError, prepare_stylesheets
+
+            try:
+                return prepare_stylesheets(Path(job["config"]["base_dir"]), paths)
+            except ReaderCssError as error:
+                die(str(error))
+    return []
+
+
 def execute_plan(plan: dict) -> int:
     """Attempt every format; keep successful artifacts and diagnostics on failure."""
+    reader_styles = prepare_reader_styles(plan)
     if "jobs" not in plan:
-        return execute_single_plan(plan)
+        return execute_single_plan(plan, reader_styles)
     failed = False
     for job in plan["jobs"]:
         # Keep Markdown until every job succeeds, including failures before a
         # later successful job which would otherwise delete diagnostic input.
         retained = {**job, "side_effects": {**job["side_effects"], "keep_merged_markdown": True}}
         try:
-            code = execute_single_plan(retained)
+            code = execute_single_plan(retained, reader_styles)
         except OSError as error:
             print(str(error), file=sys.stderr)
             code = 1
@@ -1022,7 +1057,33 @@ def execute_plan(plan: dict) -> int:
     return 1 if failed else 0
 
 
-def execute_single_plan(plan: dict) -> int:
+def run_pandoc(
+    argv: list[str], env: dict[str, str], artifact: Path, reader_styles: list[Style],
+) -> subprocess.CompletedProcess:
+    if not reader_styles:
+        return subprocess.run(argv, env=env)
+
+    from reader_css_runtime import ReaderCssError, insert_styles, stage_template
+
+    # Keep staging on the destination filesystem so the final rename is
+    # atomic. Only the trusted template copy and its asset paths go to Pandoc.
+    try:
+        with tempfile.TemporaryDirectory(prefix=".skelepress-css-", dir=artifact.parent) as tmp:
+            scratch = Path(tmp).resolve()
+            original = next(Path(arg.split("=", 1)[1]) for arg in argv if arg.startswith("--template="))
+            template = stage_template(original, scratch, reader_styles)
+            staged = scratch / artifact.name
+            command = [f"--template={template}" if arg.startswith("--template=") else arg for arg in argv[:-1]]
+            result = subprocess.run([*command, str(staged)], env=env)
+            if result.returncode == 0:
+                insert_styles(staged, reader_styles)
+                staged.replace(artifact)
+            return result
+    except ReaderCssError as error:
+        die(str(error))
+
+
+def execute_single_plan(plan: dict, reader_styles: list[Style]) -> int:
     """Materialise and run one job; PDF behavior is unchanged."""
     target = plan["pandoc"]["target"]
     format_name, artifact_raw = artifact_target(plan)
@@ -1113,7 +1174,7 @@ def execute_single_plan(plan: dict) -> int:
     print(f"🖨️  {t(output_label_key(format_name), 'Output: {path}', path=artifact_out)}")
     print(f"▶ {t('render.command.exec', 'Running: {command}', command=' '.join(plan['pandoc']['argv']))}")
 
-    result = subprocess.run(plan["pandoc"]["argv"], env=env)
+    result = run_pandoc(plan["pandoc"]["argv"], env, artifact_out, reader_styles if html_effects else [])
     if webp_work is not None:
         # The WebP copies exist only for pandoc: the artifact embeds their
         # bytes, so the working directory never outlives the render.

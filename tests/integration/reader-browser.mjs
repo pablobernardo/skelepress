@@ -11,19 +11,24 @@
 //   READER_ARTIFACT      path to the rendered reader artifact (file:// or URL)
 //   READER_CHROME        path to a Chrome/Chromium executable
 //   PUPPETEER_BASE       directory that contains the puppeteer package
+// Arguments: artifacts for explicit default, technical-compact, reading-comfortable,
+// one custom stylesheet, and two custom stylesheets.
 //
 // Output: one JSON object per line, {"name","ok","detail"} per check, then a
 // final line {"summary":{"passed":N,"failed":M}}. Exit code 0 only when no
 // check failed.
 import { createRequire } from 'module';
+import { pathToFileURL } from 'url';
 
 const artifact = process.env.READER_ARTIFACT;
 const chrome = process.env.READER_CHROME;
 const puppeteerBase = process.env.PUPPETEER_BASE;
-if (!artifact || !chrome || !puppeteerBase) {
-  console.error('READER_ARTIFACT, READER_CHROME and PUPPETEER_BASE are required');
+const [presetDefault, presetCompact, presetComfortable, cssOne, cssTwo] = process.argv.slice(2);
+if (![artifact, chrome, puppeteerBase, presetDefault, presetCompact, presetComfortable, cssOne, cssTwo].every(Boolean)) {
+  console.error('READER_ARTIFACT, READER_CHROME, PUPPETEER_BASE and five variant artifact paths are required');
   process.exit(2);
 }
+const artifactUrl = (path) => path.startsWith('http') ? path : pathToFileURL(path).href;
 
 const require = createRequire(puppeteerBase + '/');
 const puppeteer = require('puppeteer');
@@ -43,7 +48,18 @@ const page = await browser.newPage();
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(String(e)));
 
-const url = artifact.startsWith('http') ? artifact : 'file://' + artifact;
+const url = artifactUrl(artifact);
+const networkRequests = [];
+if (url.startsWith('file:')) {
+  await page.setRequestInterception(true);
+  page.on('request', (request) => {
+    if (/^https?:/i.test(request.url())) {
+      networkRequests.push(request.url());
+      return request.abort();
+    }
+    return request.continue();
+  });
+}
 
 // --- desktop arrangement ---
 await page.setViewport({ width: 1440, height: 900 });
@@ -172,6 +188,73 @@ check('no-JS: the reading bar is hidden', noJs.bar === 'none', noJs.bar);
 check('no-JS: the fold button is hidden', noJs.fold === 'none', noJs.fold);
 check('no-JS: the two-column book remains navigable', noJs.layout.split(' ').length === 2 && noJs.tocLinks > 0, JSON.stringify(noJs));
 
+// The omitted/default metrics pin the original reader layout in both modes.
+// Read actual content and table/code metrics, not the custom properties alone.
+const initialMetrics = [896, 16, 26.4, 12.8, 7.2];
+const variants = [
+  ['omitted', artifact, initialMetrics],
+  ['default', presetDefault, initialMetrics],
+  ['technical-compact', presetCompact, [1024, 15, 22.5, 8, 4]],
+  ['reading-comfortable', presetComfortable, [688, 18, 32.4, 12.8, 7.2]],
+];
+await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+async function readPresetStyles() {
+  return page.evaluate(() => {
+    const main = getComputedStyle(document.querySelector('main'));
+    return {
+      mode: document.documentElement.getAttribute('data-theme'),
+      desk: getComputedStyle(document.body).backgroundColor,
+      metrics: [main.maxWidth, main.fontSize, main.lineHeight,
+        getComputedStyle(document.querySelector('main pre')).paddingTop,
+        getComputedStyle(document.querySelector('main td')).paddingTop].map(parseFloat),
+    };
+  });
+}
+for (const [name, path, expected] of variants) {
+  await page.goto(artifactUrl(path), { waitUntil: 'networkidle0' });
+  await page.evaluate(() => {
+    localStorage.removeItem('skelepress-theme');
+    document.documentElement.removeAttribute('data-theme');
+  });
+  const matches = (actual) => actual.every((value, i) => Math.abs(value - expected[i]) < 0.05);
+  const light = await readPresetStyles();
+  check(`${name}: light palette and preset layout`,
+    light.desk === 'rgb(243, 245, 248)' && matches(light.metrics), JSON.stringify(light));
+
+  await page.click('.theme-toggle');
+  const dark = await readPresetStyles();
+  check(`${name}: dark palette and same preset layout`,
+    dark.mode === 'dark' && dark.desk === 'rgb(16, 20, 24)' && matches(dark.metrics), JSON.stringify(dark));
+
+  await page.reload({ waitUntil: 'networkidle0' });
+  const remembered = await readPresetStyles();
+  check(`${name}: dark preference survives reload without changing the preset`,
+    remembered.mode === 'dark' && remembered.desk === dark.desk && matches(remembered.metrics),
+    JSON.stringify(remembered));
+}
+for (const [name, path, width] of [
+  ['one custom stylesheet', cssOne, '800px'],
+  ['two custom stylesheets', cssTwo, '752px'],
+]) {
+  await page.goto(artifactUrl(path), { waitUntil: 'networkidle0' });
+  const custom = await page.evaluate(async () => {
+    const style = getComputedStyle(document.querySelector('main'));
+    const imageUrl = /^url\("(data:image\/svg\+xml;[^"]+)"\)$/.exec(style.backgroundImage)?.[1];
+    const image = new Image();
+    if (imageUrl) {
+      image.src = imageUrl;
+      await image.decode();
+    }
+    return { width: style.maxWidth, font: style.fontSize, imageWidth: image.naturalWidth, imageHeight: image.naturalHeight };
+  });
+  check(`${name}: declaration order overrides the selected preset`,
+    custom.width === width && custom.font === '15px', JSON.stringify(custom));
+  check(`${name}: the relative background still decodes after moving its source`,
+    custom.imageWidth === 17 && custom.imageHeight === 13, JSON.stringify(custom));
+}
+if (url.startsWith('file:')) {
+  check('no remote resource requests from any preset', networkRequests.length === 0, networkRequests.join('; '));
+}
 check('zero page errors across the whole run', pageErrors.length === 0, pageErrors.join('; ').slice(0, 200));
 
 await browser.close();

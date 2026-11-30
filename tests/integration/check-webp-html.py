@@ -91,7 +91,7 @@ class WebpPlanTest(unittest.TestCase):
         job = self.plan_job()
         self.assertEqual(
             job["side_effects"]["html"],
-            {"reader": True, "template_note": False, "image_conversion": True},
+            {"reader": True, "template_note": False, "image_conversion": True, "theme": "default", "custom_css": []},
         )
         self.assertTrue(
             any("filters/webp-image.lua" in flag for flag in job["pandoc"]["argv"]),
@@ -103,7 +103,7 @@ class WebpPlanTest(unittest.TestCase):
         job = self.plan_job()
         self.assertEqual(
             job["side_effects"]["html"],
-            {"reader": True, "template_note": False, "image_conversion": False},
+            {"reader": True, "template_note": False, "image_conversion": False, "theme": "default", "custom_css": []},
         )
         self.assertFalse(any("webp-image.lua" in flag for flag in job["pandoc"]["argv"]), job["pandoc"]["argv"])
 
@@ -112,7 +112,7 @@ class WebpPlanTest(unittest.TestCase):
         job = self.plan_job()
         self.assertEqual(
             job["side_effects"]["html"],
-            {"reader": True, "template_note": False, "image_conversion": False},
+            {"reader": True, "template_note": False, "image_conversion": False, "theme": "default", "custom_css": []},
         )
         self.assertFalse(any("webp-image.lua" in flag for flag in job["pandoc"]["argv"]), job["pandoc"]["argv"])
 

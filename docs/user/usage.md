@@ -23,7 +23,7 @@ together they cover it instead of repeating it:
 | Example | What it shows |
 | --- | --- |
 | `examples/ohmyfake/` | Defaults: `glob` plus `order: natural`, `toc_depth: 2`, a cover built from `document.*`, merged Markdown kept, the name as a slug of the title |
-| `examples/manual/` | Explicit reading order, an original SVG from `media/` resolved through `pandoc.resource_path`, and a consumer-owned Lua filter with a visible **CHECK:** instruction marker; also `toc_depth: 3`, `keep_merged_markdown: false`, an explicit `file_prefix` and `document.metadata` |
+| `examples/manual/` | Explicit reading order, an original SVG from `media/`, a consumer-owned Lua filter with a visible **CHECK:** marker, and a sample [HTML branding stylesheet](#reader-presets-and-custom-css); also `toc_depth: 3`, `keep_merged_markdown: false`, an explicit `file_prefix` and `document.metadata` |
 | `examples/no-titlepage/` | The smallest valid configuration, rendered in both formats, with `titlepage: false`: the document opens on the table of contents instead of a typeset title page |
 | `examples/documentation/` | The toolkit's own documentation: an explicit reading order over every top-level guide in `docs/` (the navigation `README.md` and `brand/README.md` are deliberately excluded), with `base_dir` at the repository root, no filters and a numbered table of contents |
 | `examples/book-kit/` | One tool, two book shapes: a single-volume project without `series.yaml` and a two-volume series with it, sharing series defaults with per-volume overrides, a `chapter_start` that continues the chapter numbering across volumes, and generated mode files (`\mainmatter`, `\appendix`) so the content files carry no LaTeX markers. Built by the shipped tool `scripts/tools/bookkit/build.py` through the `skelepress book` subcommand |
@@ -211,8 +211,10 @@ renderer applies the value in the middle column when they are absent:
 | `pandoc.running_headers` | `false` (no argument emitted) | a PDF template opts into book/chapter running headers |
 | `output.file_prefix` | a slug of `document.title` | always |
 | `output.formats` | `[pdf]` | you want EPUB, HTML or multiple formats |
-| `output.html` (whole section) | the reader shell applied | the HTML target is selected and you want the writer's bare output |
+| `output.html` (whole section) | the reader shell applied | you want to configure HTML output |
 | `output.html.reader` | `true` | you want a bare HTML file with Pandoc's default template instead of the toolkit reader |
+| `output.html.theme` | `default` | you want a different [reader layout preset](#reader-presets-and-custom-css) |
+| `output.html.custom_css` | `[]` | you want [local stylesheets](#reader-presets-and-custom-css) embedded in the reader |
 | `output.html.image_conversion` | `false` (images embedded as declared) | embedded screenshots or photos should travel as WebP |
 
 A filter that is disabled does not need its settings: `enabled: false` is a
@@ -393,8 +395,8 @@ The reader script is optional by design: without JavaScript the file is still a
 complete book, navigable with the sidebar links. With it, a full-width reading
 bar sits above everything and holds every control wherever the reader is: a
 panel toggle that folds the side contents away and back, a chapter search box
-listing matches in reading order, a theme toggle that overrides the system
-preference and remembers the choice, and a chapter/scroll mode switch. In scroll mode (the default) the book is one continuous document
+listing matches in reading order, a light/dark toggle that overrides the system
+colour preference and remembers the choice, and a chapter/scroll mode switch. In scroll mode (the default) the book is one continuous document
 and a previous/next pager sits at the end of every chapter; in chapter mode
 only the current chapter is visible and the pager turns the chapters like
 pages — native find-in-page then only sees the visible chapter, while the
@@ -407,13 +409,89 @@ unrendered (`content-visibility`) until they approach the viewport.
 Three boundaries are worth knowing:
 
 - `pandoc.template` is a LaTeX asset, so it only applies to the PDF. The HTML
-  target always uses the toolkit reader template, and a configured template is
+  reader uses the toolkit reader template, and a configured template is
   answered with a note in the render output.
 - `output.html.reader: false` keeps the single-file behaviour but hands the
   document to Pandoc's default HTML template instead of the reader shell.
 - `--embed-resources` needs Pandoc 2.19 or newer; `skelepress doctor` states the
   toolkit's tested baseline, and renders with older Pandoc fail loudly rather
   than producing a file that references paths it does not carry.
+
+#### Reader presets and custom CSS
+
+`output.html.theme` selects the reader's layout when you render. It is independent
+of light or dark mode: every preset works in both palettes, and the reader's
+light/dark toggle and saved colour preference still work. There is no preset
+picker in the generated file. Omit `theme` to keep the `default` layout.
+
+| Preset | Use it for |
+| --- | --- |
+| `default` | The existing reader, with its original appearance and behaviour. |
+| `technical-compact` | Dense documentation: tighter spacing, compact code blocks and tables, and a wider reading column. |
+| `reading-comfortable` | Longer reading sessions: larger type, more generous spacing, and a narrower reading column. |
+
+`output.html.custom_css` is an ordered list of local, readable UTF-8 CSS files.
+Omit it or set it to `[]` for no overrides. The renderer resolves relative
+stylesheet paths against the effective `project.base_dir` (itself relative to
+the configuration file), not the invoking shell's working directory. Relative
+`url()` resources inside a stylesheet resolve from **that stylesheet's
+directory**. Those resources must also be readable; data URLs and document-local
+fragments such as `url(#accent)` are accepted.
+
+The cascade is **reader base styles → selected preset → custom files in
+list order**. Later rules of equal specificity win when otherwise equal in the
+cascade; normal CSS specificity and `!important` still apply. Styles and their
+resources are embedded in one HTML file. You can open it through `file://`
+without a server or network connection, even after moving or deleting the
+original stylesheets and assets. Keep the sources if you need to render again.
+
+For simple branding, merge this fragment into your configuration:
+
+```yaml
+output:
+  formats: [html]
+  html:
+    theme: technical-compact
+    custom_css:
+      - styles/brand.css
+```
+
+In `styles/brand.css` under the project base, override the accent token for
+both palettes rather than copying the reader stylesheet:
+
+```css
+:root { --accent: #5b3c88; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --accent: #d7b2ff; }
+}
+html[data-theme="dark"] { --accent: #d7b2ff; }
+```
+
+The repository ships this stylesheet in `examples/manual/styles/brand.css`.
+To try it with the manual, add the `html` block above to the manual's existing
+`output` section, leaving its usual PDF and EPUB formats alone. From the root,
+run `skelepress render -c examples/manual/skelepress.config.yaml --formats html`.
+Use `render --dry-run --json` to inspect the selected preset and resolved
+stylesheet paths without writing the output or printing CSS contents.
+
+`reader: false` selects Pandoc's normal HTML template. You may omit both options
+or explicitly set `theme: default` and `custom_css: []`. A non-default preset or
+a nonempty CSS list is a validation error, not an ignored setting.
+
+Invalid CSS settings fail before any requested format writes or replaces output.
+`@import` is not allowed; list each stylesheet in `custom_css` instead. Network
+URLs (`http://`, `https://` and `//`) are not allowed; use local assets. A literal
+`</style` sequence is rejected case-insensitively, even inside a CSS string or
+comment. The English diagnostics for these checks are shown below; the CLI fills
+in the file, line and URL where applicable:
+
+```text
+❌ Unsupported CSS in '{path}' at line {line}: @import is not allowed; list the stylesheet in 'output.html.custom_css'.
+❌ Unsupported CSS URL in '{path}' at line {line}: {url}; use a local file, data URL, or document fragment.
+❌ Unsafe CSS in '{path}' at line {line}: remove the HTML style closing sequence.
+❌ Invalid CSS resource in '{path}' at line {line}: cannot read {url}; use a readable file relative to the stylesheet.
+❌ Invalid CSS in '{path}' at line {line}: use a static URL or a well-formed CSS string.
+```
 
 #### Lighter embedded images (`output.html.image_conversion`)
 

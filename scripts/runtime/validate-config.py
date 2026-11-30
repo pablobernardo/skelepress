@@ -23,10 +23,24 @@ except Exception:
             return fallback
 
 try:
-    from schema_runtime import load_yaml, validate_with_schema
+    from schema_runtime import (
+        DEFAULT_HTML_THEME,
+        HTML_READER_PRESETS,
+        check_type,
+        load_yaml,
+        resolve_from_base,
+        validate_with_schema,
+    )
 except Exception:  # imported as a module from elsewhere: fix the path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from schema_runtime import load_yaml, validate_with_schema
+    from schema_runtime import (
+        DEFAULT_HTML_THEME,
+        HTML_READER_PRESETS,
+        check_type,
+        load_yaml,
+        resolve_from_base,
+        validate_with_schema,
+    )
 
 try:
     import template_runtime
@@ -43,6 +57,7 @@ except Exception:  # imported as a module from elsewhere: fix the path
 # The toolkit root, so a builtin template name resolves where the renderer looks
 # for it: a name is a shipped template, not a project file.
 TOOLKIT_ROOT = Path(__file__).resolve().parents[2]
+HTML_THEMES = (DEFAULT_HTML_THEME, *HTML_READER_PRESETS)
 
 
 def fail(msg: str) -> NoReturn:
@@ -50,12 +65,77 @@ def fail(msg: str) -> NoReturn:
     raise SystemExit(1)
 
 
+def validate_html_types(data: dict[str, Any], schema: dict[str, Any]) -> None:
+    """Report offending values for the new HTML fields without changing other schema errors."""
+    output = data.get("output")
+    html = output.get("html") if isinstance(output, dict) else None
+    if not isinstance(html, dict):
+        return
 
-def resolve_from_base(base_dir_path: Path, raw_path: str) -> Path:
-    p = Path(raw_path)
-    if p.is_absolute():
-        return p
-    return (base_dir_path / p).resolve()
+    html_schema = schema.get("properties", {}).get("output", {}).get("properties", {}).get("html", {})
+    fields = html_schema.get("properties", {})
+
+    def check(label: str, value: Any, field_schema: dict[str, Any]) -> None:
+        expected = field_schema.get("type")
+        if isinstance(expected, str) and not check_type(value, expected):
+            fail(
+                t(
+                    "validate.error.field_type_with_value",
+                    "'{label}' must be of type {type} (got {value})",
+                    label=label,
+                    type=expected,
+                    value=repr(value),
+                )
+            )
+
+    for option in ("theme", "custom_css"):
+        if option not in html or option not in fields:
+            continue
+        value = html[option]
+        field_schema = fields[option]
+        label = f"output.html.{option}"
+        check(label, value, field_schema)
+        if isinstance(value, list) and "items" in field_schema:
+            for index, item in enumerate(value):
+                check(f"{label}[{index}]", item, field_schema["items"])
+
+
+def validate_html_settings(html: dict[str, Any], project_base: Path) -> None:
+    theme = html.get("theme", DEFAULT_HTML_THEME)
+    custom_css = html.get("custom_css", [])
+    if html.get("reader", True) is False and (theme != DEFAULT_HTML_THEME or custom_css):
+        option, value = (
+            ("output.html.theme", theme)
+            if theme != DEFAULT_HTML_THEME
+            else ("output.html.custom_css", custom_css)
+        )
+        fail(
+            t(
+                "validate.error.html_reader_required",
+                "'{option}' requires 'output.html.reader: true' (got {value})",
+                option=option,
+                value=repr(value),
+            )
+        )
+
+    if theme not in HTML_THEMES:
+        fail(
+            t(
+                "validate.error.not_in_enum",
+                "'{label}' must be one of: {allowed} (got '{value}')",
+                label="output.html.theme",
+                allowed=", ".join(HTML_THEMES),
+                value=theme,
+            )
+        )
+
+    if custom_css:
+        from reader_css_runtime import ReaderCssError, prepare_stylesheets
+
+        try:
+            prepare_stylesheets(project_base, custom_css)
+        except ReaderCssError as error:
+            fail(str(error))
 
 
 def validate_runtime_paths(data: dict[str, Any], cfg_path: Path) -> None:
@@ -69,6 +149,9 @@ def validate_runtime_paths(data: dict[str, Any], cfg_path: Path) -> None:
         fail(t("validate.error.base_dir_required", "'project.base_dir' is required"))
 
     base_dir_path = (cfg_path.parent / base_dir).resolve()
+    # Match the renderer's declared base exactly for CSS, leaving legacy path
+    # checks (which strip surrounding whitespace from base_dir) unchanged.
+    validate_html_settings(data.get("output", {}).get("html", {}), cfg_path.parent / project["base_dir"])
 
     chapters_dir_raw = str(input_cfg.get("chapters_dir", "")).strip()
     if chapters_dir_raw:
@@ -188,6 +271,7 @@ def main() -> None:
     if not isinstance(schema, dict):
         fail(t("validate.error.schema_root_object", "Invalid schema: root must be an object"))
 
+    validate_html_types(data, schema)
     validate_with_schema(data, schema)
     validate_runtime_paths(data, cfg_path)
     print(f"✅ {t('validate.ok', 'Config valid')}")
