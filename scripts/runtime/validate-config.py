@@ -129,22 +129,13 @@ def validate_html_settings(html: dict[str, Any], project_base: Path) -> None:
             )
         )
 
-    for index, raw_path in enumerate(custom_css):
-        path: str | Path = raw_path
+    if custom_css:
+        from reader_css_runtime import ReaderCssError, prepare_stylesheets
+
         try:
-            path = resolve_from_base(project_base, raw_path)
-            if not path.is_file():
-                raise OSError
-            path.read_text(encoding="utf-8")
-        except (OSError, RuntimeError, ValueError):
-            fail(
-                t(
-                    "validate.error.html_custom_css_file",
-                    "Invalid path in 'output.html.custom_css[{index}]': expected a readable UTF-8 CSS file ({path})",
-                    index=index,
-                    path=path,
-                )
-            )
+            prepare_stylesheets(project_base, custom_css)
+        except ReaderCssError as error:
+            fail(str(error))
 
 
 def validate_runtime_paths(data: dict[str, Any], cfg_path: Path) -> None:

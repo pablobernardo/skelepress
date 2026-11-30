@@ -40,11 +40,11 @@ class HtmlPlanTest(unittest.TestCase):
         }
         self.path = self.root / "skelepress.config.yaml"
 
-    def run_cli(self, *args):
+    def run_cli(self, *args, env=None):
         self.path.write_text(json.dumps(self.config))
         return subprocess.run([str(ROOT / "bin/skelepress"), *args, "-c", str(self.path)],
                               capture_output=True, text=True,
-                              env={**os.environ, "SKELEPRESS_LANG": "en"})
+                              env={**os.environ, "SKELEPRESS_LANG": "en", **(env or {})})
 
     def single_job(self, artifact_format):
         result = self.run_cli("render", "--dry-run", "--json")
@@ -105,6 +105,64 @@ class HtmlPlanTest(unittest.TestCase):
             "theme": "default", "custom_css": [str(path.resolve()) for path in paths],
         })
         self.assertNotIn("léctura", json.dumps(plan, ensure_ascii=False))
+
+    def test_unsafe_css_is_rejected_before_any_format_runs(self):
+        self.config["output"]["formats"] = ["pdf", "html", "epub"]
+        self.config["output"]["html"] = {"custom_css": ["styles/rejected.css"]}
+        styles = self.root / "styles"
+        styles.mkdir()
+        css = styles / "rejected.css"
+        out = self.root / "out"
+        out.mkdir()
+        pdf = out / "formats-test.pdf"
+        pdf.write_bytes(b"unchanged PDF\n")
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        pandoc = bin_dir / "pandoc"
+        pandoc.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
+        pandoc.chmod(0o755)
+        prefix = f"'{css.resolve()}' at line 2"
+        close = f"Unsafe CSS in {prefix}: remove the HTML style closing sequence."
+        imports = f"Unsupported CSS in {prefix}: @import is not allowed; list the stylesheet in 'output.html.custom_css'."
+        remote = f"Unsupported CSS URL in {prefix}: %r; use a local file, data URL, or document fragment."
+        missing = f"Invalid CSS resource in {prefix}: cannot read 'missing.svg'; use a readable file relative to the stylesheet."
+        syntax = f"Invalid CSS in {prefix}: use a static URL or a well-formed CSS string."
+        cases = (
+            ('/* the HTML sequence </StYlE is not allowed */', close),
+            ('main::after { content: "</style"; }', close),
+            ('@IMPORT "local.css";', imports),
+            (r'@\69mport url(local.css);', imports),
+            ('main { background: url(http://example.invalid/art.svg); }', remote % 'http://example.invalid/art.svg'),
+            ('main { background: URL("HTTPS://example.invalid/art.svg"); }', remote % 'HTTPS://example.invalid/art.svg'),
+            ('main { background: image-set("//example.invalid/art.svg" 1x); }', remote % '//example.invalid/art.svg'),
+            (r'main { background: u\72l(\2f\2f example.invalid/art.svg); }', remote % '//example.invalid/art.svg'),
+            ('main { background: image-set(var(--source) 1x); }', syntax),
+            ('main { background: url("missing.svg"); }', missing),
+            ('main { background: url("unterminated); }', syntax),
+        )
+        for source, message in cases:
+            css.write_text("/* fixture */\n" + source + "\n", encoding="utf-8")
+            diagnostic = f"❌ {message}\n"
+            for args in (("validate-config",), ("render", "--dry-run", "--json"), ("render",)):
+                with self.subTest(source=source, command=args):
+                    result = self.run_cli(*args, env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    expected = ("", diagnostic) if "--json" in args else (diagnostic, "")
+                    self.assertEqual((result.stdout, result.stderr), expected)
+                    self.assertEqual(list(out.iterdir()), [pdf])
+                    self.assertEqual(pdf.read_bytes(), b"unchanged PDF\n")
+
+    def test_custom_css_does_not_change_pdf_or_epub_plans(self):
+        stylesheet = self.root / "override.css"
+        stylesheet.write_text("main { color: navy; }\n", encoding="utf-8")
+        for target in ("pdf", "epub"):
+            with self.subTest(target=target):
+                self.config["output"]["formats"] = [target]
+                self.config["output"].pop("html", None)
+                _, original = self.single_job(target)
+                self.config["output"]["html"] = {"custom_css": [stylesheet.name]}
+                _, configured = self.single_job(target)
+                self.assertEqual(configured, original)
 
     def test_invalid_reader_settings_reject_all_formats_without_writing(self):
         self.config["output"]["formats"] = ["pdf", "html", "epub"]
@@ -291,6 +349,49 @@ class HtmlArtifactTest(unittest.TestCase):
                     self.assertEqual(styles[0], base_styles[0])
                     self.assertTrue(styles[1].startswith(f'<style data-reader-preset="{theme}">'))
                 self.assertEqual(list(artifact.parent.iterdir()), [artifact])
+
+    def test_custom_css_is_self_contained_and_follows_the_selected_preset(self):
+        styles = self.root / "styles"
+        source_dir = styles / "nested"
+        source_dir.mkdir(parents=True)
+        (source_dir / "picture one.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="7" height="9"/>', encoding="utf-8",
+        )
+        inline = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+        (source_dir / "first.css").write_text(
+            f'main {{ color: navy; background-image: url("picture%20one.svg"); }}\n'
+            f'main h1 {{ background-image: url("{inline}"); }}\n'
+            'main svg { fill: url(#accent); }\n'
+            'main::before { content: "$title$ @import text"; }\n',
+            encoding="utf-8",
+        )
+        (styles / "second.css").write_text("main { color: maroon; }\n", encoding="utf-8")
+        self.config["output"]["html"] = {
+            "theme": "technical-compact", "custom_css": ["styles/nested/first.css", "styles/second.css"],
+        }
+        result = self.run_cli("render")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertNotIn("color: maroon", result.stdout)
+        artifact = self.root / "out/html-reader-test.html"
+        text = artifact.read_text(encoding="utf-8")
+        head, _, _ = text.partition("</head>")
+        markers = (
+            "--ink: #1f2933", 'data-reader-preset="technical-compact"',
+            "color: navy", "color: maroon",
+        )
+        positions = []
+        for marker in markers:
+            position = head.find(marker)
+            self.assertGreaterEqual(position, 0, f"Missing style marker: {marker!r}")
+            positions.append(position)
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('url("data:image/svg+xml;base64,', head)
+        self.assertIn(inline, head)
+        self.assertIn("url(#accent)", head)
+        self.assertIn('content: "$title$ @import text"', head)
+        self.assertNotIn("picture%20one.svg", head)
+        self.assertEqual(list(artifact.parent.iterdir()), [artifact])
 
     def test_wave2_reader_shell(self):
         result = self.run_cli("render")

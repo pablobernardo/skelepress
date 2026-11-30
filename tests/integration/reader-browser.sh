@@ -73,7 +73,18 @@ main() {
 
   workdir="$(mktemp -d)"
   trap 'rm -rf "$workdir"' EXIT
-  mkdir -p "${workdir}/chapters"
+  mkdir -p "${workdir}/chapters" "${workdir}/styles/nested"
+  cat > "${workdir}/styles/nested/picture.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="17" height="13">
+  <rect width="17" height="13" fill="#8cb4f0"/>
+</svg>
+SVG
+  cat > "${workdir}/styles/nested/first.css" <<'CSS'
+main { --reader-width: 50rem; background-image: url(picture.svg); }
+CSS
+  cat > "${workdir}/styles/second.css" <<'CSS'
+main { --reader-width: 47rem; }
+CSS
 
   cat > "${workdir}/chapters/01-getting-started.md" <<'MD'
 # Getting started
@@ -140,13 +151,20 @@ YAML
 
   local variant config artifact render_log
   local artifacts=()
-  for variant in omitted default technical-compact reading-comfortable; do
+  for variant in omitted default technical-compact reading-comfortable css-one css-two; do
     config="${workdir}/config-${variant}.yaml"
     cp "${workdir}/base.yaml" "$config"
     printf '  suffix: "%s"\n' "$variant" >> "$config"
-    if [[ "$variant" != omitted ]]; then
-      printf '  html:\n    theme: %s\n' "$variant" >> "$config"
-    fi
+    case "$variant" in
+      omitted) ;;
+      css-one|css-two)
+        printf '  html:\n    theme: technical-compact\n    custom_css:\n      - styles/nested/first.css\n' >> "$config"
+        if [[ "$variant" == css-two ]]; then
+          printf '      - styles/second.css\n' >> "$config"
+        fi
+        ;;
+      *) printf '  html:\n    theme: %s\n' "$variant" >> "$config" ;;
+    esac
     if ! render_log="$("${CLI}" render -c "$config" --formats html 2>&1)"; then
       printf '%s\n' "$render_log" >&2
       printf '❌ reader-browser: could not render fixture for %s\n' "$variant" >&2
@@ -160,6 +178,8 @@ YAML
     artifacts+=("$artifact")
   done
 
+  # Test the generated artifact independently of the authors' assets.
+  mv "${workdir}/styles" "${workdir}/styles-away"
   printf '== Reader browser verification (Chrome: %s) ==\n' "$(basename "$chrome")"
   READER_ARTIFACT="${artifacts[0]}" \
   READER_CHROME="$chrome" \
