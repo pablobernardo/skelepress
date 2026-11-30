@@ -50,9 +50,11 @@
     },
     "heading_break_level": 1,
     "html": {
+      "custom_css": [],
       "image_conversion": false,
       "reader": true,
-      "template_note": false
+      "template_note": false,
+      "theme": "default"
     },
     "keep_merged_markdown": true,
     "mermaid": {

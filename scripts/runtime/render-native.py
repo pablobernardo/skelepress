@@ -31,6 +31,8 @@ except Exception:  # imported as a module from elsewhere: fix the path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import top_level_division_runtime
 
+from schema_runtime import DEFAULT_HTML_THEME, resolve_from_base
+
 try:
     import yaml  # type: ignore
 except Exception:  # PyYAML is optional: Ruby's stdlib YAML is the fallback.
@@ -490,6 +492,11 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
                 "reader": html_reader,
                 "template_note": html_template_note,
                 "image_conversion": html_image_conversion,
+                "theme": output_html_cfg.get("theme", DEFAULT_HTML_THEME),
+                "custom_css": [
+                    str(resolve_from_base(base_dir_path, path))
+                    for path in output_html_cfg.get("custom_css", [])
+                ],
             }
         }
 

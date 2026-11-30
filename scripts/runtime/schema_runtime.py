@@ -42,6 +42,17 @@ except Exception:
             return fallback
 
 
+DEFAULT_HTML_THEME = "default"
+
+
+def resolve_from_base(base_dir_path: Path, raw_path: str) -> Path:
+    """Keep absolute paths and resolve relative paths against the project base."""
+    path = Path(raw_path)
+    if path.is_absolute():
+        return path
+    return (base_dir_path / path).resolve()
+
+
 def fail(msg: str) -> NoReturn:
     print(f"❌ {msg}")
     raise SystemExit(1)

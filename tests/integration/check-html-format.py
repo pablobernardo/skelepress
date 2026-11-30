@@ -48,6 +48,8 @@ class HtmlPlanTest(unittest.TestCase):
     def single_job(self, artifact_format):
         result = self.run_cli("render", "--dry-run", "--json")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, "✅ Config valid\n")
+        self.assertFalse((self.root / "out").exists())
         plan = json.loads(result.stdout)
         # A single format keeps the version-1 plan shape; only the envelope differs.
         job = plan if "jobs" not in plan else plan["jobs"][0]
@@ -64,9 +66,74 @@ class HtmlPlanTest(unittest.TestCase):
         joined = " ".join(argv)
         self.assertIn("--metadata title=Formats", joined)
         self.assertIn("--metadata lang=es", joined)
-        self.assertEqual(job["side_effects"]["html"], {"reader": True, "template_note": False, "image_conversion": False})
+        self.assertEqual(job["side_effects"]["html"], {
+            "reader": True, "template_note": False, "image_conversion": False,
+            "theme": "default", "custom_css": [],
+        })
         # The html job does not claim typesetting that only LaTeX can decide.
         self.assertNotIn("-V", argv)
+
+    def test_custom_css_paths_resolve_against_base_dir_in_declaration_order(self):
+        config_dir = self.root / "config"
+        config_dir.mkdir()
+        self.path = config_dir / self.path.name
+        self.config["project"]["base_dir"] = ".."
+        styles = self.root / "styles"
+        styles.mkdir()
+        paths = [styles / "second.css", styles / "first.css"]
+        for stylesheet in paths:
+            stylesheet.write_text("/* léctura */\n", encoding="utf-8")
+        self.config["output"]["html"] = {
+            "theme": "default",
+            "custom_css": ["styles/second.css", str(paths[1].resolve())],
+        }
+        plan, job = self.single_job("html")
+        self.assertEqual(job["side_effects"]["html"], {
+            "reader": True, "template_note": False, "image_conversion": False,
+            "theme": "default", "custom_css": [str(path.resolve()) for path in paths],
+        })
+        self.assertNotIn("léctura", json.dumps(plan, ensure_ascii=False))
+
+    def test_invalid_reader_settings_reject_all_formats_without_writing(self):
+        self.config["output"]["formats"] = ["pdf", "html", "epub"]
+        styles = self.root / "styles"
+        styles.mkdir()
+        (styles / "valid.css").write_text("body {}\n", encoding="utf-8")
+        (styles / "invalid.css").write_bytes(b"\xff")
+        (styles / "not-a-file.css").mkdir()
+        out = self.root / "out"
+        out.mkdir()
+        sentinel = out / "formats-test.pdf"
+        sentinel.write_bytes(b"original publication\n")
+        before = {path.name: path.read_bytes() for path in out.iterdir()}
+        bad_path = "Invalid path in 'output.html.custom_css[{index}]': expected a readable UTF-8 CSS file ({path})"
+        reader_only = "'{option}' requires 'output.html.reader: true' (got {value})"
+        cases = (
+            ({"theme": "no-such-theme"}, "'output.html.theme' must be one of: default (got 'no-such-theme')"),
+            ({"theme": 17}, "'output.html.theme' must be of type string (got 17)"),
+            ({"custom_css": "styles/valid.css"}, "'output.html.custom_css' must be of type array (got 'styles/valid.css')"),
+            ({"custom_css": [17]}, "'output.html.custom_css[0]' must be of type string (got 17)"),
+            ({"custom_css": ["styles/valid.css", "styles/missing.css"]},
+             bad_path.format(index=1, path=styles.resolve() / "missing.css")),
+            ({"custom_css": ["styles/invalid.css"]},
+             bad_path.format(index=0, path=styles.resolve() / "invalid.css")),
+            ({"custom_css": ["styles/not-a-file.css"]},
+             bad_path.format(index=0, path=styles.resolve() / "not-a-file.css")),
+            ({"reader": False, "theme": "technical-compact"},
+             reader_only.format(option="output.html.theme", value="'technical-compact'")),
+            ({"reader": False, "custom_css": ["styles/valid.css"]},
+             reader_only.format(option="output.html.custom_css", value="['styles/valid.css']")),
+        )
+        for html, message in cases:
+            self.config["output"]["html"] = html
+            diagnostic = f"❌ {message}\n"
+            for args in (("validate-config",), ("render", "--dry-run", "--json"), ("render",)):
+                with self.subTest(html=html, command=args):
+                    result = self.run_cli(*args)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    expected = ("", diagnostic) if "--json" in args else (diagnostic, "")
+                    self.assertEqual((result.stdout, result.stderr), expected)
+                    self.assertEqual({path.name: path.read_bytes() for path in out.iterdir()}, before)
 
     def test_html_artifact_named_by_format(self):
         _, job = self.single_job("html")
@@ -76,19 +143,26 @@ class HtmlPlanTest(unittest.TestCase):
         self.config["output"]["html"] = {"reader": False}
         _, job = self.single_job("html")
         argv = job["pandoc"]["argv"]
-        self.assertEqual(job["side_effects"]["html"], {"reader": False, "template_note": False, "image_conversion": False})
+        self.assertEqual(job["side_effects"]["html"], {
+            "reader": False, "template_note": False, "image_conversion": False,
+            "theme": "default", "custom_css": [],
+        })
         self.assertFalse(any("reader.html" in flag for flag in argv), argv)
         self.assertIn("--section-divs", argv)
         self.assertIn("--embed-resources", argv)
+        self.config["output"]["html"].update(theme="default", custom_css=[])
+        _, explicit = self.single_job("html")
+        self.assertEqual(explicit, job)
 
-    def test_template_note_is_recorded_but_pdf_job_unchanged(self):
+    def test_template_note_is_recorded_but_non_html_jobs_unchanged(self):
         self.config["pandoc"]["template"] = "book"
-        self.config["output"]["formats"] = ["pdf", "html"]
+        self.config["output"]["formats"] = ["pdf", "html", "epub"]
         result = self.run_cli("render", "--dry-run", "--json")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         plan = json.loads(result.stdout)
         by_format = {next(k for k in j["pandoc"]["target"] if k != "markdown"): j for j in plan["jobs"]}
         self.assertNotIn("html", by_format["pdf"]["side_effects"])
+        self.assertNotIn("html", by_format["epub"]["side_effects"])
         self.assertEqual(by_format["html"]["side_effects"]["html"]["template_note"], True)
 
     def test_unknown_html_field_is_rejected(self):
