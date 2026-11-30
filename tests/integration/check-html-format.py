@@ -195,18 +195,18 @@ class HtmlArtifactTest(unittest.TestCase):
         # On wide screens the sidebar spans the full height with its own
         # fold button inside it, and the reading bar belongs to the content
         # column: after the sidebar, before the title over the sheet.
-        self.assertIn("reader-bar", text)
-        self.assertGreater(text.index('reader-bar'), text.index('class="layout"'))
-        self.assertLess(text.index('reader-bar'), text.index('class="content-title"'))
+        self.assertIn('class="reader-bar"', text)
+        self.assertGreater(text.index('class="reader-bar"'), text.index('class="layout"'))
+        self.assertLess(text.index('class="reader-bar"'), text.index('class="content-title"'))
         self.assertIn('class="sidebar-fold"', text)
         self.assertLess(text.index('sidebar-fold'), text.index('class="masthead"'))
         self.assertIn('aria-label="Hide the side contents panel"', text)
         # The expand icon restores the folded sidebar; script-owned visibility.
         self.assertIn('class="expand-sidebar"', text)
         self.assertIn('aria-label="Show the side contents panel"', text)
-        # The narrow hamburger toggles the drawer; both controls exist in the
-        # markup and the script wires them by class.
-        self.assertIn('class="sidebar-toggle"', text)
+        # No bar toggle on narrow screens: the drawer's own summary is the
+        # single control for that panel, so no duplicate hamburger exists.
+        self.assertNotIn('class="sidebar-toggle"', text)
         # Navigation is per chapter: the script installs a pager at the end of
         # each top-level section; no single document-ending pager exists.
         self.assertNotIn('class="pager" hidden', text)

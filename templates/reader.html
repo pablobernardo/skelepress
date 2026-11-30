@@ -133,7 +133,6 @@ body {
 .search-results .match-extract { display: block; font-size: .75rem; opacity: .75; }
 .search-results .no-hits { opacity: .6; padding: .25rem .45rem; font-size: .8rem; }
 .reader-bar .expand-sidebar,
-.reader-bar .sidebar-toggle,
 .reader-bar .mode-toggle,
 .reader-bar .theme-toggle {
   padding: .4rem .7rem; white-space: nowrap;
@@ -142,14 +141,9 @@ body {
   font: .78rem var(--ui-font);
   cursor: pointer;
 }
-.reader-bar .expand-sidebar:hover, .reader-bar .sidebar-toggle:hover,
-.reader-bar .mode-toggle:hover,
+.reader-bar .expand-sidebar:hover, .reader-bar .mode-toggle:hover,
 .reader-bar .theme-toggle:hover { background: var(--code-bg); }
 .view-icon { display: block; }
-/* The narrow hamburger only exists on narrow windows; the desktop bar shows
-   the expand icon instead when the sidebar is folded. */
-.reader-bar .sidebar-toggle { flex: 0 0 auto; }
-@media (min-width: 861px) { .reader-bar .sidebar-toggle { display: none; } }
 .credit {
   flex: 0 0 auto;
   color: var(--ink);
@@ -306,8 +300,6 @@ details.toc-drawer #TOC-drawer { padding: .8rem 1rem 1rem; font-family: var(--ui
   </nav>
   <div class="content">
     <header class="reader-bar">
-      <button type="button" class="sidebar-toggle" aria-pressed="false"
-        title="Show or hide the contents drawer" aria-label="Show or hide the contents drawer">☰</button>
       <button type="button" class="expand-sidebar" aria-pressed="false"
         title="Show the side contents panel" aria-label="Show the side contents panel"
         hidden>›</button>
@@ -602,24 +594,10 @@ $body$
       else setSidebar(true);
     } catch (e) { setSidebar(true); }
   }
-  /* Narrow windows: the drawer toggles from the bar's hamburger, as before,
-     and the sidebar column never exists. Desktop keeps its own fold pair. */
+  /* Narrow windows: no bar toggle at all — the contents drawer in the
+     document is its own control (a native <details> summary that works
+     without script), and it sits directly under the fixed title. */
   var narrowWindow = window.matchMedia("(max-width: 860px)");
-  var drawerBox = function () { return document.querySelector("details.toc-drawer"); };
-  var sidebarToggle = document.querySelector(".reader-bar .sidebar-toggle");
-  function syncDrawerToggle() {
-    if (!sidebarToggle) return;
-    var drawer = drawerBox();
-    var pressed = !!(drawer && drawer.open);
-    sidebarToggle.setAttribute("aria-pressed", pressed ? "true" : "false");
-  }
-  if (sidebarToggle && drawerBox()) {
-    drawerBox().addEventListener("toggle", syncDrawerToggle);
-    sidebarToggle.addEventListener("click", function () {
-      var drawer = drawerBox();
-      if (drawer) drawer.open = !drawer.open;
-    });
-  }
   if (narrowWindow.matches) {
     if (layout) layout.classList.remove("no-sidebar");
     if (expandSidebar) expandSidebar.hidden = true;
