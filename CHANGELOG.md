@@ -7,6 +7,30 @@ The project follows semantic versioning and keeps two versioned contracts:
 - `VERSION` for the toolkit version
 - `skelepress.config.yaml -> version` for the configuration contract
 
+## [3.8.0] - 2026-11-30
+
+### Changed
+
+- The HTML reader's wide-screen layout: the contents sidebar spans the full
+  viewport height with its own fold button at the panel head, the reading bar
+  covers only the reading column and gains an expand icon while the sidebar
+  is folded, and the folded layout reclaims the wide reading measure (#266).
+- Without JavaScript the reader shows no inert controls: the reading bar and
+  the sidebar fold button hide themselves, leaving the complete navigable
+  book with its table of contents and native drawer (#267).
+
+### Fixed
+
+- The narrow-screen reader no longer renders a duplicate contents toggle in
+  the reading bar: the contents drawer opens from its own summary (#266).
+
+### Added
+
+- An optional browser-level integration test (`tests/integration/`
+  `reader-browser.sh`) that drives the rendered reader in a real Chrome:
+  27 checks over the desktop arrangement, the fold/expand cycle, both
+  palettes, the narrow drawer and the no-JS document (#267).
+
 ## [3.7.0] - 2026-11-29
 
 ### Added
