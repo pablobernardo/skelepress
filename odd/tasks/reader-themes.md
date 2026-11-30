@@ -77,3 +77,4 @@ output:
 ## Log
 
 - L1: User request: "por ahora solo me interesa atacar la #265" — implement GitHub issue #265 (selectable reader themes and custom CSS) following the issue body as specification; waves 1-4 as tasks T1-T4; commits only with explicit user authorization; PRs against main.
+- L2: T1 (wave 1) implemented by delegated writer and verified by the parent: gate 1073/0, i18n 12x224, docs 96, conformance 5/5, check-html 9/9. Committed as 057a422 covering S1 and S4. Decisions taken: unknown-theme diagnostic reuses the catalog's not_in_enum shape with a dynamic allowed list; validation accepts exactly {"default"} until wave 2 adds presets; the HTML plan reports theme and resolved custom_css paths without stylesheet contents.
