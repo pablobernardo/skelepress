@@ -1,0 +1,5 @@
+:root { --accent: #5b3c88; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --accent: #d7b2ff; }
+}
+html[data-theme="dark"] { --accent: #d7b2ff; }

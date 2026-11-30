@@ -7,6 +7,20 @@ The project follows semantic versioning and keeps two versioned contracts:
 - `VERSION` for the toolkit version
 - `skelepress.config.yaml -> version` for the configuration contract
 
+## [Unreleased]
+
+### Added
+
+- HTML reader layout presets selected at render time with `output.html.theme`:
+  `technical-compact` for dense documentation and `reading-comfortable` for
+  longer reading sessions. The default appearance is unchanged, and light and
+  dark modes work independently of the preset (#265).
+- `output.html.custom_css` embeds local stylesheets in declaration order after
+  the selected preset, with local resources resolved from each stylesheet's
+  directory. The result remains one offline HTML file. Validation rejects
+  CSS imports, network URLs and literal HTML style-closing sequences before
+  rendering. Configuration contract version stays `1` (#265).
+
 ## [3.8.0] - 2026-11-30
 
 ### Changed

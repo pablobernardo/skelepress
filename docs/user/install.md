@@ -145,6 +145,9 @@ Install at least:
   dropped with the usual Missing-character warnings; see
   `docs/dev/dependency-policy.md`.
 
+[HTML reader presets and custom CSS](usage.md#reader-presets-and-custom-css)
+use the existing runtime and require no additional tools.
+
 Quick reference for the Mermaid CLI:
 
 ```bash
