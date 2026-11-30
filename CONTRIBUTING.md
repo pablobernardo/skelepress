@@ -206,6 +206,13 @@ CI levels:
 - **L3 (full, manual or scheduled):** integration with the extended stack (includes the Mermaid CLI).
   - includes a real Mermaid fixture in `tests/integration/l3-mermaid-project/`.
 
+Optional local integration runners (never part of `make gate`, they need real
+external tools): `tests/integration/unicode-symbols.sh` exercises the PDF glyph
+fallback with a real TeX toolchain, and `tests/integration/reader-browser.sh`
+drives the rendered reader artifact in a real Chrome — fold/expand, both
+themes, the narrow drawer and the no-JS arrangement (set `PUPPETEER_BASE` to
+the mermaid-cli `node_modules` when it is not on the default paths).
+
 Workflow and manual inputs:
 
 - Workflow: `.github/workflows/ci.yml`
