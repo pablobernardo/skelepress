@@ -11,10 +11,10 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ### Added
 
-- Brazilian Portuguese (`pt-BR`) interface catalog. An exact regional match
-  takes precedence over general Portuguese (`pt`); a region without its own
-  catalog, such as `pt-AO`, falls back to `pt`. The document-language contract
-  is unchanged.
+- Brazilian Portuguese (`pt-BR`) and European Portuguese (`pt-PT`) interface
+  catalogs. An exact regional match takes precedence over the general
+  Portuguese catalog (`pt`); a region without its own catalog, such as
+  `pt-AO`, falls back to `pt`. The document-language contract is unchanged.
 
 ### Changed
 

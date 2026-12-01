@@ -33,6 +33,7 @@ run_installed_regional_locale_test() {
       SKELEPRESS_LANG="$raw" "$sandbox/bin/skelepress" validate-config -c "$sandbox/missing.yaml"
   done <<'EOF'
 pt_BR|pt-br|Arquivo de configuração não encontrado
+pt_PT|pt-pt|Ficheiro de configuração não encontrado
 EOF
 
   rm -rf "$sandbox"
