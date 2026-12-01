@@ -253,22 +253,27 @@ skelepress locale show
 skelepress locale set es
 skelepress locale set pt
 skelepress locale set pt-BR
+skelepress locale set pt-PT
 skelepress locale set gl
 skelepress locale set --project es
-SKELEPRESS_LANG=pt_BR skelepress --help
+SKELEPRESS_LANG=pt-BR skelepress --help
+SKELEPRESS_LANG=pt_PT skelepress --help
 SKELEPRESS_LANG=pt-AO skelepress locale show  # falls back to pt
 ```
 
 The CLI ships `ca`, `da`, `de`, `en`, `es`, `fr`, `gl`, `it`, `nb`, `nl`,
-`pt`, `pt-BR`, and `sv`. Choose `pt` for general Portuguese or `pt-BR` for
-Brazilian Portuguese. Locale input is case-insensitive: `pt_BR` is equivalent to
-`pt-BR`, and the CLI displays and saves it as `pt-br`. If there is no exact catalog,
-the CLI tries the base language: `pt-AO` and `pt-PT` use `pt`, `es-AR` uses `es`,
-and `en-US` uses `en`. If neither matches, the CLI uses English; `locale set`
+`pt`, `pt-BR`, `pt-PT`, and `sv`. Choose `pt` for general Portuguese,
+`pt-BR` for Brazilian Portuguese, or `pt-PT` for European Portuguese.
+Locale input is case-insensitive: `pt_BR` is equivalent to `pt-BR` and
+`pt_PT` is equivalent to `pt-PT`. The CLI displays and saves the regional
+catalog identifiers as `pt-br` and `pt-pt`. When there is no exact catalog,
+the CLI tries the base language: `pt-AO` uses `pt`, `es-AR` uses `es`, and
+`en-US` uses `en`. If neither matches, the CLI uses English; `locale set`
 rejects an unsupported value instead of saving it.
 
 The interface locale does not set `document.language` or change the language
-of the rendered publication. The configuration still accepts `pt`, not `pt-BR`.
+of the rendered publication. The configuration still accepts `pt`, not
+`pt-BR` or `pt-PT`.
 
 `locale set <lang>` saves the global language in `~/.config/skelepress/config.env` (or `XDG_CONFIG_HOME/skelepress/config.env`) so it applies by default in future runs.
 

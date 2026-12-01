@@ -31,6 +31,18 @@ run_locale_regional_exact_test() {
       "$ROOT_DIR/schemas/skelepress-config.schema.json"
   done
 
+  diagnostic="❌ Ficheiro de configuração não encontrado: $sandbox/missing.yaml"
+  for raw in pt-PT pt_PT PT-pT pT_pT.UTF-8@variant; do
+    assert_locale_result "$sandbox" 0 $'idioma: pt-pt\norigem: SKELEPRESS_LANG\n' '' \
+      "regional CLI lookup for $raw" env SKELEPRESS_LANG="$raw" "$CLI" locale show
+    assert_locale_result "$sandbox" 1 "$diagnostic"$'\n' '' \
+      "regional Python lookup for $raw" env SKELEPRESS_LANG="$raw" "$REAL_PYTHON3" \
+      "$ROOT_DIR/scripts/runtime/validate-config.py" "$sandbox/missing.yaml" \
+      "$ROOT_DIR/schemas/skelepress-config.schema.json"
+    assert_locale_result "$sandbox" 1 '' "❌ Ficheiro não encontrado: $sandbox/missing.md"$'\n' \
+      "European Portuguese CLI file diagnostic for $raw" env SKELEPRESS_LANG="$raw" "$CLI" draft "$sandbox/missing.md"
+  done
+
   local -a isolated=(env HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config"
     SKELEPRESS_PROJECT_ENV="$sandbox/project.env")
   assert_locale_result "$sandbox" 0 "Global locale saved to: $sandbox/config/skelepress/config.env"$'\n' '' \
@@ -53,7 +65,6 @@ run_locale_regional_fallback_test() {
       "$ROOT_DIR/schemas/skelepress-config.schema.json"
   done <<'EOF'
 pt-AO|pt|idioma|origem|Configuração não encontrada
-pt-PT|pt|idioma|origem|Configuração não encontrada
 es-AR|es|idioma|fuente|Config no encontrada
 en-US|en|language|source|Config not found
 xx|en|language|source|Config not found
