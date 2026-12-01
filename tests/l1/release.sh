@@ -1,6 +1,43 @@
 #!/bin/bash
 # release area tests. Sourced by tests/run.sh (not run standalone).
 
+run_installed_regional_locale_test() {
+  local sandbox version version_dir install_output raw catalog diagnostic
+  sandbox="$(new_test_tmpdir)"
+  version="$(<"$ROOT_DIR/VERSION")"
+  version_dir="$sandbox/managed/versions/v$version"
+  install_output="$(printf '%s\n' \
+    "✅ Installed skelepress $version from local repo" \
+    "   Binary: $sandbox/bin/skelepress" \
+    "   Managed root: $sandbox/managed" \
+    "   Version dir: $version_dir")"
+  # The release-shaped installer uses the same payload rule as the packager
+  # and points at a managed copy, unlike the development link to the checkout.
+  assert_locale_result "$sandbox" 0 "$install_output"$'\n' '' "local release-shaped installation" \
+    env HOME="$sandbox" SKELEPRESS_INSTALL_HOME="$sandbox/managed" SKELEPRESS_INSTALL_DIR="$sandbox/bin" \
+    SKELEPRESS_REPO_ROOT="$ROOT_DIR" bash "$ROOT_DIR/scripts/delivery/install-local.sh"
+  if [[ "$(readlink "$sandbox/bin/skelepress")" == "$sandbox/managed/current/bin/skelepress" ]] \
+    && [[ "$(readlink "$sandbox/managed/current")" == "$version_dir" ]]; then
+    pass "installed CLI points at the managed payload"
+  else
+    fail "installed CLI should point at the managed payload, not the source"
+  fi
+  local -a isolated=(env HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config"
+    SKELEPRESS_PROJECT_ENV="$sandbox/project.env")
+  while IFS='|' read -r raw catalog diagnostic; do
+    assert_locale_result "$sandbox" 0 "idioma: $catalog"$'\norigem: SKELEPRESS_LANG\n' '' \
+      "$raw catalog is usable in the installed payload" "${isolated[@]}" \
+      SKELEPRESS_LANG="$raw" "$sandbox/bin/skelepress" locale show
+    assert_locale_result "$sandbox" 1 "❌ $diagnostic: $sandbox/missing.yaml"$'\n' '' \
+      "installed CLI forwards $raw to Python" "${isolated[@]}" \
+      SKELEPRESS_LANG="$raw" "$sandbox/bin/skelepress" validate-config -c "$sandbox/missing.yaml"
+  done <<'EOF'
+pt_BR|pt-br|Arquivo de configuração não encontrado
+EOF
+
+  rm -rf "$sandbox"
+}
+
 run_package_release_artifact_test() {  local out_dir artifact
   out_dir="$(mktemp -d)"
 
