@@ -48,6 +48,8 @@ main() {
   run_i18n_default_fallback_english_test
   run_i18n_force_english_unknown_command_test
   run_locale_command_tests
+  run_locale_regional_exact_test
+  run_i18n_brazilian_messages_test
   run_update_check_tests
   run_update_diagnostics_tests
   run_update_checksum_tests
@@ -123,6 +125,7 @@ main() {
   run_mermaid_filter_marks_failure_test
   run_locale_missing_target_message_test
   run_locale_project_file_location_test
+  run_installed_regional_locale_test
   run_package_release_artifact_test
   run_package_release_reproducibility_test
   run_package_release_tracked_tree_test

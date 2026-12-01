@@ -7,6 +7,15 @@ The project follows semantic versioning and keeps two versioned contracts:
 - `VERSION` for the toolkit version
 - `skelepress.config.yaml -> version` for the configuration contract
 
+## [Unreleased]
+
+### Added
+
+- Brazilian Portuguese (`pt-BR`) interface catalog. An exact regional match
+  takes precedence over general Portuguese (`pt`); a region without its own
+  catalog, such as `pt-AO`, falls back to `pt`. The document-language contract
+  is unchanged.
+
 ## [3.9.0] - 2026-11-30
 
 ### Added

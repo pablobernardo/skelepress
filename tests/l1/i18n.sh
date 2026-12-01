@@ -1,6 +1,30 @@
 #!/bin/bash
 # i18n area tests. Sourced by tests/run.sh (not run standalone).
 
+run_i18n_brazilian_messages_test() {
+  local sandbox help
+  sandbox="$(new_test_tmpdir)"
+  help="$(printf '%s\n' \
+    'Instalação de dependências — Skelepress' \
+    '' \
+    'Uso:' \
+    '  scripts/delivery/bootstrap.sh [--dry-run] [--no-install] [--skip-link] [--yes] [--ci]' \
+    '' \
+    'Opções:' \
+    '  --dry-run    Mostra os comandos sem executá-los' \
+    '  --no-install Só verifica as dependências, sem instalá-las' \
+    '  --skip-link  Não cria o link simbólico em ~/.local/bin/skelepress' \
+    '  --yes        Modo não interativo (confirma a instalação automaticamente)' \
+    '  --ci         Atalho para CI: equivalente a --yes --skip-link')"
+
+  assert_locale_result "$sandbox" 0 "$help"$'\n' '' "Brazilian Portuguese bootstrap help" \
+    env SKELEPRESS_LANG=pt-BR bash "$ROOT_DIR/scripts/delivery/bootstrap.sh" --help
+  assert_locale_result "$sandbox" 1 '' "❌ Arquivo não encontrado: $sandbox/missing.md"$'\n' \
+    "Brazilian Portuguese CLI file diagnostic" env SKELEPRESS_LANG=pt-BR "$CLI" draft "$sandbox/missing.md"
+
+  rm -rf "$sandbox"
+}
+
 run_i18n_catalog_error_path_test() {
   local tmp out code=0
   tmp="$(mktemp -d)"

@@ -1,6 +1,46 @@
 #!/bin/bash
 # locale area tests. Sourced by tests/run.sh (not run standalone).
 
+assert_locale_result() {
+  local sandbox="$1" expected_code="$2" stdout="$3" stderr="$4" label="$5" code=0
+  shift 5
+  "$@" >"$sandbox/stdout" 2>"$sandbox/stderr" || code=$?
+  assert_exit_code "$expected_code" "$code" "$label: exit status"
+  if diff -u <(printf '%s' "$stdout") "$sandbox/stdout"; then
+    pass "$label: stdout"
+  else
+    fail "$label: stdout"
+  fi
+  if diff -u <(printf '%s' "$stderr") "$sandbox/stderr"; then
+    pass "$label: stderr"
+  else
+    fail "$label: stderr"
+  fi
+}
+
+run_locale_regional_exact_test() {
+  local sandbox raw diagnostic
+  sandbox="$(new_test_tmpdir)"
+  diagnostic="❌ Arquivo de configuração não encontrado: $sandbox/missing.yaml"
+  for raw in pt-BR pt_BR PT-bR pT_bR.UTF-8@variant; do
+    assert_locale_result "$sandbox" 0 $'idioma: pt-br\norigem: SKELEPRESS_LANG\n' '' \
+      "regional CLI lookup for $raw" env SKELEPRESS_LANG="$raw" "$CLI" locale show
+    assert_locale_result "$sandbox" 1 "$diagnostic"$'\n' '' \
+      "regional Python lookup for $raw" env SKELEPRESS_LANG="$raw" "$REAL_PYTHON3" \
+      "$ROOT_DIR/scripts/runtime/validate-config.py" "$sandbox/missing.yaml" \
+      "$ROOT_DIR/schemas/skelepress-config.schema.json"
+  done
+
+  local -a isolated=(env HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config"
+    SKELEPRESS_PROJECT_ENV="$sandbox/project.env")
+  assert_locale_result "$sandbox" 0 "Global locale saved to: $sandbox/config/skelepress/config.env"$'\n' '' \
+    "save a regional locale" "${isolated[@]}" SKELEPRESS_LANG=en "$CLI" locale set pt_BR
+  assert_locale_result "$sandbox" 0 $'idioma: pt-br\norigem: global_config\n' '' \
+    "load the saved regional locale" env -u SKELEPRESS_LANG "${isolated[@]}" "$CLI" locale show
+
+  rm -rf "$sandbox"
+}
+
 run_locale_command_tests() {
   local out
   local tmp_home
