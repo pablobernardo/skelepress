@@ -49,6 +49,7 @@ main() {
   run_i18n_force_english_unknown_command_test
   run_locale_command_tests
   run_locale_regional_exact_test
+  run_locale_regional_fallback_test
   run_i18n_brazilian_messages_test
   run_update_check_tests
   run_update_diagnostics_tests

@@ -29,10 +29,10 @@ messages = {
            "checksum non válido para {artifact}",
            "checksums.txt non inclúe {artifact}",
            "non se puido extraer o artefacto descargado"),
-    "pt": ("O artefacto corresponde ao checksum publicado",
-           "checksum inválido para {artifact}",
-           "checksums.txt não inclui {artifact}",
-           "não foi possível extrair o artefacto descarregado"),
+    "pt": ("A soma de verificação do pacote corresponde à publicada",
+           "a soma de verificação de {artifact} não confere",
+           "checksums.txt não contém uma soma de verificação para {artifact}",
+           "não foi possível extrair o pacote transferido"),
 }
 
 
