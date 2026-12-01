@@ -21,7 +21,7 @@
   "book.help.description": "Bygger band eller serier från manifest.yaml och series.yaml, genererar standardkonfigurationer och renderar dem via skelepress.",
   "book.help.projects": "Projektkataloger: en volym med manifest.yaml, eller en serie med series.yaml; accepterar ett eller flera projekt.",
   "book.help.check": "Validerar manifest och emitterar de genererade konfigurationerna utan att rendera.",
-  "book.help.out": " utdatakatalog relativ till den aktuella arbetskatalogen (standard: {out}).",
+  "book.help.out": "utdatakatalog relativ till den aktuella arbetskatalogen (standard: {out}).",
   "book.help.template": "Inbyggt mallnamn eller mallsökväg för genererade konfigurationer (standard: {template}).",
   "book.help.help": "Visar den här hjälpen och avslutar.",
   "book.help.examples": "Exempel:\n  skelepress book --check sökväg/till/volym\n  skelepress book --out utdata sökväg/till/volym sökväg/till/serie\n  skelepress book --template book sökväg/till/serie",

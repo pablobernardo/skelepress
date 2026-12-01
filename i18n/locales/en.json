@@ -224,7 +224,6 @@
   "draft.info.synthesized": "Synthesized draft configuration written to {path}",
   "draft.info.rendering": "Rendering draft: {output}",
   "draft.error.output_missing": "Draft rendered but the output file is missing.",
-  "render.output.html": "Output HTML: {path}",
   "render.error.html_template_conflict": "A configured pandoc.template only applies to PDF: the HTML target uses the toolkit reader template.",
   "render.warn.webp_unavailable": "WebP conversion is enabled but cwebp is unavailable; the HTML embeds the original images. The toolkit bootstrap installs it, or your package manager: apt install webp / brew install webp",
   "render.info.webp_converted": "Converted {count} image(s) to WebP for the HTML artifact",

@@ -53,6 +53,61 @@ PY
   rm -f "$out"
 }
 
+run_i18n_catalog_copy_test() {
+  local sandbox code=0
+  sandbox="$(new_test_tmpdir)"
+
+  SKELEPRESS_LANG=fr "$CLI" --help >"$sandbox/stdout" 2>"$sandbox/stderr" || code=$?
+  assert_exit_code 0 "$code" "French help exits successfully"
+  if [[ ! -s "$sandbox/stderr" ]]; then
+    pass "French help leaves stderr empty"
+  else
+    fail "French help unexpectedly writes to stderr"
+  fi
+  if grep -Fqx '  - draft synthétise une configuration minimale (skeledraft-AAAAMMJJ-HHMMSS-NNNN.pdf par défaut ; -t titre, -o sortie) et exécute le pipeline de rendu standard.' "$sandbox/stdout"; then
+    pass "French help documents the full draft date in year, month and day order"
+  else
+    fail "French help should document skeledraft-AAAAMMJJ-HHMMSS-NNNN.pdf"
+  fi
+
+  # Check the raw catalogs: the JSON loader otherwise overwrites repeated keys,
+  # and argparse normalizes the spacing in book --help.
+  if "${REAL_PYTHON3}" - "$ROOT_DIR/i18n/locales" <<'PY'
+from collections import Counter
+import json
+from pathlib import Path
+import sys
+
+duplicates = []
+for path in sorted(Path(sys.argv[1]).glob("*.json")):
+    with path.open(encoding="utf-8") as file:
+        pairs = json.load(file, object_pairs_hook=list)
+    duplicates.extend(f"{path.name}: {key}" for key, count in
+                      Counter(key for key, _value in pairs).items() if count > 1)
+sys.exit("\n".join(duplicates) if duplicates else 0)
+PY
+  then
+    pass "locale catalogs define each message key once"
+  else
+    fail "locale catalogs must not repeat message keys"
+  fi
+  if "${REAL_PYTHON3}" - "$ROOT_DIR/i18n/locales/sv.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    text = json.load(file)["book.help.out"]
+sys.exit(0 if text and text == text.lstrip() else "book.help.out starts with whitespace")
+PY
+  then
+    pass "Swedish book output help starts without whitespace"
+  else
+    fail "Swedish book output help must not start with whitespace"
+  fi
+
+  rm -rf "$sandbox"
+}
+
 run_i18n_catalog_consistency_test() {
   local out
   out="$(mktemp)"
