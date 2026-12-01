@@ -215,7 +215,7 @@
   "prepare_emojis.error.usage": "Utilisation : prepare-emojis.py <merged.md> <cible_dir> <emoji_bundled_dir>",
   "prepare_emojis.error.merged_md_missing": "Le fichier markdown fusionné n'existe pas : {path}",
   "cli.help.command.draft": "Effectue le rendu de fichiers Markdown isolés en brouillon PDF rapide (sans configuration, sans table des matières).",
-  "cli.help.note.draft": "draft synthétise une configuration minimale (skeledraft-AAAAJJJHH-HHMMSS-NNNN.pdf par défaut ; -t titre, -o sortie) et exécute le pipeline de rendu standard.",
+  "cli.help.note.draft": "draft synthétise une configuration minimale (skeledraft-AAAAMMJJ-HHMMSS-NNNN.pdf par défaut ; -t titre, -o sortie) et exécute le pipeline de rendu standard.",
   "draft.error.no_files": "draft exige au moins un fichier Markdown.",
   "draft.error.file_not_found": "Fichier introuvable : {path}",
   "draft.error.repeated_option": "Option répétée : {option}",
