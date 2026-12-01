@@ -9,18 +9,26 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-01
+
 ### Added
 
 - Brazilian Portuguese (`pt-BR`) and European Portuguese (`pt-PT`) interface
-  catalogs. An exact regional match takes precedence over the general
-  Portuguese catalog (`pt`); a region without its own catalog, such as
-  `pt-AO`, falls back to `pt`. The document-language contract is unchanged.
+  catalogs (#269, #271). An exact regional match takes precedence over the
+  general Portuguese catalog (`pt`); a region without its own catalog, such
+  as `pt-AO`, falls back to `pt`. The document-language contract is unchanged.
 
 ### Changed
 
 - Reviewed all Portuguese interface messages and revised the general
-  Portuguese catalog for consistent wording. Existing `pt` preferences
+  Portuguese catalog for consistent wording (#270). Existing `pt` preferences
   still use that catalog.
+
+### Fixed
+
+- Corrected the default draft filename pattern shown by French CLI help.
+  Removed duplicate English and Spanish HTML output messages and stray
+  whitespace from Swedish help text without changing their CLI output (#272).
 
 ## [3.9.0] - 2026-11-30
 

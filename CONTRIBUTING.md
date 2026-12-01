@@ -107,10 +107,11 @@ guidance and trust model in [the security policy](.github/SECURITY.md).
 
 ## Messages
 
-Never write a user-facing string in code. Add the key to **all four** catalogs in
-`i18n/locales/` (`en`, `es`, `pt`, `gl`) with identical placeholders, then run
-`python3 scripts/dev/check-i18n.py`. English is the wording that is written first;
-the others are translations, not copies.
+Never write a user-facing string in code. Add the key to every catalog in
+`i18n/locales/` with identical placeholders, then run
+`python3 scripts/dev/check-i18n.py`. Write the English wording first and
+translate it for the other locales. See the [localization guide](docs/dev/i18n.md)
+for locale selection and fallback.
 
 ## Where a change belongs
 
