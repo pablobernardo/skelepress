@@ -41,11 +41,42 @@ run_locale_regional_exact_test() {
   rm -rf "$sandbox"
 }
 
+run_locale_regional_fallback_test() {
+  local sandbox raw base language source diagnostic
+  sandbox="$(new_test_tmpdir)"
+  while IFS='|' read -r raw base language source diagnostic; do
+    assert_locale_result "$sandbox" 0 "$language: $base"$'\n'"$source: SKELEPRESS_LANG"$'\n' '' \
+      "CLI fallback for $raw" env SKELEPRESS_LANG="$raw" "$CLI" locale show
+    assert_locale_result "$sandbox" 1 "❌ $diagnostic: $sandbox/missing.yaml"$'\n' '' \
+      "Python fallback for $raw" env SKELEPRESS_LANG="$raw" "$REAL_PYTHON3" \
+      "$ROOT_DIR/scripts/runtime/validate-config.py" "$sandbox/missing.yaml" \
+      "$ROOT_DIR/schemas/skelepress-config.schema.json"
+  done <<'EOF'
+pt-AO|pt|idioma|origem|Configuração não encontrada
+pt-PT|pt|idioma|origem|Configuração não encontrada
+es-AR|es|idioma|fuente|Config no encontrada
+en-US|en|language|source|Config not found
+xx|en|language|source|Config not found
+EOF
+
+  local -a isolated=(env HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config"
+    SKELEPRESS_PROJECT_ENV="$sandbox/project.env")
+  assert_locale_result "$sandbox" 0 "Global locale saved to: $sandbox/config/skelepress/config.env"$'\n' '' \
+    "save the base Portuguese locale" "${isolated[@]}" SKELEPRESS_LANG=en "$CLI" locale set pt
+  assert_locale_result "$sandbox" 0 $'idioma: pt\norigem: global_config\n' '' \
+    "load the saved base Portuguese locale" env -u SKELEPRESS_LANG "${isolated[@]}" "$CLI" locale show
+  assert_locale_result "$sandbox" 0 $'language: en\nsource: SKELEPRESS_LANG\n' '' \
+    "explicit English overrides the saved locale" "${isolated[@]}" SKELEPRESS_LANG=en "$CLI" locale show
+
+  rm -rf "$sandbox"
+}
+
 run_locale_command_tests() {
   local out
-  local tmp_home
+  local tmp_home original_dir="$PWD"
   out="$(mktemp)"
   tmp_home="$(mktemp -d)"
+  cd "$tmp_home"
 
   if HOME="$tmp_home" XDG_CONFIG_HOME="$tmp_home/.config" env -u SKELEPRESS_LANG -u LC_ALL -u LANG "$CLI" locale show >"$out" 2>&1; then
     pass "locale show returns exit 0"
@@ -85,7 +116,7 @@ run_locale_command_tests() {
     fail "locale set --project es should return exit 0"
   fi
   assert_contains "$out" "Project locale saved to: .*\.skelepress\.env" "locale set --project reports file"
-  assert_contains "${ROOT_DIR}/.skelepress.env" "^export SKELEPRESS_LANG=es$" "locale set --project writes export to file"
+  assert_contains "$tmp_home/.skelepress.env" "^export SKELEPRESS_LANG=es$" "locale set --project writes export to file"
 
   if HOME="$tmp_home" XDG_CONFIG_HOME="$tmp_home/.config" env -u SKELEPRESS_LANG -u LC_ALL -u LANG "$CLI" locale show >"$out" 2>&1; then
     pass "locale show prioritizes project config"
@@ -104,7 +135,8 @@ run_locale_command_tests() {
   assert_exit_code "1" "$code" "locale set fails with unsupported locale"
   assert_contains "$out" "Unsupported locale" "locale set reports unsupported locale"
 
-  rm -f "$out" "${ROOT_DIR}/.skelepress.env"
+  cd "$original_dir"
+  rm -f "$out"
   rm -rf "$tmp_home"
 }
 

@@ -16,6 +16,12 @@ The project follows semantic versioning and keeps two versioned contracts:
   catalog, such as `pt-AO`, falls back to `pt`. The document-language contract
   is unchanged.
 
+### Changed
+
+- Reviewed all Portuguese interface messages and revised the general
+  Portuguese catalog for consistent wording. Existing `pt` preferences
+  still use that catalog.
+
 ## [3.9.0] - 2026-11-30
 
 ### Added
