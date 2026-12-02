@@ -406,8 +406,11 @@ lists the table of contents with the active chapter highlighted, and
 previous/next pagers connect the chapters when reading them one by one. On a
 narrow window the sidebar steps aside
 and the document reads as a normal web page. Dark colours follow the
-`prefers-color-scheme` media query, and printing produces a plain continuous
-document.
+`prefers-color-scheme` media query. Wide tables scroll inside the reading column,
+even without JavaScript; use Tab to focus a table's scroll area and the arrow
+keys to reach its other columns. Printing uses dark text on white, without the
+reader controls, and wraps tables to fit the page. Select full view before
+printing the whole book; chapter view prints only the current chapter.
 
 The reader script is optional by design: without JavaScript the file is still a
 complete book, navigable with the sidebar links. With it, a full-width reading

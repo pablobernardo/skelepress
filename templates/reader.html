@@ -91,7 +91,7 @@ body {
 .masthead .title { font-size: 1rem; font-weight: 700; margin: 0 0 .15rem; }
 .masthead .subtitle { font-size: .8rem; color: var(--accent); margin: 0 0 .3rem; }
 .masthead .author, .masthead .date { font-size: .75rem; color: var(--ink); opacity: .75; margin: 0; }
-.toc-title { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: 1rem 0 .4rem; }
+.toc-title { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin: 1rem 0 .4rem; }
 #TOC ul { list-style: none; margin: 0; padding: 0; }
 #TOC ul ul { padding-left: .9em; }
 #TOC a { display: block; padding: .18rem .45rem; border-radius: 4px; color: inherit; text-decoration: none; }
@@ -115,10 +115,12 @@ body {
 .search input {
   width: 100%; box-sizing: border-box;
   padding: .4rem .6rem;
-  border: 1px solid var(--rule); border-radius: 6px;
+  /* Use a stronger edge than decorative rules: this one identifies the field. */
+  border: 1px solid var(--accent); border-radius: 6px;
   background: var(--paper); color: var(--ink);
   font: .85rem var(--ui-font);
 }
+.search input::placeholder { color: var(--ink); opacity: .75; }
 .search-results {
   list-style: none; margin: .3rem 0 0; padding: .2rem .1rem;
   position: absolute; top: 100%; left: 0; right: 0; z-index: 6;
@@ -245,6 +247,8 @@ pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 
 pre code { background: none; padding: 0; }
 blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--rule); color: var(--ink); opacity: .82; }
 img { max-width: 100%; height: auto; }
+/* Scroll the wrapper, not the table, so its native table layout and semantics stay intact. */
+.reader-table-scroll { max-width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-family: var(--ui-font); font-size: .92em; }
 th, td { border: 1px solid var(--rule); padding: var(--reader-cell-padding, .45rem .6rem); text-align: left; }
 thead { background: var(--code-bg); }
@@ -280,7 +284,7 @@ main:not(.chapter-mode) > section[id]:not(:first-of-type) {
 }
 .pager-top a span.label { font-size: .65rem; }
 .pager a { text-decoration: none; }
-.pager a span.label { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
+.pager a span.label { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 .pager .next { margin-left: auto; text-align: right; }
 /* ---- mobile drawer: the <details> below carries the same TOC on narrow
    screens with zero script; wide screens never render it. ---- */
@@ -297,10 +301,25 @@ details.toc-drawer #TOC-drawer { padding: .8rem 1rem 1rem; font-family: var(--ui
   details.toc-drawer { display: block; }
 }
 @media print {
+  /* Reset inherited paint for paper, regardless of the saved screen theme. */
+  body {
+    --ink: #1f2933;
+    --paper: #fff;
+    --page-bg: var(--paper);
+    --accent: var(--ink);
+    --rule: #a0a0a0;
+    --code-bg: transparent;
+  }
   .sidebar, .pager, .skip-link, .reader-bar, details.toc-drawer { display: none !important; }
   .layout { display: block; }
-  main { max-width: none; padding: 0; }
+  main { padding: 0; }
+  .content > main, .layout.no-sidebar main { max-width: none; }
+  main:not(.chapter-mode) > section.section-cv { content-visibility: visible; }
   a { color: inherit; text-decoration: none; }
+  /* On paper there is no scroll position: lay out every column and wrap long cells. */
+  .reader-table-scroll { overflow: visible; }
+  .reader-table-scroll table { overflow-wrap: anywhere; }
+  .reader-table-scroll :is(th, td) { padding-inline: .3em; }
 }
 /* Without script the script-owned controls would be visible but inert, so
    they stay hidden unless the one-line bootstrap below marks <html> as .js

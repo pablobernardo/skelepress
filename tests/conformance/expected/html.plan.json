@@ -28,6 +28,7 @@
       "--lua-filter=<REPO>/filters/lazy-images.lua",
       "--lua-filter=<REPO>/filters/inline-code-breaks.lua",
       "--lua-filter=<REPO>/filters/heading-page-break.lua",
+      "--lua-filter=<REPO>/filters/reader-table-scroll.lua",
       "--resource-path=<CASES>/chapters:<CASES>",
       "--metadata",
       "title=Conformance",

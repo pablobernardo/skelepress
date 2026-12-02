@@ -18,6 +18,7 @@
 // final line {"summary":{"passed":N,"failed":M}}. Exit code 0 only when no
 // check failed.
 import { createRequire } from 'module';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'url';
 
 const artifact = process.env.READER_ARTIFACT;
@@ -240,6 +241,205 @@ check('no-JS: the reading bar is hidden', noJs.bar === 'none', noJs.bar);
 check('no-JS: the fold button is hidden', noJs.fold === 'none', noJs.fold);
 check('no-JS: the two-column book remains navigable', noJs.layout.split(' ').length === 2 && noJs.tocLinks > 0, JSON.stringify(noJs));
 
+// Compare actual painted colors, not theme tokens. Composite each foreground
+// over its element's background and then through its ancestors' opacity groups.
+async function measureContrast(target, probes, { backgrounds = true } = {}) {
+  return target.evaluate(({ probes, backgrounds }) => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = (color) => {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    function over([r, g, b, a], under) {
+      const remaining = under[3] * (1 - a);
+      const alpha = a + remaining;
+      return alpha ? [r, g, b].map((c, i) => (c * a + under[i] * remaining) / alpha).concat(alpha) : under;
+    }
+    function paint(node, layer = [0, 0, 0, 0]) {
+      for (; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (backgrounds) layer = over(layer, rgba(style.backgroundColor));
+        layer[3] *= Number(style.opacity);
+      }
+      return over(layer, [255, 255, 255, 1]);
+    }
+    const luminance = (rgb) => rgb.slice(0, 3).map((c) => c / 255)
+      .map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    function ratio(a, b) {
+      const x = luminance(a), y = luminance(b);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+    return probes.map(([selector, part]) => [...document.querySelectorAll(selector)].flatMap((node) => {
+      const style = getComputedStyle(node);
+      if (!node.getClientRects().length || style.visibility !== 'visible') return [];
+      const bg = paint(node);
+      if (part === 'border') {
+        if (style.borderTopStyle === 'none' || !parseFloat(style.borderTopWidth)) return [1];
+        const border = paint(node, rgba(style.borderTopColor));
+        return [Math.min(ratio(border, bg), ratio(border, paint(node.parentElement)))];
+      }
+      const foreground = part ? getComputedStyle(node, part) : style;
+      const ink = rgba(foreground.color);
+      if (part) ink[3] *= Number(foreground.opacity);
+      return [ratio(paint(node, ink), bg)];
+    }));
+  }, { probes, backgrounds });
+}
+
+const controlProbes = [
+  ['search placeholder', '.search input', '::placeholder', 4.5, 1],
+  ['search field boundary', '.search input', 'border', 3, 1],
+  ['chapter pager labels', 'main .pager .label', null, 4.5, 4],
+  ['chapter pager link destinations', 'main .pager [href] .dest', null, 4.5, 2],
+  ['desktop contents label', '.sidebar .toc-title', null, 4.5, 1],
+];
+async function checkControlContrast(name, mode) {
+  const readings = await measureContrast(page, controlProbes.map(([, selector, part]) => [selector, part]));
+  controlProbes.forEach(([label, , , minimum, count], i) => {
+    const ratios = readings[i];
+    check(`${name} ${mode}: ${label} meets AA`,
+      ratios.length === count && ratios.every((value) => value >= minimum),
+      ratios.map((value) => value.toFixed(2)).join(', '));
+  });
+}
+
+const wideTable = 'main table:has(caption)';
+async function checkExplicitDarkPrint(name) {
+  await page.setViewport({ width: 720, height: 900 });
+  await page.emulateMediaType('print');
+  const chapterCount = () => page.$$eval('main > section[id] > h1', (headings) =>
+    headings.filter((heading) => heading.getBoundingClientRect().height > 0).length);
+  const chapterPrint = await chapterCount();
+  check(`${name} print: chapter view still prints only the current chapter`, chapterPrint === 1, chapterPrint);
+  await page.emulateMediaType('screen');
+  await page.click('.mode-toggle');
+  await page.emulateMediaType('print');
+  const state = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    stored: localStorage.getItem('skelepress-theme'),
+    paper: ['body', '.content', '.content-title'].map((selector) =>
+      getComputedStyle(document.querySelector(selector)).backgroundColor),
+    nav: [...document.querySelectorAll('.sidebar, .reader-bar, .toc-drawer, .skip-link, .pager')]
+      .filter((node) => node.getClientRects().length).map((node) => node.className),
+  }));
+  const text = await measureContrast(page, [['main h1, main p, main p a, main td, main code']], { backgrounds: false });
+  check(`${name} print: explicitly stored dark text meets AA with backgrounds off`,
+    state.theme === 'dark' && state.stored === 'dark' && text[0].length > 0 && text[0].every((r) => r >= 4.5),
+    JSON.stringify({ theme: state.theme, stored: state.stored, minimum: Math.min(...text[0]).toFixed(2) }));
+  check(`${name} print: paper is white and reader navigation takes no space`,
+    state.paper.every((color) => color === 'rgb(255, 255, 255)') && state.nav.length === 0, JSON.stringify(state));
+  const fullPrint = await chapterCount();
+  check(`${name} print: full view keeps both chapters`, fullPrint === 2, fullPrint);
+
+  const table = await page.$eval(wideTable, (node) => ({
+    columns: [...node.rows].map((row) => row.cells.length),
+    last: node.rows[0].cells[9]?.textContent,
+    right: node.getBoundingClientRect().right,
+    bookRight: node.closest('main').getBoundingClientRect().right,
+    clipped: [...node.querySelectorAll('th, td')].filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+      .map((cell) => cell.textContent),
+  }));
+  check(`${name} print: all ten table columns fit without clipping`,
+    table.columns.length === 3 && table.columns.every((n) => n === 10) && table.last === 'Retention' &&
+      table.right <= table.bookRight + 1 && table.clipped.length === 0, JSON.stringify(table));
+
+  const simple = await page.$eval('main .reader-table-scroll > table:not(:has(caption))', (source) => {
+    // Reuse Pandoc's simple table without adding Markdown column-width hints.
+    const wrapper = source.parentElement.cloneNode(true);
+    const table = wrapper.querySelector('table');
+    const [identifier, status] = table.tBodies[0].rows[0].cells;
+    const token = document.createElement('span');
+    token.style.whiteSpace = 'nowrap';
+    token.textContent = 'build-0123456789abcdef-0123456789abcdef-0123456789abcdef';
+    identifier.replaceChildren(token);
+    status.textContent = 'Ready';
+    source.parentElement.after(wrapper);
+    const id = token.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(status);
+    const ready = range.getBoundingClientRect();
+    const box = table.getBoundingClientRect();
+    const book = source.closest('main').getBoundingClientRect();
+    const split = status.getBoundingClientRect().left;
+    wrapper.remove();
+    return { idRight: id.right, statusLeft: ready.left, split, idWidth: id.width, statusWidth: ready.width,
+      fits: box.width > 0 && box.left >= book.left - 1 && box.right <= book.right + 1 && ready.right <= box.right + 1 };
+  });
+  check(`${name} print: a no-wrap identifier fits without invading the status column`,
+    simple.fits && simple.idWidth > 0 && simple.statusWidth > 0 &&
+      simple.idRight <= simple.split + 1 && simple.idRight <= simple.statusLeft, JSON.stringify(simple));
+
+  await page.emulateMediaType('screen');
+  await page.click('.mode-toggle');
+  await page.setViewport({ width: 1440, height: 900 });
+}
+
+async function checkMobileWideContent(name, path, js) {
+  const mobile = await browser.newPage();
+  await mobile.setJavaScriptEnabled(js);
+  await mobile.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await mobile.goto(artifactUrl(path), { waitUntil: 'load' });
+  if (js && await mobile.$('main.chapter-mode')) await mobile.click('.mode-toggle');
+  const label = `${name} mobile ${js ? 'with JS' : 'without JS'}`;
+  const layout = await mobile.$eval(wideTable, (table) => {
+    const wrapper = table.parentElement;
+    const box = wrapper.getBoundingClientRect();
+    const last = table.rows[0].cells[9];
+    return {
+      viewport: innerWidth, document: document.documentElement.scrollWidth,
+      wrapper: [box.left, box.right], overflow: getComputedStyle(wrapper).overflowX,
+      scrollRange: wrapper.scrollWidth - wrapper.clientWidth, tabIndex: wrapper.tabIndex,
+      semanticTable: getComputedStyle(table).display === 'table' && last?.tagName === 'TH' &&
+        table.rows.length === 3 && [...table.rows].every((row) => row.cells.length === 10),
+      caption: table.caption?.textContent.trim(),
+    };
+  });
+  check(`${label}: ten-column table retains its native table and caption`,
+    layout.semanticTable && layout.caption === 'Peer health readings', JSON.stringify(layout));
+  check(`${label}: table scrolls locally inside the 390px viewport`,
+    layout.viewport === 390 && layout.document === 390 && layout.wrapper[0] >= 0 && layout.wrapper[1] <= 390 &&
+      ['auto', 'scroll'].includes(layout.overflow) && layout.scrollRange > 0, JSON.stringify(layout));
+
+  await checkTableKeyboard(mobile, label, layout.scrollRange, layout.tabIndex);
+  const json = await mobile.$eval('main pre.json', (pre) => {
+    pre.scrollLeft = pre.scrollWidth;
+    return { left: pre.scrollLeft, right: pre.getBoundingClientRect().right, viewport: innerWidth };
+  });
+  check(`${label}: wide JSON still scrolls locally`, json.left > 0 && json.right <= json.viewport, JSON.stringify(json));
+  await mobile.close();
+}
+
+async function checkTableKeyboard(mobile, label, scrollRange, tabIndex) {
+  // Tab from the preceding link, then use real keys to reach the final cell.
+  await mobile.focus('main p a[href="#getting-started"]');
+  await mobile.keyboard.press('Tab');
+  const position = () => mobile.$eval(wideTable, (table) => {
+    const wrapper = table.parentElement;
+    const last = table.rows[2].cells[9];
+    return { focused: document.activeElement === wrapper, left: wrapper.scrollLeft,
+      right: last?.getBoundingClientRect().right, clip: wrapper.getBoundingClientRect().right,
+      value: last?.textContent };
+  });
+  let reached = await position();
+  while (reached.focused && reached.left < scrollRange - 1) {
+    // Wait for native scroll animation from Node; page timers are off in no-JS mode.
+    const next = Math.min(scrollRange - 1, reached.left + 15);
+    await mobile.keyboard.press('ArrowRight');
+    for (let frame = 0; reached.left < next && frame < 20; frame++) {
+      await delay(50);
+      reached = await position();
+    }
+    if (reached.left < next) break;
+  }
+  check(`${label}: Tab and arrow keys reveal the final table cell`,
+    reached.focused && tabIndex === 0 && reached.left > 0 && reached.right <= reached.clip + 1 && reached.value === '7d',
+    JSON.stringify(reached));
+}
+
 // The omitted/default metrics pin the original reader layout in both modes.
 // Read actual content and table/code metrics, not the custom properties alone.
 const initialMetrics = [896, 16, 26.4, 12.8, 7.2];
@@ -273,6 +473,7 @@ for (const [name, path, expected] of variants) {
   const light = await readPresetStyles();
   check(`${name}: light palette and preset layout`,
     light.desk === 'rgb(243, 245, 248)' && matches(light.metrics), JSON.stringify(light));
+  await checkControlContrast(name, 'light');
 
   await page.click('.theme-toggle');
   const dark = await readPresetStyles();
@@ -282,6 +483,7 @@ for (const [name, path, expected] of variants) {
   const darkDesk = name === 'field-guide' ? 'rgb(34, 29, 22)' : 'rgb(16, 20, 24)';
   check(`${name}: dark palette and same preset layout`,
     dark.mode === 'dark' && dark.desk === darkDesk && matches(dark.metrics), JSON.stringify(dark));
+  await checkControlContrast(name, 'dark');
 
   if (name === 'field-guide') {
     const tokens = await page.evaluate(() => {
@@ -358,6 +560,7 @@ for (const [name, path, expected] of variants) {
   check(`${name}: dark preference survives reload without changing the preset`,
     remembered.mode === 'dark' && remembered.desk === dark.desk && matches(remembered.metrics),
     JSON.stringify(remembered));
+  if (name === 'reading-comfortable' || name === 'field-guide') await checkExplicitDarkPrint(name);
 
   // Advisory R3-003 of the 3.11.0 review cycle: the automatic dark path
   // (prefers-color-scheme) must produce the same palette computably, not
@@ -379,6 +582,10 @@ for (const [name, path, expected] of variants) {
       autoDark.mode === null && autoDark.ink === '#e6ded2' && autoDark.paper === '#2a241c',
       JSON.stringify(autoDark));
   }
+}
+for (const [name, path] of [['technical-compact', presetCompact], ['reading-comfortable', presetComfortable]]) {
+  await checkMobileWideContent(name, path, true);
+  await checkMobileWideContent(name, path, false);
 }
 for (const [name, path, width] of [
   ['one custom stylesheet', cssOne, '800px'],

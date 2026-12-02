@@ -106,7 +106,18 @@ MD
 
 Every consuming repository describes its book in a single
 `configuration file`, and the schema validates it before anything
-reaches the renderer.
+reaches the renderer. Return to [Getting started](#getting-started).
+
+| Signal | Region | Priority | Synchronized | Lag ms | State | Detail | Provenance | Audit | Retention |
+| ------ | ------ | -------- | ------------ | ------ | ----- | ------ | ---------- | ----- | --------- |
+| `clock-drift` | eu-west | 2 | yes | 145 | healthy | upstream-aligned | operator | audit-90 | 30d |
+| `queue-backlog` | ap-south | 3 | no | 1200 | degraded | retrying | scheduler | audit-14 | 7d |
+
+: Peer *health* readings
+
+```json
+{"connected": true, "drift_ms": 142, "columns": ["peer", "region", "priority", "synchronized", "lag", "state", "detail", "provenance", "audit", "retention"]}
+```
 
 Follow the render checklist in order:
 
