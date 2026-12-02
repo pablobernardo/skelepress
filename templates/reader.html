@@ -249,13 +249,36 @@ table { width: 100%; border-collapse: collapse; font-family: var(--ui-font); fon
 th, td { border: 1px solid var(--rule); padding: var(--reader-cell-padding, .45rem .6rem); text-align: left; }
 thead { background: var(--code-bg); }
 hr { border: none; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
-/* ---- chapter pager: filled in by script; without it the TOC still carries navigation ---- */
+/* ---- chapter pagers: filled in by script; without script the TOC still
+   carries navigation. The full view hides both pagers (the continuous book
+   needs no per-chapter rails); the chapter view shows the compact header
+   pager and the footer pager. In their place the full view draws one full
+   hairline between chapters, in the reader's own rule colour. Print already
+   breaks pages per chapter and keeps a plain continuous document. ---- */
+main:not(.chapter-mode) .pager { display: none; }
+main:not(.chapter-mode) > section[id]:not(:first-of-type) {
+  padding-top: 3.5rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+@media print {
+  main:not(.chapter-mode) > section[id]:not(:first-of-type) {
+    border-top: none; padding-top: 0; margin-top: 0;
+  }
+}
 .pager {
   margin-top: 3.5rem; padding-top: 1rem;
   border-top: 1px solid var(--rule);
   display: flex; justify-content: space-between; gap: 1rem;
   font-family: var(--ui-font); font-size: .9rem;
 }
+.pager-top {
+  margin: 0 0 2rem; padding: 0 0 .75rem;
+  border-top: none;
+  border-bottom: 1px solid var(--rule);
+  font-size: .82rem;
+}
+.pager-top a span.label { font-size: .65rem; }
 .pager a { text-decoration: none; }
 .pager a span.label { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
 .pager .next { margin-left: auto; text-align: right; }
@@ -547,11 +570,14 @@ $body$
     chapters.forEach(function (section) { observer.observe(section); });
   }
   /* A pager per top-level chapter: the navigation sits at the end of each
-     chapter's own content, not once at the document's end. Without script the
+     chapter's own content, not once at the document's end. A compact pager
+     header sits at the top of each chapter too, so readers who land inside a
+     chapter from a search hit or an anchor see what follows without walking
+     the whole chapter first. Both pagers are hidden in full view, where the
+     continuous book makes per-chapter navigation noise. Without script the
      sidebar TOC still reaches every chapter. */
-  function installPager(section, index) {
+  function pagerWith(index) {
     var pager = document.createElement("nav");
-    pager.className = "pager";
     pager.setAttribute("aria-label", "Chapter navigation");
     function link(kind, target) {
       var a = document.createElement("a");
@@ -575,11 +601,24 @@ $body$
     }
     pager.appendChild(link("prev", chapters[index - 1]));
     pager.appendChild(link("next", chapters[index + 1]));
+    return pager;
+  }
+  function installPager(section, index) {
+    var pager = pagerWith(index);
+    pager.className = "pager";
     section.appendChild(pager);
   }
-  /* A pager per top-level chapter, appended inside each section's own tail. */
+  function installPagerHeader(section, index) {
+    var pager = pagerWith(index);
+    pager.className = "pager pager-top";
+    pager.setAttribute("aria-label", "Chapter navigation header");
+    section.insertBefore(pager, section.firstChild);
+  }
+  /* A pager per top-level chapter at the tail, plus a compact header pager,
+     both inside each section itself. */
   chapters.forEach(function (section, index) {
     installPager(section, index);
+    installPagerHeader(section, index);
   });
 
   /* Sidebar collapse on wide screens: two controls for one state. The fold

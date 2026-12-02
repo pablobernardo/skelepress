@@ -402,8 +402,9 @@ from the start, so browser search covers the whole book.
 
 The reader shell is a navigation aid, not a page engine. There is no pagination:
 Pandoc's `--section-divs` gives every chapter its own section, a sticky sidebar
-lists the table of contents with the active chapter highlighted, and a pager
-offers the previous and next chapter. On a narrow window the sidebar steps aside
+lists the table of contents with the active chapter highlighted, and
+previous/next pagers connect the chapters when reading them one by one. On a
+narrow window the sidebar steps aside
 and the document reads as a normal web page. Dark colours follow the
 `prefers-color-scheme` media query, and printing produces a plain continuous
 document.
@@ -413,10 +414,13 @@ complete book, navigable with the sidebar links. With it, a full-width reading
 bar sits above everything and holds every control wherever the reader is: a
 panel toggle that folds the side contents away and back, a chapter search box
 listing matches in reading order, a light/dark toggle that overrides the system
-colour preference and remembers the choice, and a chapter/scroll mode switch. In scroll mode (the default) the book is one continuous document
-and a previous/next pager sits at the end of every chapter; in chapter mode
-only the current chapter is visible and the pager turns the chapters like
-pages — native find-in-page then only sees the visible chapter, while the
+colour preference and remembers the choice, and a chapter/scroll mode switch. In scroll mode the book is one continuous
+document and no per-chapter pager is shown: the sidebar links already reach
+every chapter, and a hairline rule separates the chapters from the second
+onwards. In chapter mode (the default, and what the reader opens on)
+only the current chapter is visible and compact previous/next pagers turn the
+chapters like pages, one at the top of the chapter and one at its end —
+native find-in-page then only sees the visible chapter, while the
 reader's own search box still indexes the whole book. The mobile contents
 drawer completes navigation on narrow screens. Images are marked `loading="lazy"` and `decoding="async"` through the
 always-on HTML filter, so a reader moving around a large book does not pay for
