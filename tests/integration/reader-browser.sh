@@ -107,6 +107,15 @@ MD
 Every consuming repository describes its book in a single
 `configuration file`, and the schema validates it before anything
 reaches the renderer.
+
+Follow the render checklist in order:
+
+1. Save the configuration beside the chapters.
+2. Validate it with `skelepress validate-config`.
+3. Render and check the artifact opens standalone.
+
+    - A failing validation never reaches the renderer.
+    - A rewritten configuration needs the same three steps again.
 MD
 
   cat > "${workdir}/base.yaml" <<YAML

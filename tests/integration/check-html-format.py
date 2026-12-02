@@ -411,6 +411,21 @@ class HtmlArtifactTest(unittest.TestCase):
         # The preset carries both dark entry points, like the base palette.
         self.assertIn("@media (prefers-color-scheme: dark)", styles[1])
         self.assertIn('html[data-theme="dark"]', styles[1])
+        # Both dark maps must stay identical: a maintainer editing one copy
+        # and not the other would produce conflicting dark colors (advisory
+        # R2-003 of the 3.11.0 review cycle).
+        media_match = re.search(
+            r"@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme=\"light\"\]\)\s*\{([^}]*)\}",
+            styles[1])
+        stored_match = re.search(
+            r'html\[data-theme="dark"\]\s*\{([^}]*)\}',
+            styles[1])
+        self.assertIsNotNone(media_match, "the media-query dark block is missing")
+        self.assertIsNotNone(stored_match, 'the html[data-theme="dark"] block is missing')
+        assert media_match is not None and stored_match is not None
+        self.assertEqual(" ".join(media_match.group(1).split()),
+            " ".join(stored_match.group(1).split()),
+            "the preset's two dark entry points disagree; keep them in sync")
         # Both-modes rule: the preset block carries its own light context;
         # it never redefines the default light paper.
         self.assertNotIn("--paper: #fdfdfc", styles[1])
@@ -428,7 +443,7 @@ class HtmlArtifactTest(unittest.TestCase):
                        "main > section.level1 { padding-top: var(--reader-step-gap); }",
                        "main ol > li { margin-block: .45em; }",
                        "main ol > li::marker { font-weight: 700; }",
-                       "main ol ol, main ul ul { margin-block: .25em; }"):
+                       "main ol ol, main ul ul, main ol li ul, main ul li ol { margin-block: .25em; }"):
             self.assertIn(marker, preset, f"missing field-guide rule: {marker}")
 
     def test_wave2_reader_shell(self):

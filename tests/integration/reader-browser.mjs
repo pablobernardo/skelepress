@@ -30,6 +30,10 @@ if (![artifact, chrome, puppeteerBase, presetDefault, presetCompact, presetComfo
 }
 const artifactUrl = (path) => path.startsWith('http') ? path : pathToFileURL(path).href;
 
+// PUPPETEER_BASE names the directory that CONTAINS the puppeteer package
+// (the mermaid-cli global install's node_modules, or any node_modules);
+// resolution anchors on that package's manifest, so pointing at the
+// puppeteer package directory itself is not supported.
 const puppeteer = createRequire(puppeteerBase + '/puppeteer/package.json')('puppeteer');
 
 const results = [];
@@ -244,7 +248,7 @@ const variants = [
   ['default', presetDefault, initialMetrics],
   ['technical-compact', presetCompact, [1024, 15, 22.5, 8, 4]],
   ['reading-comfortable', presetComfortable, [688, 18, 32.4, 12.8, 7.2]],
-  ...(presetFieldGuide ? [['field-guide', presetFieldGuide, initialMetrics]] : []),
+  ['field-guide', presetFieldGuide, initialMetrics],
 ];
 await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
 async function readPresetStyles() {
@@ -311,11 +315,42 @@ for (const [name, path, expected] of variants) {
     const bodyInk = await page.evaluate(() =>
       getComputedStyle(document.querySelector('main p')).color);
     const bodyRatio = ratio(bodyInk, tokens.paper);
-    const accentRatio = ratio(tokens.accent, tokens.paper);
     check('field-guide: body ink over the dark paper keeps AA (≥4.5:1)',
       bodyRatio >= 4.5, bodyRatio.toFixed(2) + ':1');
-    check('field-guide: the accent keeps its accepted contrast (≥3:1)',
-      accentRatio >= 3, accentRatio.toFixed(2) + ':1');
+    // Advisory R3-002 of the 3.11.0 review cycle: the accent carries link
+    // text, so it must meet AA for normal text (≥4.5:1), and the code
+    // surface contrast must hold against its own background, not tokens.
+    const linkRatio = ratio(tokens.accent, tokens.paper);
+    const realCode = await page.evaluate(() => ({
+      code: getComputedStyle(document.querySelector('main pre code')).color,
+      bg: getComputedStyle(document.querySelector('main pre')).backgroundColor,
+    }));
+    const codeSurfaceRatio = ratio(realCode.code, realCode.bg);
+    check('field-guide: dark link text keeps AA (≥4.5:1 over paper)',
+      linkRatio >= 4.5, linkRatio.toFixed(2) + ':1');
+    check('field-guide: dark code text keeps AA over its own surface (≥4.5:1)',
+      codeSurfaceRatio >= 4.5, codeSurfaceRatio.toFixed(2) + ':1');
+    // The procedure/checklist layout must actually win the cascade in a
+    // rendered page, not merely exist in the artifact (advisory R3-001 of
+    // the 3.11.0 review cycle): measure what the preset's rules compute.
+    const cascade = await page.evaluate(() => {
+      const section = document.querySelector('#content > section.level1');
+      const li = document.querySelector('main ol > li');
+      const nested = document.querySelector('main ol ol, main ul ul, main ol li ul, main ul li ol');
+      return {
+        sectionPad: section ? parseFloat(getComputedStyle(section).paddingTop) : null,
+        liMargin: li ? parseFloat(getComputedStyle(li).marginTop) : null,
+        liWeight: li ? getComputedStyle(li).fontWeight : null,
+        liMarker: li ? getComputedStyle(li, '::marker').fontWeight : null,
+        nestedMargin: nested ? parseFloat(getComputedStyle(nested).marginTop) : null,
+      };
+    });
+    check('field-guide: the chapter step gap wins the cascade in the browser',
+      cascade.sectionPad !== null && cascade.sectionPad > 34, JSON.stringify(cascade));
+    check('field-guide: the list spacing and bold step markers are live',
+      cascade.liMargin > 5 && cascade.liMarker !== null &&
+        (parseFloat(cascade.liMarker) >= 700 || cascade.liMarker === 'bold')
+        && cascade.nestedMargin !== null, JSON.stringify(cascade));
   }
 
   await page.reload({ waitUntil: 'networkidle0' });
@@ -323,6 +358,27 @@ for (const [name, path, expected] of variants) {
   check(`${name}: dark preference survives reload without changing the preset`,
     remembered.mode === 'dark' && remembered.desk === dark.desk && matches(remembered.metrics),
     JSON.stringify(remembered));
+
+  // Advisory R3-003 of the 3.11.0 review cycle: the automatic dark path
+  // (prefers-color-scheme) must produce the same palette computably, not
+  // only the stored-choice attribute path. Runs after the persistence
+  // checks so emulation and storage clearing cannot disturb them.
+  await page.evaluate(() => {
+    localStorage.removeItem('skelepress-theme');
+    document.documentElement.removeAttribute('data-theme');
+  });
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  const autoDark = await page.evaluate(() => {
+    const s = getComputedStyle(document.documentElement);
+    return { mode: document.documentElement.getAttribute('data-theme'),
+      ink: s.getPropertyValue('--ink').trim(), paper: s.getPropertyValue('--paper').trim() };
+  });
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  if (name === 'field-guide') {
+    check('field-guide: the media-query dark path computes the warm palette',
+      autoDark.mode === null && autoDark.ink === '#e6ded2' && autoDark.paper === '#2a241c',
+      JSON.stringify(autoDark));
+  }
 }
 for (const [name, path, width] of [
   ['one custom stylesheet', cssOne, '800px'],
