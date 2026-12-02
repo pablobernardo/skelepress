@@ -12,8 +12,8 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   srcDir: '../docs',
   srcExclude: ['README.md', 'public/**'],
-  // Project Pages deployment: https://pablobernardo.github.io/skelepress/
-  base: '/skelepress/',
+  // Project Pages deployment: https://press.skele.foo
+  base: '/',
   lang: 'en-US',
   title: 'Skelepress',
   description:
@@ -23,8 +23,8 @@ export default defineConfig({
   // does not rewrite head links, and a page-relative href would break on
   // nested pages.
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/skelepress/brand/icons/favicon.svg' }],
-    ['link', { rel: 'alternate icon', href: '/skelepress/brand/icons/favicon.ico', sizes: 'any' }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/brand/icons/favicon.svg' }],
+    ['link', { rel: 'alternate icon', href: '/brand/icons/favicon.ico', sizes: 'any' }]
   ],
   // VitePress renders a directory's README.md as README.html, not as the
   // clean directory URL, so the brand entry is rewritten to /brand/.
