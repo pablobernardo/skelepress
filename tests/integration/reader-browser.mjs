@@ -23,15 +23,14 @@ import { pathToFileURL } from 'url';
 const artifact = process.env.READER_ARTIFACT;
 const chrome = process.env.READER_CHROME;
 const puppeteerBase = process.env.PUPPETEER_BASE;
-const [presetDefault, presetCompact, presetComfortable, cssOne, cssTwo] = process.argv.slice(2);
-if (![artifact, chrome, puppeteerBase, presetDefault, presetCompact, presetComfortable, cssOne, cssTwo].every(Boolean)) {
-  console.error('READER_ARTIFACT, READER_CHROME, PUPPETEER_BASE and five variant artifact paths are required');
+const [presetDefault, presetCompact, presetComfortable, presetFieldGuide, cssOne, cssTwo] = process.argv.slice(2);
+if (![artifact, chrome, puppeteerBase, presetDefault, presetCompact, presetComfortable, presetFieldGuide, cssOne, cssTwo].every(Boolean)) {
+  console.error('READER_ARTIFACT, READER_CHROME, PUPPETEER_BASE and six variant artifact paths are required');
   process.exit(2);
 }
 const artifactUrl = (path) => path.startsWith('http') ? path : pathToFileURL(path).href;
 
-const require = createRequire(puppeteerBase + '/');
-const puppeteer = require('puppeteer');
+const puppeteer = createRequire(puppeteerBase + '/puppeteer/package.json')('puppeteer');
 
 const results = [];
 function check(name, ok, detail) {
@@ -245,6 +244,7 @@ const variants = [
   ['default', presetDefault, initialMetrics],
   ['technical-compact', presetCompact, [1024, 15, 22.5, 8, 4]],
   ['reading-comfortable', presetComfortable, [688, 18, 32.4, 12.8, 7.2]],
+  ...(presetFieldGuide ? [['field-guide', presetFieldGuide, initialMetrics]] : []),
 ];
 await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
 async function readPresetStyles() {
@@ -272,8 +272,51 @@ for (const [name, path, expected] of variants) {
 
   await page.click('.theme-toggle');
   const dark = await readPresetStyles();
+  // field-guide's dark is the accepted warm candidate, not the default's cool
+  // dark; its metrics stay default's, per the both-modes/light-equals-default
+  // decision (#273/#278).
+  const darkDesk = name === 'field-guide' ? 'rgb(34, 29, 22)' : 'rgb(16, 20, 24)';
   check(`${name}: dark palette and same preset layout`,
-    dark.mode === 'dark' && dark.desk === 'rgb(16, 20, 24)' && matches(dark.metrics), JSON.stringify(dark));
+    dark.mode === 'dark' && dark.desk === darkDesk && matches(dark.metrics), JSON.stringify(dark));
+
+  if (name === 'field-guide') {
+    const tokens = await page.evaluate(() => {
+      const s = getComputedStyle(document.documentElement);
+      return { ink: s.getPropertyValue('--ink').trim(), accent: s.getPropertyValue('--accent').trim(),
+        paper: s.getPropertyValue('--paper').trim() };
+    });
+    check('field-guide: the accepted dark token pair is live (ink, accent, paper)',
+      tokens.ink === '#e6ded2' && tokens.accent === '#d4a45f' && tokens.paper === '#2a241c',
+      JSON.stringify(tokens));
+    // The accepted candidate's contrasts, pinned permanently: body ink on
+    // paper ≥ 4.5 (AA), the accent on paper ≥ 3 (large text/UI) (#278).
+    const channels = (color) => {
+      if (color.startsWith('#')) {
+        const hex = color.slice(1);
+        return [0, 1, 2].map((i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16));
+      }
+      return color.match(/\d+/g).slice(0, 3).map(Number);
+    };
+    const relLum = (color) => {
+      const [r, g, b] = channels(color).map((c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a, b) => {
+      const x = relLum(a), y = relLum(b);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    };
+    const bodyInk = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('main p')).color);
+    const bodyRatio = ratio(bodyInk, tokens.paper);
+    const accentRatio = ratio(tokens.accent, tokens.paper);
+    check('field-guide: body ink over the dark paper keeps AA (≥4.5:1)',
+      bodyRatio >= 4.5, bodyRatio.toFixed(2) + ':1');
+    check('field-guide: the accent keeps its accepted contrast (≥3:1)',
+      accentRatio >= 3, accentRatio.toFixed(2) + ':1');
+  }
 
   await page.reload({ waitUntil: 'networkidle0' });
   const remembered = await readPresetStyles();

@@ -23,6 +23,7 @@
       "--template=<REPO>/templates/reader.html",
       "--variable=reader-technical-compact=",
       "--variable=reader-reading-comfortable=",
+      "--variable=reader-field-guide=",
       "--embed-resources",
       "--lua-filter=<REPO>/filters/lazy-images.lua",
       "--lua-filter=<REPO>/filters/inline-code-breaks.lua",

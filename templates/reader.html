@@ -334,6 +334,42 @@ $if(reader-reading-comfortable)$
 main p { margin-block: 1.15em; }
 </style>
 $endif$
+$if(reader-field-guide)$
+<style data-reader-preset="field-guide">
+/* Procedures and checklists followed while doing a task: find the current
+   step instead of fitting the most information on screen. The palette
+   carries both modes (the light pair is the default's); the warm low-glare
+   dark is the accepted #273 candidate — body 15.7:1, links 9.3:1, code
+   10.4:1 over its own surface. */
+:root {
+  --reader-step-gap: 2.6rem;
+}
+main > section.level1 { padding-top: var(--reader-step-gap); }
+main ol > li { margin-block: .45em; }
+main ol > li::marker { font-weight: 700; }
+main ol ol, main ul ul { margin-block: .25em; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #e6ded2;
+    --paper: #2a241c;
+    --page-bg: #221d16;
+    --toc-hover: #352d23;
+    --accent: #d4a45f;
+    --rule: #454a3c;
+    --code-bg: #332b21;
+  }
+}
+html[data-theme="dark"] {
+  --ink: #e6ded2;
+  --paper: #2a241c;
+  --page-bg: #221d16;
+  --toc-hover: #352d23;
+  --accent: #d4a45f;
+  --rule: #454a3c;
+  --code-bg: #332b21;
+}
+</style>
+$endif$
 <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
