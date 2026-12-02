@@ -12,7 +12,7 @@
 //   READER_CHROME        path to a Chrome/Chromium executable
 //   PUPPETEER_BASE       directory that contains the puppeteer package
 // Arguments: artifacts for explicit default, technical-compact, reading-comfortable,
-// one custom stylesheet, and two custom stylesheets.
+// field-guide, one custom stylesheet, and two custom stylesheets.
 //
 // Output: one JSON object per line, {"name","ok","detail"} per check, then a
 // final line {"summary":{"passed":N,"failed":M}}. Exit code 0 only when no
@@ -440,50 +440,115 @@ async function checkTableKeyboard(mobile, label, scrollRange, tabIndex) {
     JSON.stringify(reached));
 }
 
+const paletteTokens = ['ink', 'paper', 'page-bg', 'toc-hover', 'accent', 'rule', 'code-bg'];
+const lightPalette = '#1f2933 #fdfdfc #f3f5f8 #e7ecf2 #35619c #d9d9d4 #f4f4f0';
+const darkPalettes = {
+  'technical-compact': '#dbe4ee #1a2028 #131820 #232d3a #96c1f5 #2f3a47 #212a35',
+  'reading-comfortable': '#e4dace #26221e #1e1b18 #342c25 #dbb28a #494038 #302923',
+};
+const rgb = (hex) => 'rgb(' + hex.slice(1).match(/../g).map((part) => parseInt(part, 16)).join(', ') + ')';
+const chapter = 'main > section:first-of-type';
+const contentLink = `${chapter} p a[href]`;
+const contentProbes = [
+  ['body text', `${chapter} p`],
+  ['link text', contentLink],
+  ['inline code', `${chapter} p code`],
+  ['block code', `${chapter} pre code`],
+];
+async function checkContentContrast(name, mode) {
+  const readings = await measureContrast(page, contentProbes.map(([, selector]) => [selector]));
+  contentProbes.forEach(([label], i) => {
+    const ratios = readings[i];
+    check(`${name} ${mode}: rendered ${label} meets AA (≥4.5:1)`,
+      ratios.length > 0 && ratios.every((value) => value >= 4.5),
+      ratios.map((value) => value.toFixed(2)).join(', '));
+  });
+}
+
+async function checkPresetPalette(name, stage, expected, choice = null, systemDark = false) {
+  const actual = await page.evaluate(({ tokens, chapter }) => {
+    const root = document.documentElement;
+    const style = getComputedStyle(root);
+    return {
+      choice: root.getAttribute('data-theme'),
+      stored: localStorage.getItem('skelepress-theme'),
+      systemDark: matchMedia('(prefers-color-scheme: dark)').matches,
+      tokens: tokens.map((token) => style.getPropertyValue('--' + token).trim()).join(' '),
+      surfaces: ['.content', `${chapter} p code`, `${chapter} pre`].map((selector) => {
+        const node = document.querySelector(selector);
+        return node && getComputedStyle(node).backgroundColor;
+      }),
+    };
+  }, { tokens: paletteTokens, chapter });
+  const [, paper, , , , , codeBg] = expected.split(' ');
+  check(`${name} ${stage}: theme choice and storage match the system/manual path`,
+    actual.choice === choice && actual.stored === choice && actual.systemDark === systemDark, JSON.stringify(actual));
+  check(`${name} ${stage}: all seven palette tokens and the paper/inline/pre backgrounds compute`,
+    actual.tokens === expected &&
+      actual.surfaces[0] === rgb(paper) && actual.surfaces.slice(1).every((color) => color === rgb(codeBg)),
+    JSON.stringify(actual));
+}
+
 // The omitted/default metrics pin the original reader layout in both modes.
 // Read actual content and table/code metrics, not the custom properties alone.
 const initialMetrics = [896, 16, 26.4, 12.8, 7.2];
 const variants = [
   ['omitted', artifact, initialMetrics],
   ['default', presetDefault, initialMetrics],
-  ['technical-compact', presetCompact, [1024, 15, 22.5, 8, 4]],
-  ['reading-comfortable', presetComfortable, [688, 18, 32.4, 12.8, 7.2]],
+  ['technical-compact', presetCompact, [1024, 15, 22.5, 8, 4], [10.5, '4', 'tabular-nums']],
+  ['reading-comfortable', presetComfortable, [688, 18, 32.4, 12.8, 7.2], [20.7, '8', 'normal']],
   ['field-guide', presetFieldGuide, initialMetrics],
 ];
-await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+const emulateScheme = (value) => page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value }]);
+await emulateScheme('light');
 async function readPresetStyles() {
   return page.evaluate(() => {
     const main = getComputedStyle(document.querySelector('main'));
+    const pre = getComputedStyle(document.querySelector('main pre'));
     return {
       mode: document.documentElement.getAttribute('data-theme'),
       desk: getComputedStyle(document.body).backgroundColor,
       metrics: [main.maxWidth, main.fontSize, main.lineHeight,
-        getComputedStyle(document.querySelector('main pre')).paddingTop,
-        getComputedStyle(document.querySelector('main td')).paddingTop].map(parseFloat),
+        pre.paddingTop, getComputedStyle(document.querySelector('main td')).paddingTop].map(parseFloat),
+      typography: [parseFloat(getComputedStyle(document.querySelector('main p')).marginTop),
+        pre.tabSize, getComputedStyle(document.querySelector('main table')).fontVariantNumeric],
     };
   });
 }
-for (const [name, path, expected] of variants) {
-  await page.goto(artifactUrl(path), { waitUntil: 'networkidle0' });
+async function clearThemeChoice() {
   await page.evaluate(() => {
     localStorage.removeItem('skelepress-theme');
     document.documentElement.removeAttribute('data-theme');
   });
-  const matches = (actual) => actual.every((value, i) => Math.abs(value - expected[i]) < 0.05);
+}
+for (const [name, path, expected, typography] of variants) {
+  await page.goto(artifactUrl(path), { waitUntil: 'networkidle0' });
+  await clearThemeChoice();
+  const matches = (actual) => actual.metrics.every((value, i) => Math.abs(value - expected[i]) < 0.05) &&
+    (!typography || actual.typography.every((value, i) =>
+      i === 0 ? Math.abs(value - typography[i]) < 0.05 : value === typography[i]));
+  const darkPalette = darkPalettes[name];
   const light = await readPresetStyles();
   check(`${name}: light palette and preset layout`,
-    light.desk === 'rgb(243, 245, 248)' && matches(light.metrics), JSON.stringify(light));
+    light.desk === 'rgb(243, 245, 248)' && matches(light), JSON.stringify(light));
   await checkControlContrast(name, 'light');
+  if (darkPalette) {
+    await checkPresetPalette(name, 'system light', lightPalette);
+    await checkContentContrast(name, 'light');
+  }
 
   await page.click('.theme-toggle');
   const dark = await readPresetStyles();
-  // field-guide's dark is the accepted warm candidate, not the default's cool
-  // dark; its metrics stay default's, per the both-modes/light-equals-default
-  // decision (#273/#278).
-  const darkDesk = name === 'field-guide' ? 'rgb(34, 29, 22)' : 'rgb(16, 20, 24)';
+  // field-guide keeps its original warm dark palette and the default layout.
+  const darkDesk = darkPalette ? rgb(darkPalette.split(' ')[2])
+    : name === 'field-guide' ? 'rgb(34, 29, 22)' : 'rgb(16, 20, 24)';
   check(`${name}: dark palette and same preset layout`,
-    dark.mode === 'dark' && dark.desk === darkDesk && matches(dark.metrics), JSON.stringify(dark));
+    dark.mode === 'dark' && dark.desk === darkDesk && matches(dark), JSON.stringify(dark));
   await checkControlContrast(name, 'dark');
+  if (darkPalette) {
+    await checkPresetPalette(name, 'manual dark', darkPalette, 'dark');
+    await checkContentContrast(name, 'manual dark');
+  }
 
   if (name === 'field-guide') {
     const tokens = await page.evaluate(() => {
@@ -558,40 +623,47 @@ for (const [name, path, expected] of variants) {
   await page.reload({ waitUntil: 'networkidle0' });
   const remembered = await readPresetStyles();
   check(`${name}: dark preference survives reload without changing the preset`,
-    remembered.mode === 'dark' && remembered.desk === dark.desk && matches(remembered.metrics),
+    remembered.mode === 'dark' && remembered.desk === dark.desk && matches(remembered),
     JSON.stringify(remembered));
+  if (darkPalette) await checkPresetPalette(name, 'reloaded dark', darkPalette, 'dark');
   if (name === 'reading-comfortable' || name === 'field-guide') await checkExplicitDarkPrint(name);
 
-  // Advisory R3-003 of the 3.11.0 review cycle: the automatic dark path
-  // (prefers-color-scheme) must produce the same palette computably, not
-  // only the stored-choice attribute path. Runs after the persistence
-  // checks so emulation and storage clearing cannot disturb them.
-  await page.evaluate(() => {
-    localStorage.removeItem('skelepress-theme');
-    document.documentElement.removeAttribute('data-theme');
-  });
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
-  const autoDark = await page.evaluate(() => {
-    const s = getComputedStyle(document.documentElement);
-    return { mode: document.documentElement.getAttribute('data-theme'),
-      ink: s.getPropertyValue('--ink').trim(), paper: s.getPropertyValue('--paper').trim() };
-  });
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
-  if (name === 'field-guide') {
+  // Change the system preference on the live page with no explicit choice.
+  // Run after the dark persistence/print checks so clearing it cannot mask them.
+  await clearThemeChoice();
+  await emulateScheme('dark');
+  if (darkPalette) {
+    await checkPresetPalette(name, 'system dark', darkPalette, null, true);
+    await checkContentContrast(name, 'system dark');
+    const automatic = await readPresetStyles();
+    check(`${name}: live system dark keeps the same preset layout`, matches(automatic), JSON.stringify(automatic));
+
+    await page.click('.theme-toggle');
+    await checkPresetPalette(name, 'manual light under dark system', lightPalette, 'light', true);
+    await page.reload({ waitUntil: 'networkidle0' });
+    await checkPresetPalette(name, 'reloaded light under dark system', lightPalette, 'light', true);
+  } else if (name === 'field-guide') {
+    const autoDark = await page.evaluate(() => {
+      const s = getComputedStyle(document.documentElement);
+      return { mode: document.documentElement.getAttribute('data-theme'),
+        ink: s.getPropertyValue('--ink').trim(), paper: s.getPropertyValue('--paper').trim() };
+    });
     check('field-guide: the media-query dark path computes the warm palette',
       autoDark.mode === null && autoDark.ink === '#e6ded2' && autoDark.paper === '#2a241c',
       JSON.stringify(autoDark));
   }
+  await emulateScheme('light');
 }
 for (const [name, path] of [['technical-compact', presetCompact], ['reading-comfortable', presetComfortable]]) {
   await checkMobileWideContent(name, path, true);
   await checkMobileWideContent(name, path, false);
 }
-for (const [name, path, width] of [
-  ['one custom stylesheet', cssOne, '800px'],
-  ['two custom stylesheets', cssTwo, '752px'],
+for (const [name, path, width, accent] of [
+  ['one custom stylesheet', cssOne, '800px', '#c8dff8'],
+  ['two custom stylesheets', cssTwo, '752px', '#e9c5a1'],
 ]) {
   await page.goto(artifactUrl(path), { waitUntil: 'networkidle0' });
+  await clearThemeChoice();
   const custom = await page.evaluate(async () => {
     const style = getComputedStyle(document.querySelector('main'));
     const imageUrl = /^url\("(data:image\/svg\+xml;[^"]+)"\)$/.exec(style.backgroundImage)?.[1];
@@ -606,6 +678,10 @@ for (const [name, path, width] of [
     custom.width === width && custom.font === '15px', JSON.stringify(custom));
   check(`${name}: the relative background still decodes after moving its source`,
     custom.imageWidth === 17 && custom.imageHeight === 13, JSON.stringify(custom));
+  await page.click('.theme-toggle');
+  const linkColor = await page.$eval(contentLink, (link) => getComputedStyle(link).color);
+  check(`${name}: ordered stylesheets override the preset's dark link color`,
+    linkColor === rgb(accent), linkColor);
 }
 if (url.startsWith('file:')) {
   check('no remote resource requests from any preset', networkRequests.length === 0, networkRequests.join('; '));

@@ -397,6 +397,48 @@ class HtmlArtifactTest(unittest.TestCase):
         self.assertNotIn("picture%20one.svg", head)
         self.assertEqual(list(artifact.parent.iterdir()), [artifact])
 
+    def test_compact_and_comfortable_presets_embed_complete_palette_pairs(self):
+        names = ("ink", "paper", "page-bg", "toc-hover", "accent", "rule", "code-bg")
+        light = "#1f2933 #fdfdfc #f3f5f8 #e7ecf2 #35619c #d9d9d4 #f4f4f0"
+        dark_by_theme = {
+            "technical-compact": "#dbe4ee #1a2028 #131820 #232d3a #96c1f5 #2f3a47 #212a35",
+            "reading-comfortable": "#e4dace #26221e #1e1b18 #342c25 #dbb28a #494038 #302923",
+        }
+        selectors = {
+            "light": r"(?m)^:root\s*\{([^}]*)\}",
+            "system dark": (r'@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{\s*'
+                            r':root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}'),
+            "manual dark": r'html\[data-theme="dark"\]\s*\{([^}]*)\}',
+        }
+
+        for theme, dark in dark_by_theme.items():
+            with self.subTest(theme=theme):
+                self.config["output"]["html"] = {"theme": theme}
+                result = self.run_cli("render")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stderr, "")
+                artifact = self.root / "out/html-reader-test.html"
+                style = re.search(
+                    rf'<style data-reader-preset="{theme}">(.*?)</style>',
+                    artifact.read_text(encoding="utf-8"), re.S,
+                )
+                assert style is not None, f"missing {theme} preset stylesheet"
+                maps = {}
+                for entry, selector in selectors.items():
+                    with self.subTest(entry=entry):
+                        block = re.search(selector, style.group(1))
+                        assert block is not None, f"missing {entry} palette"
+                        # Parse the declarations so formatting is immaterial, but
+                        # require exactly one declaration per palette token.
+                        maps[entry] = [(key, value.strip()) for key, value in
+                                       re.findall(r"--([\w-]+)\s*:\s*([^;]+);", block.group(1))
+                                       if key in names]
+                        values = (light if entry == "light" else dark).split()
+                        self.assertCountEqual(maps[entry], [(key, values[i]) for i, key in enumerate(names)])
+                if "system dark" in maps and "manual dark" in maps:
+                    self.assertCountEqual(maps["system dark"], maps["manual dark"])
+                self.assertEqual(list(artifact.parent.iterdir()), [artifact])
+
     def test_field_guide_preset_embeds_its_palette_after_the_base(self):
         self.config["output"]["html"] = {"theme": "field-guide"}
         result = self.run_cli("render")

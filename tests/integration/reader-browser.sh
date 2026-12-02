@@ -81,9 +81,11 @@ main() {
 SVG
   cat > "${workdir}/styles/nested/first.css" <<'CSS'
 main { --reader-width: 50rem; background-image: url(picture.svg); }
+html[data-theme="dark"] { --accent: #c8dff8; }
 CSS
   cat > "${workdir}/styles/second.css" <<'CSS'
 main { --reader-width: 47rem; }
+html[data-theme="dark"] { --accent: #e9c5a1; }
 CSS
 
   cat > "${workdir}/chapters/01-getting-started.md" <<'MD'
@@ -91,7 +93,8 @@ CSS
 
 Install the toolkit and render your first book. The reader keeps the
 whole publication in one self-contained file, so the browser only loads
-what the chapter carries.
+what the chapter carries. See [Configuration](#configuration) for the
+`runtime` settings.
 
 ```sh
 skelepress render --formats html

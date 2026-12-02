@@ -10,6 +10,19 @@ The project follows semantic versioning and keeps two versioned contracts:
 ## [Unreleased]
 
 
+## [3.12.0] - 2026-12-02
+
+### Changed
+
+- The existing `technical-compact` and `reading-comfortable` HTML reader presets
+  now have distinct dark palettes: cool blue-slate for dense documentation
+  and warm, muted tones for longer reading. Both keep the default light
+  palette and their existing typography. System and manual dark modes use
+  the same palette for each preset.
+- Reader tables now sit inside a horizontal scroll container. Update custom CSS
+  that targets tables as direct children of a section: use
+  `.reader-table-scroll > table` to target the table inside the wrapper.
+
 ## [3.11.1] - 2026-12-02
 
 ### Fixed
