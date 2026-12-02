@@ -172,6 +172,55 @@ const chapterMode = await page.evaluate(() =>
     .filter((s) => getComputedStyle(s).display !== 'none').length);
 check('chapter mode shows exactly one chapter', chapterMode === 1, chapterMode);
 
+// Pagers (#276): the chapter view keeps the footer pager and adds a compact
+// header pager as the chapter's first element; the full view hides every pager.
+const pagerChapterView = await page.evaluate(() => {
+  const section = document.querySelector('#content > section[id]');
+  const top = section.querySelector('.pager-top');
+  return {
+    topIsFirstChild: !!top && top === section.firstElementChild,
+    count: section.querySelectorAll('.pager').length,
+    topShown: !!top && getComputedStyle(top).display !== 'none',
+    prevUnavailable: !!top && !!top.querySelector('a.prev.unavailable'),
+    nextHref: top && top.querySelector('a.next') && top.querySelector('a.next').getAttribute('href'),
+  };
+});
+check('chapter view: compact header pager opens the chapter',
+  pagerChapterView.topIsFirstChild && pagerChapterView.topShown, JSON.stringify(pagerChapterView));
+check('chapter view: header and footer pager coexist on the chapter',
+  pagerChapterView.count === 2, String(pagerChapterView.count));
+check('chapter view: header pager carries the prev/next destinations',
+  pagerChapterView.prevUnavailable && (pagerChapterView.nextHref || '').startsWith('#'),
+  JSON.stringify(pagerChapterView));
+
+await page.click('.mode-toggle');
+const pagersFullView = await page.evaluate(() =>
+  Array.from(document.querySelectorAll('#content .pager'))
+    .map((p) => getComputedStyle(p).display));
+check('full view: every chapter pager is hidden',
+  pagersFullView.length > 0 && pagersFullView.every((d) => d === 'none'),
+  JSON.stringify(pagersFullView));
+// In full view the paged separation is replaced by one full-width hairline
+// between chapters (#276).
+const separatorFullView = await page.evaluate(() => {
+  const first = document.querySelector('#content > section[id]');
+  const later = document.querySelectorAll('#content > section[id]')[1];
+  const s = getComputedStyle(later);
+  return {
+    later: s.borderTopStyle + ' ' + s.borderTopWidth,
+    laterPad: parseFloat(s.paddingTop),
+    first: getComputedStyle(first).borderTopStyle,
+  };
+});
+check('full view: a hairline separates later chapters, the first stays clean',
+  separatorFullView.later === 'solid 1px' && separatorFullView.first === 'none',
+  JSON.stringify(separatorFullView));
+await page.click('.mode-toggle');
+const pagerRestored = await page.evaluate(() =>
+  getComputedStyle(document.querySelector('#content .pager-top')).display);
+check('chapter view restored: the header pager returns',
+  pagerRestored !== 'none', pagerRestored);
+
 // the no-JS document hides the script-owned controls entirely
 const noJsPage = await browser.newPage();
 await noJsPage.setJavaScriptEnabled(false);
