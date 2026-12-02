@@ -64,6 +64,7 @@ class HtmlPlanTest(unittest.TestCase):
         self.assertIn("--embed-resources", argv)
         self.assertTrue(any("templates/reader.html" in flag for flag in argv), argv)
         self.assertTrue(any("filters/lazy-images.lua" in flag for flag in argv), argv)
+        self.assertTrue(any(flag.endswith("/filters/reader-table-scroll.lua") for flag in argv), argv)
         joined = " ".join(argv)
         self.assertIn("--metadata title=Formats", joined)
         self.assertIn("--metadata lang=es", joined)
@@ -219,6 +220,7 @@ class HtmlPlanTest(unittest.TestCase):
             "theme": "default", "custom_css": [],
         })
         self.assertFalse(any("reader.html" in flag for flag in argv), argv)
+        self.assertFalse(any(flag.endswith("/filters/reader-table-scroll.lua") for flag in argv), argv)
         self.assertIn("--section-divs", argv)
         self.assertIn("--embed-resources", argv)
         self.config["output"]["html"].update(theme="default", custom_css=[])
@@ -232,8 +234,10 @@ class HtmlPlanTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         plan = json.loads(result.stdout)
         by_format = {next(k for k in j["pandoc"]["target"] if k != "markdown"): j for j in plan["jobs"]}
-        self.assertNotIn("html", by_format["pdf"]["side_effects"])
-        self.assertNotIn("html", by_format["epub"]["side_effects"])
+        for target in ("pdf", "epub"):
+            self.assertNotIn("html", by_format[target]["side_effects"])
+            argv = by_format[target]["pandoc"]["argv"]
+            self.assertFalse(any(flag.endswith("/filters/reader-table-scroll.lua") for flag in argv), argv)
         self.assertEqual(by_format["html"]["side_effects"]["html"]["template_note"], True)
 
     def test_unknown_html_field_is_rejected(self):
@@ -511,11 +515,15 @@ class HtmlArtifactTest(unittest.TestCase):
 
     def test_reader_false_artifact_has_no_reader_shell(self):
         self.config["output"]["html"] = {"reader": False}
+        with (self.root / "chapters/one.md").open("a", encoding="utf-8") as chapter:
+            chapter.write("\n| Format | Purpose |\n| ------ | ------- |\n| HTML | Reading |\n")
         result = self.run_cli("render")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         artifact = self.root / "out/html-reader-test.html"
         text = artifact.read_text(encoding="utf-8")
         self.assertNotIn("skelepress reader", text)
+        self.assertNotIn("reader-table-scroll", text)
+        self.assertIn("<table>", text)
         # The document itself is still a complete html publication.
         self.assertIn("<h1", text)
         self.assertIn('loading="lazy"', text)

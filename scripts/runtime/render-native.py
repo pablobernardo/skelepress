@@ -532,6 +532,10 @@ def build_single_plan(cfg_user: dict, cfg_path: Path, root_dir: Path, format_nam
             extra_path = (base_dir_path / extra_path).resolve()
         cmd.append(f"--lua-filter={extra_path}")
 
+    # Wrap the reader's final tables, including those produced by consumer filters.
+    if format_name == FORMAT_HTML and html_reader:
+        cmd.append(f"--lua-filter={root_dir / 'filters/reader-table-scroll.lua'}")
+
     if bool(pandoc.get("toc", True)):
         cmd.append("--toc")
         cmd.append(f"--toc-depth={int(pandoc.get('toc_depth', 2))}")
