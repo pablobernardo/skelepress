@@ -9,6 +9,20 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ## [Unreleased]
 
+## [3.10.1] - 2026-12-02
+
+### Changed
+
+- Reader navigation in full view no longer shows the per-chapter
+  Previous/Next footer pagers: a full-width hairline separates
+  chapters (from the second onwards) in their place, in the reader's
+  rule colour and excluded from print (#276). Chapter view keeps the
+  footer pager and adds a compact pager header at the top of the
+  chapter, so readers who land inside a chapter from a search hit or an
+  anchor see what follows without walking the whole chapter. The
+  no-JS document, print output, presets and `custom_css` cascade are
+  unchanged.
+
 ## [3.10.0] - 2026-12-01
 
 ### Added
