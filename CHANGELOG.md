@@ -9,6 +9,24 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-02
+
+### Added
+
+- `field-guide` reader preset selected with `output.html.theme: field-guide`
+  (#273, #278): a preset for procedures and checklists followed while doing a
+  task — clearly separated numbered steps, bold step markers and compact
+  nested lists — with the accepted warm low-glare dark palette (body ink
+  15.7:1, links 9.3:1, code 10.4:1 over its own code surface). The light
+  palette is the default's, and both dark entry points (the system
+  preference and the reader's stored choice) carry the same tokens. The
+  built-in preset contract — one selection point, reading-task
+  justification, both modes, shared reader, intact
+  base→preset→custom_css cascade — is now recorded in
+  `docs/dev/architecture.md` (D23). Permanent verification pins the
+  palette, the cascade order, both dark entry points, the accepted contrast
+  thresholds and the typography rules in the plan and browser suites.
+
 ## [3.10.1] - 2026-12-02
 
 ### Changed
