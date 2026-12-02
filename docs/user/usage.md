@@ -450,6 +450,7 @@ picker in the generated file. Omit `theme` to keep the `default` layout.
 | `default` | The existing reader, with its original appearance and behaviour. |
 | `technical-compact` | Dense documentation: tighter spacing, compact code blocks and tables, and a wider reading column. |
 | `reading-comfortable` | Longer reading sessions: larger type, more generous spacing, and a narrower reading column. |
+| `field-guide` | Procedures and checklists followed while doing a task: clearly separated numbered steps, readable nested lists, and a warm low-glare dark palette; the light palette is the default's. |
 
 `output.html.custom_css` is an ordered list of local, readable UTF-8 CSS files.
 Omit it or set it to `[]` for no overrides. The renderer resolves relative

@@ -151,7 +151,7 @@ YAML
 
   local variant config artifact render_log
   local artifacts=()
-  for variant in omitted default technical-compact reading-comfortable css-one css-two; do
+  for variant in omitted default technical-compact reading-comfortable field-guide css-one css-two; do
     config="${workdir}/config-${variant}.yaml"
     cp "${workdir}/base.yaml" "$config"
     printf '  suffix: "%s"\n' "$variant" >> "$config"

@@ -76,7 +76,7 @@ class HtmlPlanTest(unittest.TestCase):
 
     def test_reader_preset_is_selected_by_the_html_plan(self):
         _, omitted = self.single_job("html")
-        for theme in ("default", "technical-compact", "reading-comfortable"):
+        for theme in ("default", "technical-compact", "reading-comfortable", "field-guide"):
             with self.subTest(theme=theme):
                 self.config["output"]["html"] = {"theme": theme}
                 _, job = self.single_job("html")
@@ -180,7 +180,7 @@ class HtmlPlanTest(unittest.TestCase):
         reader_only = "'{option}' requires 'output.html.reader: true' (got {value})"
         cases = (
             ({"theme": "no-such-theme"}, "'output.html.theme' must be one of: default, technical-compact, "
-                                         "reading-comfortable (got 'no-such-theme')"),
+                                         "reading-comfortable, field-guide (got 'no-such-theme')"),
             ({"theme": 17}, "'output.html.theme' must be of type string (got 17)"),
             ({"custom_css": "styles/valid.css"}, "'output.html.custom_css' must be of type array (got 'styles/valid.css')"),
             ({"custom_css": [17]}, "'output.html.custom_css[0]' must be of type string (got 17)"),
@@ -392,6 +392,44 @@ class HtmlArtifactTest(unittest.TestCase):
         self.assertIn('content: "$title$ @import text"', head)
         self.assertNotIn("picture%20one.svg", head)
         self.assertEqual(list(artifact.parent.iterdir()), [artifact])
+
+    def test_field_guide_preset_embeds_its_palette_after_the_base(self):
+        self.config["output"]["html"] = {"theme": "field-guide"}
+        result = self.run_cli("render")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        artifact = self.root / "out/html-reader-test.html"
+        text = artifact.read_text(encoding="utf-8")
+        styles = re.findall(r"<style\b[^>]*>.*?</style>", text, re.S)
+        # The base style stays first and intact; the preset follows it.
+        self.assertEqual(len(styles), 2)
+        self.assertNotIn("data-reader-preset", styles[0])
+        self.assertTrue(styles[1].startswith('<style data-reader-preset="field-guide">'))
+        for marker in ("--paper: #2a241c", "--page-bg: #221d16", "--ink: #e6ded2",
+                       "--toc-hover: #352d23", "--accent: #d4a45f", "--rule: #454a3c",
+                       "--code-bg: #332b21"):
+            self.assertIn(marker, styles[1], f"missing field-guide palette token: {marker}")
+        # The preset carries both dark entry points, like the base palette.
+        self.assertIn("@media (prefers-color-scheme: dark)", styles[1])
+        self.assertIn('html[data-theme="dark"]', styles[1])
+        # Both-modes rule: the preset block carries its own light context;
+        # it never redefines the default light paper.
+        self.assertNotIn("--paper: #fdfdfc", styles[1])
+
+    def test_field_guide_typography_rules_are_embedded(self):
+        self.config["output"]["html"] = {"theme": "field-guide"}
+        result = self.run_cli("render")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        artifact = self.root / "out/html-reader-test.html"
+        styles = re.findall(r"<style\b[^>]*>.*?</style>", artifact.read_text(encoding="utf-8"), re.S)
+        preset = [s for s in styles if s.startswith('<style data-reader-preset="field-guide">')][0]
+        # The procedure/checklist reading task is a layout contract, not only
+        # a palette: step spacing, bold step markers, compact nested lists.
+        for marker in ("--reader-step-gap: 2.6rem",
+                       "main > section.level1 { padding-top: var(--reader-step-gap); }",
+                       "main ol > li { margin-block: .45em; }",
+                       "main ol > li::marker { font-weight: 700; }",
+                       "main ol ol, main ul ul { margin-block: .25em; }"):
+            self.assertIn(marker, preset, f"missing field-guide rule: {marker}")
 
     def test_wave2_reader_shell(self):
         result = self.run_cli("render")
