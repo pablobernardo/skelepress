@@ -9,6 +9,23 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ## [Unreleased]
 
+
+## [3.11.1] - 2026-12-02
+
+### Fixed
+
+- The `field-guide` preset's compact-nested-list margin now applies to
+  pandoc's real nesting shape (`ol > li > ul`), which the previous
+  selector never matched; pinned by the plan suite (#279).
+
+### Changed
+
+- The browser integration harness reads the reader's computed styles
+  and pins permanently: the preset's typography wins the cascade, dark
+  body/link/code contrast meets AA on the rendered nodes, the automatic
+  `prefers-color-scheme` dark path computes the accepted palette, and
+  both dark entry points carry exactly the same token map (#279).
+
 ## [3.11.0] - 2026-12-02
 
 ### Added
