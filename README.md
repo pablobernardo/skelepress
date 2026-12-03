@@ -66,6 +66,8 @@ the toolkit or its system dependencies.
 
 ## Documentation
 
+[Read the documentation](https://press.skele.foo/) for installation and usage guides.
+
 The full index, with one line per document and the question it answers, is
 [`docs/README.md`](docs/README.md). The three starting points are
 [`docs/user/install.md`](docs/user/install.md),
