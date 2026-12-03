@@ -1,9 +1,6 @@
 # Skelepress
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo/skelepress-logo-white.svg">
-  <img src="docs/brand/logo/skelepress-logo-dark.svg" alt="Skelepress" width="360">
-</picture>
+![Skelepress](docs/brand/logo/skelepress-logo-readme.svg)
 
 ---
 

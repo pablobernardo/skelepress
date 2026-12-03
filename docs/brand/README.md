@@ -19,6 +19,7 @@ This is a **vector reconstruction of the approved visual direction**, not an exa
 ## Assets
 
 - `logo/`: horizontal wordmarks, SVG masters and transparent PNG exports.
+- [`skelepress-logo-readme.svg`](logo/skelepress-logo-readme.svg): standalone 360 px logo for the repository README.
 - `symbol/`: standalone vector marks in color, white and monochrome.
 - `icons/`: raster sizes and favicon formats; small sizes omit the tiny page-corner detail for legibility.
 - `guidelines/`: construction artwork and overview image.
@@ -53,16 +54,39 @@ applied to them.
 
 ## Typography and portability
 
-The SVG wordmark uses the font stack `DejaVu Sans, Arial, sans-serif`. Text is **not converted to outlines**; appearance can vary where the font is unavailable. The PNG is a fixed reference rendering. For a final cross-platform identity, select and license a typeface, then outline the wordmark in a vector editor.
+The SVG masters use live text with the font stack `DejaVu Sans, Arial, sans-serif`.
+Their appearance can vary where the font is unavailable. The PNG exports and the
+outlined README SVG do not depend on an installed font.
 
 ## Source of truth
 
-The SVG files are the editable masters. PNG and ICO files are derived outputs. Keep exports synchronized when changing geometry.
+The logo and symbol master SVGs are editable. PNG, ICO and the README SVG are
+exports. Keep them synchronized when the masters change.
 
-## Suggested repository README usage
+## Repository README logo
 
-```html
-<p align="center">
-  <img v-pre src="docs/brand/logo/skelepress-logo.svg" alt="Skelepress" width="360">
-</p>
+Use one Markdown image. The built-in navy (`#0F172A`) background keeps the white
+logo readable in both themes without relying on the viewer to switch images.
+
+```markdown
+![Skelepress](docs/brand/logo/skelepress-logo-readme.svg)
 ```
+
+To regenerate it from `logo/skelepress-logo-white.svg` (paths below are relative
+to this directory):
+
+1. Install DejaVu Sans Bold 2.37 and confirm that `fc-match 'DejaVu Sans:style=Bold'`
+   selects it, not a fallback. Outline the wordmark to a temporary file:
+
+   ```sh
+   rsvg-convert --format=svg logo/skelepress-logo-white.svg \
+     --output "${TMPDIR:-/tmp}/skelepress-logo-outlined.svg"
+   ```
+
+2. In `logo/skelepress-logo-readme.svg`, copy the symbol paths from the white
+   master and the wordmark outline from the generated SVG. Center them together
+   by translation, without stretching, on the `900 × 360` navy rectangle with
+   rounded corners. Keep the SVG's display size at `360 × 144` and leave the
+   masters unchanged.
+3. Render the result at 360 px wide on light and dark surfaces. Confirm that the
+   SVG contains only geometry and has no font or external asset dependencies.
