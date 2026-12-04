@@ -246,7 +246,15 @@ skelepress info
 skelepress info --json
 ```
 
-Manage the CLI locale:
+In the V4 native Go CLI, `skelepress locale show` prints the effective interface
+language and its source. `skelepress locale` and `skelepress locale ''` do the
+same. The first nonempty value of `SKELEPRESS_LANG`, `LC_ALL`, and `LANG` wins,
+in that order. If all three are empty or unset, the language is `en` and the
+source is `default`. If neither the winning value nor its base language has a
+catalog, the language is `en` but the original source is still shown. The native CLI
+does not read or save locale preferences and does not support `locale set`.
+
+Manage the CLI locale in the Bash CLI:
 
 ```bash
 skelepress locale show

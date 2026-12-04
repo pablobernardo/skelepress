@@ -73,7 +73,8 @@ def check(legacy, native, root):
         equal(run(native, []), (1, compact, b""), f"{label}: native usage")
         code, old_help, err = run(legacy, ["--help"])
         equal((code, err, old_help.splitlines()[2]), (0, b"", heading), f"{label}: legacy help heading")
-        equal(run(native, ["--help"]), (0, compact, b""), f"{label}: native compact help")
+        native_help = compact + b"  skelepress locale show\n"
+        equal(run(native, ["--help"]), (0, native_help, b""), f"{label}: native compact help")
         for prefix, field in (([], "command"), (["info"], "arg")):
             text = "café 日本語 chapter one.md"
             line = diagnostic(catalog, field, text)

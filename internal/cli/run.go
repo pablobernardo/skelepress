@@ -22,6 +22,7 @@ const (
 	help
 	version
 	infoJSON
+	localeShow
 	unavailable
 	unknownCommand
 	unknownArgument
@@ -47,7 +48,12 @@ func parse(args []string) (action, string) {
 			}
 		}
 		return infoJSON, ""
-	case "locale", "update", "doctor", "validate-config", "render", "draft", "book":
+	case "locale":
+		if len(args) == 1 || args[1] == "" || args[1] == "show" {
+			return localeShow, ""
+		}
+		return unavailable, ""
+	case "update", "doctor", "validate-config", "render", "draft", "book":
 		return unavailable, ""
 	default:
 		return unknownCommand, args[0]
@@ -67,6 +73,10 @@ func Run(args []string, out io.Writer) int {
 		if err := json.NewEncoder(out).Encode(buildinfo.Current()); err == nil {
 			return 0
 		}
+	case localeShow:
+		if err := writeLocale(out); err == nil {
+			return 0
+		}
 	case unavailable:
 		return 2
 	default:
@@ -75,6 +85,17 @@ func Run(args []string, out io.Writer) int {
 		}
 	}
 	return 1
+}
+
+func writeLocale(out io.Writer) error {
+	locale, source := i18n.ResolveWithSource(os.Getenv("SKELEPRESS_LANG"), os.Getenv("LC_ALL"), os.Getenv("LANG"))
+	messages, err := i18n.Load(locale)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "%s: %s\n%s: %s\n",
+		messages.Message("cli.locale.show.language"), locale, messages.Message("cli.locale.show.source"), source)
+	return err
 }
 
 func writeUsage(out io.Writer, cmd action, token string) error {
@@ -101,6 +122,9 @@ func writeUsage(out io.Writer, cmd action, token string) error {
 		"  skelepress -V\n" +
 		"  skelepress info --json\n" +
 		"  skelepress help | --help | -h\n")
+	if cmd == help {
+		text.WriteString("  skelepress locale show\n")
+	}
 	_, err = io.WriteString(out, text.String())
 	return err
 }

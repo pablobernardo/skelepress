@@ -16,6 +16,8 @@ const prototypeUsage = "Usage:\n" +
 	"  skelepress info --json\n" +
 	"  skelepress help | --help | -h\n"
 
+const prototypeHelp = prototypeUsage + "  skelepress locale show\n"
+
 func TestDispatch(t *testing.T) {
 	t.Setenv("SKELEPRESS_LANG", "en")
 	const version = "4.0.0-dev\n"
@@ -28,10 +30,10 @@ func TestDispatch(t *testing.T) {
 	}{
 		{"missing command", nil, 1, prototypeUsage},
 		{"empty command token", []string{"", "version"}, 1, prototypeUsage},
-		{"help", []string{"help"}, 0, prototypeUsage},
-		{"short help alias", []string{"-h"}, 0, prototypeUsage},
-		{"long help alias", []string{"--help"}, 0, prototypeUsage},
-		{"help ignores trailing arguments", []string{"help", "a path with spaces"}, 0, prototypeUsage},
+		{"help", []string{"help"}, 0, prototypeHelp},
+		{"short help alias", []string{"-h"}, 0, prototypeHelp},
+		{"long help alias", []string{"--help"}, 0, prototypeHelp},
+		{"help ignores trailing arguments", []string{"help", "a path with spaces"}, 0, prototypeHelp},
 		{"version", []string{"version"}, 0, version},
 		{"short version alias", []string{"-V"}, 0, version},
 		{"long version alias", []string{"--version"}, 0, version},
@@ -97,8 +99,8 @@ func TestLocalizedDispatch(t *testing.T) {
 		status                      int
 		stdout                      string
 	}{
-		{"regional help", "PT_PT.UTF-8@euro", "C", "es", []string{"--help"}, 0, "Utilização:\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
-		{"unsupported override shadows system locale", "zz_ZZ", "es", "fr", []string{"help"}, 0, prototypeUsage},
+		{"regional help", "PT_PT.UTF-8@euro", "C", "es", []string{"--help"}, 0, "Utilização:\n" + strings.TrimPrefix(prototypeHelp, "Usage:\n")},
+		{"unsupported override shadows system locale", "zz_ZZ", "es", "fr", []string{"help"}, 0, prototypeHelp},
 		{"LC_ALL controls command rejection", "", "es", "fr", []string{"café & {command}\n\x1b"}, 1, "❌ Comando desconocido: café & {command}\\n\\x1b\nUso:\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
 		{"LANG controls info rejection", "", "", "fr_CA", []string{"info", "café & {arg} ${command}.md\r\n\n"}, 1, "❌ Argument inconnu : café & {arg} ${command}.md\\r\nUtilisation :\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
 		{"LANG controls missing command usage", "", "", "de", nil, 1, "Verwendung:\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
@@ -117,6 +119,33 @@ func TestLocalizedDispatch(t *testing.T) {
 	}
 }
 
+func TestLocaleShow(t *testing.T) {
+	for _, tt := range []struct {
+		name, override, lcAll, lang string
+		args                        []string
+		stdout                      string
+	}{
+		{"default", "", "", "", []string{"locale", "show"}, "language: en\nsource: default\n"},
+		{"override before LC_ALL and LANG", "es", "pt_BR", "en", []string{"locale", "show"}, "idioma: es\nfuente: SKELEPRESS_LANG\n"},
+		{"LC_ALL before LANG with exact catalog", "", "PT_PT.UTF-8@euro", "es", []string{"locale", "show"}, "idioma: pt-pt\norigem: LC_ALL\n"},
+		{"LANG with base catalog", "", "", "pt-AO", []string{"locale", "show"}, "idioma: pt\norigem: LANG\n"},
+		{"unsupported override retains origin", "zz-ZZ", "", "es", []string{"locale", "show"}, "language: en\nsource: SKELEPRESS_LANG\n"},
+		{"bare alias", "", "", "", []string{"locale"}, "language: en\nsource: default\n"},
+		{"empty alias ignores trailing args", "", "", "", []string{"locale", "", "set", "es"}, "language: en\nsource: default\n"},
+		{"show ignores trailing args", "", "", "", []string{"locale", "show", "--", "extra arg"}, "language: en\nsource: default\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("SKELEPRESS_LANG", tt.override)
+			t.Setenv("LC_ALL", tt.lcAll)
+			t.Setenv("LANG", tt.lang)
+			var out bytes.Buffer
+			if code := Run(tt.args, &out); code != 0 || out.String() != tt.stdout {
+				t.Errorf("exit/stdout = %d / %q, want 0 / %q", code, out.String(), tt.stdout)
+			}
+		})
+	}
+}
+
 func TestUnimplementedCommandsStayUnavailable(t *testing.T) {
 	t.Setenv("SKELEPRESS_LANG", "es")
 	for _, command := range []string{"locale", "update", "doctor", "validate-config", "render", "draft", "book"} {
@@ -127,6 +156,10 @@ func TestUnimplementedCommandsStayUnavailable(t *testing.T) {
 			}
 		})
 	}
+	var out bytes.Buffer
+	if code := Run([]string{"locale", "set", "es"}, &out); code != 2 || out.Len() != 0 {
+		t.Fatalf("locale set exit/stdout = %d / %q, want 2 / empty", code, out.String())
+	}
 }
 
 type failingWriter struct{}
@@ -134,7 +167,7 @@ type failingWriter struct{}
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
 
 func TestWriteFailure(t *testing.T) {
-	for _, args := range [][]string{{"version"}, {"info", "--json"}, {"--help"}} {
+	for _, args := range [][]string{{"version"}, {"info", "--json"}, {"--help"}, {"locale", "show"}} {
 		if code := Run(args, failingWriter{}); code != 1 {
 			t.Errorf("%v: got exit %d, want 1", args, code)
 		}

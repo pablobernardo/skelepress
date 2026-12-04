@@ -97,6 +97,7 @@ def check(legacy, native, root, target):
     # Prototype help deliberately omits commands that would require deferred runtimes.
     usage = b"\n".join((heading, version_flag, version_cmd, b"  skelepress -V",
                         b"  skelepress info --json", b"  skelepress help | --help | -h", b""))
+    native_help = usage + b"  skelepress locale show\n"
     for args in ([], ["", "version"]):
         if args:
             equal(run(legacy, args), empty, "legacy empty command token")
@@ -106,7 +107,7 @@ def check(legacy, native, root, target):
     equal((expected_help[0], expected_help[2]), (0, b""), "legacy help streams/status")
     for arg in (["help"], ["-h"], ["--help"], ["help", "a path with spaces"]):
         equal(run(legacy, arg), expected_help, f"legacy help {arg}")
-        equal(run(native, arg), (0, usage, b""), f"prototype help {arg}")
+        equal(run(native, arg), (0, native_help, b""), f"prototype help {arg}")
     for arg in (["version"], ["-V"], ["--version"], ["--version", "two words", "--"]):
         equal(run(legacy, arg), (0, LEGACY_VERSION, b""), f"legacy version {arg}")
         equal(run(native, arg), (0, NATIVE_VERSION, b""), f"prototype version {arg}")

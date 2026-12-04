@@ -1,6 +1,6 @@
 # V4-008 — Native i18n
 
-Status: Initial catalog, locale resolution, and CLI slice verified locally. Full V4-008 remains open; no delivery authorized.
+Status: Initial localization is integrated. The environment-only locale reporting slice is a local candidate. Full V4-008 remains open; no delivery authorized.
 
 ## Objective
 
@@ -26,11 +26,17 @@ Baseline mismatch, missing evidence, unsupported platform, security regression o
 3. **S3 — Native CLI:** Localize compact help and top-level/`info` rejection only. Keep command syntax, statuses, streams, version/JSON identity, and unavailable commands unchanged. Interpolate only escaped literal argv values; do not broaden approved diagnostic deltas.
 4. **S4 — Evidence:** Focused RED/GREEN, exact-stream local differential against pinned source, original CLI-01 regression, formatting, vet, unit/race, native smoke and six CGO-off build targets. Verify catalog/docs, worktree scope, and no staging or delivery. Full V4-008 is not implied by this slice.
 
+## Specs — environment-only locale reporting
+
+- **S5 — Native `locale show`:** Report the effective catalog and winning source (`SKELEPRESS_LANG` → `LC_ALL` → `LANG` → `default`) with existing translated labels. Keep the winning source on fallback. Support `locale` and `locale ''`; ignore trailing arguments once `show` is selected. Advertise the command only in explicit help. `locale set` and unknown locale actions remain unavailable. No preference access, persistence, or legacy preference parity.
+
 ## Tasks
 
 - T1 — S1 — Pin legacy selection and confirm compact help is representable — inline probe + read-only explorer — complete, no commit.
 - T2 — S2–S3 — Implement embedded catalog resolution, rendering, and bounded CLI wiring with focused regressions — inline — complete, no commit.
 - T3 — S1–S4 — Verify differential, build matrix, and independent checks; record remaining parity gaps — inline + independent verifier — local checks complete, no commit.
+
+- T4 — S5 — Implement environment-only locale reporting from integrated catalogs; verify native streams and unchanged diagnostics — inline + independent verifier — local candidate, no commit.
 
 ## Log
 
@@ -39,3 +45,4 @@ Baseline mismatch, missing evidence, unsupported platform, security regression o
 - L3 — Public CLI RED reproduced four English-only output cases; focused Go catalog and CLI checks were GREEN after wiring. Independent verification found Bash's trailing-LF behavior in locale normalization. Two additional focused RED cases reproduced it and a CR/LF control confirmed the fix must not trim other whitespace. A runtime-catalog isolation case was added to the differential.
 - L4 — After correction all three LF/CR controls passed. Independent recheck: 87 isolated invocations and eight targeted comparisons, zero mismatches; no external catalog or preference disclosure and fixture snapshots unchanged. Final LANG-01 subset and unchanged CLI-01 passed 124 and 74 invocations respectively on each of Bash 3.2 and 5.3. Eight checker tests passed. Go 1.27.4 formatting, vet, unit/race, and native `darwin/arm64` smoke passed; all six CGO-off targets built without other native executions. Catalogs (14/230), docs (155), whitespace, and empty index passed.
 - L5 — No catalog data, legacy code, or policy exceptions added. Locale persistence/origin reporting, full help, other command localization, and reader-language verification remain open; configuration-backed preferences and data are outside this slice and depend on V4-007 where applicable. No staging, commit, push or publication.
+- L6 — Environment-only slice based on `3d2157e68daefdc2722c6f71fd20903380417b08`. Go 1.27.4 RED reproduced status 2 and empty output for `show` and its aliases, and the missing explicit-help line. Focused and full Go tests passed after implementation. Native-only probes verified 12 exact locale status/stream triples; 80 unrelated triples matched the Go baseline and 20 explicit-help triples differed only by the approved line. No legacy baseline probes or publishing suites were run.
