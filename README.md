@@ -2,89 +2,29 @@
 
 ![Skelepress](docs/brand/logo/skelepress-logo-readme.svg)
 
----
+[![Legacy CI](https://github.com/pablobernardo/skelepress/actions/workflows/ci.yml/badge.svg)](https://github.com/pablobernardo/skelepress/actions/workflows/ci.yml)
 
-[![CI](https://github.com/pablobernardo/skelepress/actions/workflows/ci.yml/badge.svg)](https://github.com/pablobernardo/skelepress/actions/workflows/ci.yml)
+## 4.x development branch — experimental
 
-Agnostic toolkit for generating PDFs and EPUBs with Pandoc via a CLI (`skelepress`) using declarative configuration per consumer repository (`skelepress.config.yaml`).
+Skelepress is a standalone, local-first publishing CLI for PDF, EPUB and HTML with declarative configuration. `4.x-dev` integrates the migration to a complete Go runtime with validated interchangeable adapters at 4.0.0. Native engine replacements follow progressively during 4.x. The prototype is not a release; [release-channel isolation](odd/tasks/v4-036-release-channel-isolation.md) blocks all experimental tags and publication.
 
-## What it does
+The Go foundation currently exposes only machine-readable prototype identity. It does not render publications, install or update anything. The existing Bash/Python implementation remains the compatibility reference.
 
-- **PDF and EPUB from one configuration.** Declare the chapters once and render a typeset PDF, a reflowable EPUB3, or both in a single invocation — see the [usage guide](docs/user/usage.md).
-- **Books with built-in styles.** `skelepress book` turns a manifest — one volume or a multi-volume series — into a book, with eight shipped styles from A4 to KDP trim sizes — see the [books guide](docs/user/books.md#built-in-book-styles).
-- **Quick drafts without a configuration.** `skelepress draft notas.md` renders loose Markdown through the same pipeline, so a throwaway PDF needs no `skelepress.config.yaml`.
-- **Checked before it renders.** `skelepress doctor` verifies the toolchain and `skelepress validate-config` applies the schema, so a bad configuration never reaches Pandoc.
-
-## Install
-
-On macOS or Linux, no clone and no token:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/pablobernardo/skelepress/main/scripts/delivery/install.sh | bash
+```sh
+go test ./...
+go run ./cmd/skelepress version
+go run ./cmd/skelepress info --json
 ```
 
-It installs the latest release into `~/.local/share/skelepress/versions/<tag>` behind a
-`current` pointer and links `skelepress` into `~/.local/bin`; `skelepress update`
-replaces it later. Piping a script into a shell is a choice, not a requirement, so if
-you would rather read it first:
+See the [internal migration plan](odd/migration/README.md), [contributor guidance](CONTRIBUTING.md) and [ODD index](odd/v4-index.md). The module and foundation CI pin Go 1.27.4. The [foundation evidence](odd/tasks/v4-005-go-foundation.md) separates verified local macOS ARM64 execution from builds for all six targets and pending hosted checks. No platform has earned 4.x publishing acceptance from these checks.
 
-```bash
-curl -fsSLO https://raw.githubusercontent.com/pablobernardo/skelepress/main/scripts/delivery/install.sh
-less install.sh
-bash install.sh
-```
+## Stable toolkit
 
-Then `skelepress doctor` checks that `pandoc`, a TeX engine and `mmdc` are where the
-toolkit expects them. System dependencies are in [the installation guide](docs/user/install.md).
-
-## First render and main commands
-
-Start with a `skelepress.config.yaml` for your repository; the
-[examples](docs/user/usage.md#examples-in-this-repository) show complete configurations
-and the documents they render.
-
-```bash
-skelepress doctor                              # check the local toolchain
-skelepress validate-config -c skelepress.config.yaml  # validate a configuration
-skelepress render -c skelepress.config.yaml           # produce the PDF
-skelepress render -c skelepress.config.yaml --formats html  # or one format for this run
-```
-
-`skelepress --help` lists every command; [the usage guide](docs/user/usage.md)
-documents them, including CI integration for consuming repositories.
-
-## Optional agent skill
-
-The [documentation-to-PDF skill](skills/skelepress-documentation/SKILL.md) uses the
-Agent Skills format to guide compatible agents through existing Markdown,
-configuration, preflight and PDF review.
-See [skill installation](docs/user/install.md#optional-agent-skill); it does not install
-the toolkit or its system dependencies.
-
-## Documentation
-
-[Read the documentation](https://press.skele.foo/) for installation and usage guides.
-
-The full index, with one line per document and the question it answers, is
-[`docs/README.md`](docs/README.md). The three starting points are
-[`docs/user/install.md`](docs/user/install.md),
-[`docs/user/usage.md`](docs/user/usage.md) and
-[`docs/dev/architecture.md`](docs/dev/architecture.md).
-
-## Contributing
-
-Setup, tests, commit conventions and the rules that keep this toolkit reusable are
-in [CONTRIBUTING.md](CONTRIBUTING.md).
+For production use, follow the [stable documentation](https://press.skele.foo/). [`main`](https://github.com/pablobernardo/skelepress/tree/main) stays the stable release line until approved 4.0.0 cutover. The existing [`3.x`](https://github.com/pablobernardo/skelepress/tree/3.x) branch is the long-term maintenance line; 3.x is frozen except for critical security, data integrity and blocking compatibility patches. The [installation](docs/user/install.md), [usage](docs/user/usage.md), [books](docs/user/books.md) and [agent skill](skills/skelepress-documentation/SKILL.md) describe the legacy runtime, not the Go prototype.
 
 ## Built with Gentle AI
 
-The 2.0.0 refactor of this toolkit was built with [Gentle AI](https://github.com/Gentleman-Programming/gentle-ai#built-with-gentle-ai).
-
-<a href="https://github.com/Gentleman-Programming/gentle-ai">
-  <img width="220" src="https://raw.githubusercontent.com/Gentleman-Programming/gentle-ai/main/docs/assets/brand/built-with-gentle-ai.png" alt="Built with Gentle-AI" />
-</a>
-
-This acknowledgement does not imply official affiliation or endorsement by Gentle AI, Gentle Shell or Pi.
+The 2.0.0 refactor was built with [Gentle AI](https://github.com/Gentleman-Programming/gentle-ai#built-with-gentle-ai). This acknowledgement does not imply official affiliation or endorsement by Gentle AI, Gentle Shell or Pi.
 
 ## License
 

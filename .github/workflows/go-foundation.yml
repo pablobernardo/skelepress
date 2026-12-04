@@ -1,0 +1,148 @@
+---
+name: Go foundation
+
+# PR-only: a branch push does not duplicate the check for an open PR, and
+# manual dispatch is not available while this workflow is absent from main.
+"on":
+  pull_request:
+    branches: [4.x-dev]
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.27.4'
+  GOTOOLCHAIN: local
+  CGO_ENABLED: '0'
+
+jobs:
+  linux:
+    name: Routine checks (Linux AMD64)
+    if: >-
+      contains(fromJSON('["opened", "reopened", "synchronize"]'),
+      github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: go-foundation-linux-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-go v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Verify the exact toolchain
+        run: |
+          go version
+          test "$(go env GOVERSION)" = "go$GO_VERSION"
+      - name: Formatting
+        run: |
+          files="$(gofmt -l cmd internal)"
+          if [[ -n "$files" ]]; then
+            printf 'Go formatting failed:\n%s\n' "$files" >&2
+            exit 1
+          fi
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Race detection (Linux AMD64)
+        env:
+          CGO_ENABLED: '1'  # Race detection requires CGO; builds stay at 0.
+        run: go test -race ./...
+      - name: Build all six targets (not native acceptance)
+        run: |
+          for os in linux darwin windows; do
+            for arch in amd64 arm64; do
+              suffix=
+              if [[ "$os" == windows ]]; then suffix=.exe; fi
+              printf 'Building %s/%s\n' "$os" "$arch"
+              output="$RUNNER_TEMP/skelepress-$os-$arch$suffix"
+              GOOS="$os" GOARCH="$arch" go build -o "$output" ./cmd/skelepress
+            done
+          done
+      - name: Smoke-test the built Linux executable
+        run: |
+          binary="$RUNNER_TEMP/skelepress-linux-amd64"
+          version="$("$binary" version)"
+          test -n "$version"
+          expected="$(
+            printf '{"version":"%s","stage":"foundation",' "$version"
+            printf '"os":"linux","arch":"amd64"}'
+          )"
+          info="$("$binary" info --json)"
+          test "$info" = "$expected"
+          status=0
+          "$binary" render >"$binary.stdout" 2>"$binary.stderr" || status=$?
+          test "$status" -eq 2
+          test ! -s "$binary.stdout"
+          test ! -s "$binary.stderr"
+          printf '%s\n' "$info"
+
+  native:
+    name: Requested native foundation checks (${{ matrix.os }})
+    # Maintainers use the existing github_actions label for native evidence.
+    # Other label changes do not spend hosted minutes.
+    if: >-
+      github.event.pull_request.draft == false &&
+      contains(github.event.pull_request.labels.*.name, 'github_actions') &&
+      (github.event.action != 'labeled' ||
+      github.event.label.name == 'github_actions')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    concurrency:
+      group: go-native-${{ matrix.os }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # actions/setup-go v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Verify the exact toolchain
+        run: |
+          $version = go env GOVERSION
+          if ($LASTEXITCODE -ne 0 -or $version -cne "go$env:GO_VERSION") {
+            throw "Wrong Go toolchain: $version"
+          }
+          go version
+      - run: go test ./...
+      - name: Smoke-test the built native executable
+        run: |
+          $goEnv = go env -json GOOS GOARCH GOEXE
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read Go platform' }
+          $platform = $goEnv | ConvertFrom-Json
+          $binary = Join-Path $env:RUNNER_TEMP ("skelepress" + $platform.GOEXE)
+          go build -o $binary ./cmd/skelepress
+          if ($LASTEXITCODE -ne 0) { throw 'Go build failed' }
+          $version = & $binary version
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($version)) {
+            throw 'Version smoke failed'
+          }
+          $json = & $binary info --json
+          if ($LASTEXITCODE -ne 0) { throw 'Info smoke failed' }
+          $info = $json | ConvertFrom-Json
+          if ($info.version -cne $version -or $info.stage -cne 'foundation' -or
+              $info.os -cne $platform.GOOS -or
+              $info.arch -cne $platform.GOARCH) {
+            throw "Unexpected build identity: $json"
+          }
+          Write-Output $json

@@ -1,8 +1,14 @@
 # Architecture — Multi-Repository PDF Generator (Pandoc)
 
-This document describes the toolkit **as built**. The design it originated from
-was a proposal; since version 1.0.0 it is the implemented architecture, and
-this file keeps it up to date with the code.
+This document describes the **legacy production implementation** and preserves
+its historical decisions. The supplied Go foundation on `4.x-dev` only reports
+its identity; it does not render, install or update publications.
+
+The 4.0.0 target is a complete Go runtime with validated interchangeable
+adapters. Native replacements are later 4.x work and replace external adapters
+only after parity and approved cutover. The target decisions live in the internal
+migration plan, outside the published guides. They do not change the behavior
+described here.
 
 ## Problem solved
 

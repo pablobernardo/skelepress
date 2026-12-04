@@ -1,0 +1,403 @@
+{
+  "baseline_sha": "8e391a106e10cc1d1bb5c94b27fef57f7f960129",
+  "baseline_version": "3.12.0",
+  "branch": "4.x-dev",
+  "overlay_revision": 3,
+  "revision_name": "V4-004/V4-005 foundation correction",
+  "supersedes": {
+    "overlay_revision": 2,
+    "revision_name": "V4-001 governance correction",
+    "manifest_sha256": "772e3c51f03b407149ce65cd1b2e5b4ccf46dcd969e4cb405518e7e9dfb72b17",
+    "withdrawn_paths": []
+  },
+  "original_overlay": {
+    "overlay_revision": 1,
+    "revision_name": "original migration starter pack",
+    "manifest_sha256": "cdb282afaa8aae1b4b5700e2020d7da63eb4854f718607775e3cb452953d25ca",
+    "withdrawn_paths": [
+      "docs/dev/migration/README.md",
+      "docs/dev/migration/adapter-contracts.md",
+      "docs/dev/migration/adr/001.md",
+      "docs/dev/migration/adr/002.md",
+      "docs/dev/migration/adr/003.md",
+      "docs/dev/migration/adr/004.md",
+      "docs/dev/migration/adr/005.md",
+      "docs/dev/migration/adr/006.md",
+      "docs/dev/migration/baseline.md",
+      "docs/dev/migration/compatibility-contract.md",
+      "docs/dev/migration/dependency-inventory.md",
+      "docs/dev/migration/engineering-principles.md",
+      "docs/dev/migration/release-strategy.md",
+      "docs/dev/migration/risk-register.md",
+      "docs/dev/migration/roadmap.md",
+      "docs/dev/migration/security-model.md",
+      "docs/dev/migration/strategy.md",
+      "docs/dev/migration/testing-strategy.md",
+      "odd/tasks/v4-019-legacy-removal.md",
+      "odd/tasks/v4-022-stable-release.md"
+    ]
+  },
+  "files": [
+    {
+      "path": ".github/SECURITY.md",
+      "operation": "replace",
+      "sha256": "fb65b0bce1d0131024f1c42273460e9cdea23e4cf78ccc1e13aa5fe1cac0de0a"
+    },
+    {
+      "path": ".github/workflows/go-foundation.yml",
+      "operation": "add",
+      "sha256": "a3164d92d7d17e8eaec5cb5b404b5f25fe0be3824e699bed8f4b9a497b442ec9"
+    },
+    {
+      "path": ".gitignore",
+      "operation": "replace",
+      "sha256": "3288ba87f29d47567fb8e327449973413f32081cef7c958f5e055bd37156c780"
+    },
+    {
+      "path": "AGENTS.md",
+      "operation": "replace",
+      "sha256": "1615e00ffab55cc45dad4e4916ab4d4d4f93311e7e42f0eda99c3c5ab294f26c"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "operation": "replace",
+      "sha256": "738abfef67abff6f8699194a1681439b3536fbd4d66d4a3640238ff2742d4e5f"
+    },
+    {
+      "path": "MIGRATION-PACK.md",
+      "operation": "add",
+      "sha256": "568ea5c9a591a55f464841d54e7490a4ab9827701878f5d879c7e02a204b1eb1"
+    },
+    {
+      "path": "README.md",
+      "operation": "replace",
+      "sha256": "83f7a06f040c077bba9c55530ea84d78d678a4e1e3a3560ab1b60cb7d484a560"
+    },
+    {
+      "path": "benchmarks/README.md",
+      "operation": "add",
+      "sha256": "14e8ec81d5bfb7da9f3fbbdd3050d87c879a2fcca173e3657ce670ef73c9edd2"
+    },
+    {
+      "path": "cmd/skelepress/main.go",
+      "operation": "add",
+      "sha256": "493a26da9f253779be38c7da5d6ba5ef0fe6719f697b6b8e1af8baeaa2cf6d13"
+    },
+    {
+      "path": "docs/dev/architecture.md",
+      "operation": "replace",
+      "sha256": "2bc24351037935eb6f3c8b3e228d62fbabff3459dd61eaacf276c46b05903aaa"
+    },
+    {
+      "path": "docs/dev/releasing.md",
+      "operation": "replace",
+      "sha256": "0f8d6e99ed52bce493b35e2acba44d8796b1ea8a2df051f553855d9ea530bb43"
+    },
+    {
+      "path": "go.mod",
+      "operation": "add",
+      "sha256": "5f6e357c0cf33930d219850c66f602e65469384dce46e980dea78a427be9f5ae"
+    },
+    {
+      "path": "internal/buildinfo/info.go",
+      "operation": "add",
+      "sha256": "cdb098880175588f66253aef1c9143133ed6baaa840938124d9b87e914d71948"
+    },
+    {
+      "path": "internal/cli/run.go",
+      "operation": "add",
+      "sha256": "df993057198a0bdabfc8bf7b001b9240bce0be7be872e8ecc0977283b936e9fe"
+    },
+    {
+      "path": "internal/cli/run_test.go",
+      "operation": "add",
+      "sha256": "19ad0ae242679cad945133acc455f579e22dcb4e95946e060d0d15b1ecc42974"
+    },
+    {
+      "path": "odd/migration/README.md",
+      "operation": "add",
+      "sha256": "e706dfab80129d0fb042e925b34fd350419b414a892a2e059869918a8404d42e"
+    },
+    {
+      "path": "odd/migration/adapter-contracts.md",
+      "operation": "add",
+      "sha256": "a2c2fdcc65e83b03400781d1fa5e89d60cf88233ea0335eafa5a1963b6f6751f"
+    },
+    {
+      "path": "odd/migration/adr/001.md",
+      "operation": "add",
+      "sha256": "616b4dc32c14d521d94927a09f0e47b23dfcda5fe9dcace903fc6d8f81df3d60"
+    },
+    {
+      "path": "odd/migration/adr/002.md",
+      "operation": "add",
+      "sha256": "8e09b276c70b4b8958ed3882a772c20f0662aedd54a45e941a5aea98e51c0f7e"
+    },
+    {
+      "path": "odd/migration/adr/003.md",
+      "operation": "add",
+      "sha256": "0e5ea1cada6dfb14d972f7054bdcb19600df9167b6dabe252e997f01025c4c4c"
+    },
+    {
+      "path": "odd/migration/adr/004.md",
+      "operation": "add",
+      "sha256": "bfc3ac5c83799d8fb683379125b2eec8ae1b5029d95b0acf196aa79671971ac3"
+    },
+    {
+      "path": "odd/migration/adr/005.md",
+      "operation": "add",
+      "sha256": "f70a64f1124d574eb73513dad0b34593b9eb0631a1f2e9cd775daedf89f77e58"
+    },
+    {
+      "path": "odd/migration/adr/006.md",
+      "operation": "add",
+      "sha256": "5531a17589f692eb994242c001ffb055e250a78620340d8731c87eddbd3a77b2"
+    },
+    {
+      "path": "odd/migration/baseline.md",
+      "operation": "add",
+      "sha256": "4f460105df65f46ee9273af31377ef1621ffefc5c710c3f0304283193824ebc9"
+    },
+    {
+      "path": "odd/migration/breaking-change-register.md",
+      "operation": "add",
+      "sha256": "1efb0d1a43acdbdddc5a40bc2147494af334bca133a02042f50762b8aec7d4a9"
+    },
+    {
+      "path": "odd/migration/compatibility-contract.md",
+      "operation": "add",
+      "sha256": "272dbda591eb6339b6294a03c4df0e56be8e251c4d5ef05eda0ae0bd7b3b4631"
+    },
+    {
+      "path": "odd/migration/dependency-inventory.md",
+      "operation": "add",
+      "sha256": "fb03021c0ca2b9044c5ca57f3feeccf4c87b00b7e469e62df05d2a2bdf222a0f"
+    },
+    {
+      "path": "odd/migration/engineering-principles.md",
+      "operation": "add",
+      "sha256": "a06af1a7d7b58ec83ed9ccdf56af46c010b467e9989b7b60a06c157bf80fe22e"
+    },
+    {
+      "path": "odd/migration/release-strategy.md",
+      "operation": "add",
+      "sha256": "9260559c2ee88ff06dfa92868ceaae7cd67164dfa4bda68d08998cd1da9a1425"
+    },
+    {
+      "path": "odd/migration/risk-register.md",
+      "operation": "add",
+      "sha256": "371605e57186376668b31afecefacd84e656d0da3ffaca37c553d056261b56ab"
+    },
+    {
+      "path": "odd/migration/roadmap.md",
+      "operation": "add",
+      "sha256": "5860c6e3ec70ee8ef69fc05c24b6a58a91c492085cd7e9715a6e8edbf92d25ab"
+    },
+    {
+      "path": "odd/migration/security-model.md",
+      "operation": "add",
+      "sha256": "5ab97f42dfda5fd47c3218690ba4382880f9ee74490d3ec097d467ce84b90164"
+    },
+    {
+      "path": "odd/migration/strategy.md",
+      "operation": "add",
+      "sha256": "b294e00049ea42fc71641368ac60fab0c0f9893bd158947c558cad3a0f333c54"
+    },
+    {
+      "path": "odd/migration/testing-strategy.md",
+      "operation": "add",
+      "sha256": "e559d61020c4ded5d6e0a64997031bde90c6594918dce9ed65f70de7be59de97"
+    },
+    {
+      "path": "odd/tasks/go-foundation-correction.md",
+      "operation": "add",
+      "sha256": "6a9c20eacb3c61408f0679fd1b0d5b1274f5074c3306466418516ebcb9711866"
+    },
+    {
+      "path": "odd/tasks/v4-001-migration-governance.md",
+      "operation": "add",
+      "sha256": "66269651245e4358b8625b6e15845c1ca85b95b71aa4a9e9b5517096ace4f122"
+    },
+    {
+      "path": "odd/tasks/v4-002-compatibility-baseline.md",
+      "operation": "add",
+      "sha256": "b9aed79cdbc81c641912cd2ff4b60a3e5395a296bcc97d5009a762c99becab2e"
+    },
+    {
+      "path": "odd/tasks/v4-003-dependency-audit.md",
+      "operation": "add",
+      "sha256": "9fb1e3dc1ffbd3235f3b4bfb81b642c2036dbb5a071ed3b933630767986e08d1"
+    },
+    {
+      "path": "odd/tasks/v4-004-go-spike.md",
+      "operation": "add",
+      "sha256": "47d648560a795f7f1c7c3e796233c355ef473198f63c4dceb50830b83304f663"
+    },
+    {
+      "path": "odd/tasks/v4-005-go-foundation.md",
+      "operation": "add",
+      "sha256": "0e62420603d9a9d69874799bb4cff06a74db0b3b5391f86700781fa9d45d19f9"
+    },
+    {
+      "path": "odd/tasks/v4-006-native-cli.md",
+      "operation": "add",
+      "sha256": "3400e3eb588f3b2f78f9d26788ab259d1dfc2dbfa91bbe259d9ee51c09cf82ef"
+    },
+    {
+      "path": "odd/tasks/v4-007-native-configuration.md",
+      "operation": "add",
+      "sha256": "6f136af6a299a94607a07cf5864399d66513664683eb357151c3a586186141d4"
+    },
+    {
+      "path": "odd/tasks/v4-008-native-i18n.md",
+      "operation": "add",
+      "sha256": "f8942ea1b45ef81d076d0abf590f12c997ae6d114f3966b3c906b7f7aad4006a"
+    },
+    {
+      "path": "odd/tasks/v4-009-process-runner.md",
+      "operation": "add",
+      "sha256": "4db478882ec44444474885fe373fc320a7153f4ee6b8f4e70f9bccf80ef17a61"
+    },
+    {
+      "path": "odd/tasks/v4-010-capability-adapters.md",
+      "operation": "add",
+      "sha256": "32d37d93f4e55d84292fa66e121df411e76d0426a8f0c83819394de6d6e44c16"
+    },
+    {
+      "path": "odd/tasks/v4-011-doctor-and-preflight.md",
+      "operation": "add",
+      "sha256": "c9000910e5056e9f763e7219e52edccb30f5a3b9cdbbb6d4c99f800bf1b5c621"
+    },
+    {
+      "path": "odd/tasks/v4-012-render-planner.md",
+      "operation": "add",
+      "sha256": "44a08fdf8016f4dc78f6200324a8e727d018073395cf10942bbb0dd673ed9234"
+    },
+    {
+      "path": "odd/tasks/v4-013-render-executor.md",
+      "operation": "add",
+      "sha256": "03d952c76d0aa6a2a53216149ecde6ac1aa7b7f22463b684796d32a556061627"
+    },
+    {
+      "path": "odd/tasks/v4-014-resource-management.md",
+      "operation": "add",
+      "sha256": "adaa566fc1c2c31faa6669de3e6ed45ac1d4b46daf47e46ebf47dd7d7b0d173d"
+    },
+    {
+      "path": "odd/tasks/v4-015-bookkit.md",
+      "operation": "add",
+      "sha256": "1b43399625698f3cc3f1963f7e0bba7d2e5b2a28a9cf1ff51d80efbffc7fe7a6"
+    },
+    {
+      "path": "odd/tasks/v4-016-updater.md",
+      "operation": "add",
+      "sha256": "542ca7a554a19f5e3a18cf53f69fe68f58b9e2d7ce60b09f1c2d239aeef8ca36"
+    },
+    {
+      "path": "odd/tasks/v4-017-distribution.md",
+      "operation": "add",
+      "sha256": "5057fd0d90f2af221ad8cbcfd6e01a40f096203a0038f62c196e95abd7c2a5b5"
+    },
+    {
+      "path": "odd/tasks/v4-018-differential-tests.md",
+      "operation": "add",
+      "sha256": "811e902eba95463130d6c265913f652a1585588db053535f81cf06a4b45d433d"
+    },
+    {
+      "path": "odd/tasks/v4-019-runtime-interpreter-independence.md",
+      "operation": "add",
+      "sha256": "4ab896d655aeed0cd1461d70093e7907e46ac431a124bfabf68113bec5974e4e"
+    },
+    {
+      "path": "odd/tasks/v4-020-beta1-gate.md",
+      "operation": "add",
+      "sha256": "cdd7bfadecc4e792fc29c227e62dc2d85991328c97f493ed291ad7304316bded"
+    },
+    {
+      "path": "odd/tasks/v4-021-stable-hardening.md",
+      "operation": "add",
+      "sha256": "af33923aec04b589a34da0bf69dfea1a72472ea037aa2122569598075ca7fec0"
+    },
+    {
+      "path": "odd/tasks/v4-022-stable-release-readiness.md",
+      "operation": "add",
+      "sha256": "96b19d8ac2a9b5bd0838380562e928018f6b7adb4758c9b200db900aa923767e"
+    },
+    {
+      "path": "odd/tasks/v4-023-native-webp-spike.md",
+      "operation": "add",
+      "sha256": "114443b67975f53fc6ed4ed773ce61f27e312a41b8d44b70a6f0f5dfb386568e"
+    },
+    {
+      "path": "odd/tasks/v4-024-native-webp-adapter.md",
+      "operation": "add",
+      "sha256": "f30d399f22d358e0ece07d62cdec98535d49209cc8e5421638116fbd3a12d365"
+    },
+    {
+      "path": "odd/tasks/v4-025-native-mermaid-spike.md",
+      "operation": "add",
+      "sha256": "f58566c8218a802bb13b1739c0333a21f89361de57396e2edbf08bc892a98c97"
+    },
+    {
+      "path": "odd/tasks/v4-026-native-mermaid-adapter.md",
+      "operation": "add",
+      "sha256": "b2e9da51e87496473d19aecac540d98134659f13ac527b4ea1dbde955836e37c"
+    },
+    {
+      "path": "odd/tasks/v4-027-document-model-spike.md",
+      "operation": "add",
+      "sha256": "2e6b82889cf3eb8be8e7d29323b29ade03072c55487c9df34bf9fb2ab9f84324"
+    },
+    {
+      "path": "odd/tasks/v4-028-native-document-model.md",
+      "operation": "add",
+      "sha256": "c21ef0f584b028f9dca3ee076504607883774506f7c7d1ef512b464eaf8b27a6"
+    },
+    {
+      "path": "odd/tasks/v4-029-native-html-writer.md",
+      "operation": "add",
+      "sha256": "0cbf1c0d57aa730cb0e8418dedc7b7504aba7711bddc4a3cafa515d015f52a77"
+    },
+    {
+      "path": "odd/tasks/v4-030-native-epub-writer.md",
+      "operation": "add",
+      "sha256": "bdba7018969a7ac4bcabd1ce445902c787f0aa6ea2ff164248c2c1d88db27d98"
+    },
+    {
+      "path": "odd/tasks/v4-031-native-latex-spike.md",
+      "operation": "add",
+      "sha256": "f986af521b68bb056e8dd8ef4f5738533bcc146eef8a0b6f5ef92fba1ded1434"
+    },
+    {
+      "path": "odd/tasks/v4-032-native-latex-writer.md",
+      "operation": "add",
+      "sha256": "8772f1e4115fcf77af8959c0119f661ce1a488c9904c7549f102a51e863baee5"
+    },
+    {
+      "path": "odd/tasks/v4-033-pandoc-removal-gate.md",
+      "operation": "add",
+      "sha256": "32e5a92149bb0b26651fc31a5c97027c8681d3ef82f3eb2f728bb5541581de24"
+    },
+    {
+      "path": "odd/tasks/v4-034-performance-benchmarks.md",
+      "operation": "add",
+      "sha256": "039567753c4029464c2eafa32a5fb4e9c69ab1185865aabc165e4bc2d13bfb12"
+    },
+    {
+      "path": "odd/tasks/v4-035-native-release-gate.md",
+      "operation": "add",
+      "sha256": "f8512fc2cb2054d0f4fc406f7c9f9d6bc6a62a64f70d01747a15d8cea1b2cb2a"
+    },
+    {
+      "path": "odd/tasks/v4-036-release-channel-isolation.md",
+      "operation": "add",
+      "sha256": "f83b428bcd935c5eabaa28eed86845b09db64d167f14d230f5fae761e628da35"
+    },
+    {
+      "path": "odd/v4-index.md",
+      "operation": "add",
+      "sha256": "04df27fc2c660fd46735550ec4cab0a2a78fb19a2d8b818230f47f8e4a003f2e"
+    }
+  ],
+  "manifest_self": "add; excluded from its own hash"
+}

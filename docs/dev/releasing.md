@@ -1,8 +1,19 @@
 # Releasing
 
-Publishing requires an explicit maintainer decision. This is a checklist, not
-permission to release: proposed changes live in `CHANGELOG.md`, and checks for
-the actual release candidate still need to run and be recorded.
+This checklist applies to legacy 3.x releases from `main` before the approved
+4.0.0 cutover. The existing `3.x` branch is the long-term maintenance line,
+limited to critical security, data integrity and blocking compatibility patches.
+A post-cutover 3.x release route needs its own verified and authorized setup;
+the commands below do not describe that route.
+
+Do not use the legacy workflow for a 4.x candidate. Experimental tags and
+publication are on hold until release-channel and Pages isolation is verified
+(V4-036 in the repository's internal ODD index). This is a policy hold, not a
+claim that the existing workflow enforces it. The 4.0.0 readiness decision
+is also separate from permission to publish.
+
+Publishing requires an explicit maintainer decision. Proposed changes live in
+`CHANGELOG.md`; record the observed checks for the exact release candidate.
 
 ## Before tagging
 
