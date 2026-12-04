@@ -1,27 +1,124 @@
-// Package cli implements only the experimental machine-readable entrypoint.
+// Package cli implements the bounded native Skelepress CLI prototype.
 package cli
 
 import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/pablobernardo/skelepress/i18n"
 	"github.com/pablobernardo/skelepress/internal/buildinfo"
 )
 
-// Run does not access the filesystem, network or external processes.
-func Run(args []string, out io.Writer) int {
-	switch {
-	case len(args) == 1 && (args[0] == "version" || args[0] == "--version" || args[0] == "-V"):
-		if _, err := fmt.Fprintln(out, buildinfo.Version); err != nil {
-			return 1
-		}
-	case len(args) == 2 && args[0] == "info" && args[1] == "--json":
-		if err := json.NewEncoder(out).Encode(buildinfo.Current()); err != nil {
-			return 1
-		}
-	default:
-		return 2
+type action uint8
+
+const (
+	missingCommand action = iota
+	help
+	version
+	infoJSON
+	unavailable
+	unknownCommand
+	unknownArgument
+)
+
+// parse keeps the first offending argv token intact for the diagnostic.
+func parse(args []string) (action, string) {
+	if len(args) == 0 || args[0] == "" {
+		return missingCommand, ""
 	}
-	return 0
+	switch args[0] {
+	case "help", "-h", "--help":
+		return help, ""
+	case "version", "-V", "--version":
+		return version, ""
+	case "info":
+		if len(args) == 1 {
+			return unavailable, ""
+		}
+		for _, arg := range args[1:] {
+			if arg != "--json" {
+				return unknownArgument, arg
+			}
+		}
+		return infoJSON, ""
+	case "locale", "update", "doctor", "validate-config", "render", "draft", "book":
+		return unavailable, ""
+	default:
+		return unknownCommand, args[0]
+	}
+}
+
+// Run writes the supported output to stdout. It does not access the filesystem,
+// network or external processes, and never invokes the legacy CLI.
+func Run(args []string, out io.Writer) int {
+	cmd, token := parse(args)
+	switch cmd {
+	case version:
+		if _, err := fmt.Fprintln(out, buildinfo.Version); err == nil {
+			return 0
+		}
+	case infoJSON:
+		if err := json.NewEncoder(out).Encode(buildinfo.Current()); err == nil {
+			return 0
+		}
+	case unavailable:
+		return 2
+	default:
+		if err := writeUsage(out, cmd, token); err == nil && cmd == help {
+			return 0
+		}
+	}
+	return 1
+}
+
+func writeUsage(out io.Writer, cmd action, token string) error {
+	messages, err := i18n.English()
+	if err != nil {
+		return err
+	}
+	var text strings.Builder
+	var diagnostic string
+	switch cmd {
+	case unknownCommand:
+		diagnostic = strings.ReplaceAll(messages["cli.error.unknown_command"], "{command}", diagnosticToken(token))
+	case unknownArgument:
+		diagnostic = strings.ReplaceAll(messages["cli.error.unknown_arg"], "{arg}", diagnosticToken(token))
+	}
+	if diagnostic != "" {
+		fmt.Fprintln(&text, "❌", diagnostic)
+	}
+	// Show only invocations implemented by this prototype, not the legacy help.
+	fmt.Fprintln(&text, messages["cli.help.usage"])
+	text.WriteString("  skelepress --version\n" +
+		"  skelepress version\n" +
+		"  skelepress -V\n" +
+		"  skelepress info --json\n" +
+		"  skelepress help | --help | -h\n")
+	_, err = io.WriteString(out, text.String())
+	return err
+}
+
+// diagnosticToken renders data before catalog interpolation: controls must not
+// become terminal instructions or additional lines. Keep legacy trailing LF omission.
+func diagnosticToken(token string) string {
+	var text strings.Builder
+	for token = strings.TrimRight(token, "\n"); token != ""; {
+		r, size := utf8.DecodeRuneInString(token)
+		switch {
+		case r == utf8.RuneError && size == 1:
+			fmt.Fprintf(&text, `\x%02x`, token[0])
+		case unicode.IsGraphic(r):
+			text.WriteString(token[:size])
+		default:
+			quoted := strconv.QuoteRuneToGraphic(r)
+			text.WriteString(quoted[1 : len(quoted)-1])
+		}
+		token = token[size:]
+	}
+	return text.String()
 }

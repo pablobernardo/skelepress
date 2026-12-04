@@ -20,6 +20,27 @@ Bind all comparisons to the public executable and its shipped tools. Preserve th
 
 The existing legacy trust model permits trusted configurations and extensions; capturing rejection rules is not approval for new restrictions or for executing untrusted configurations. Verify the [security model](security-model.md) and [security policy](../../.github/SECURITY.md), including path/URL policy, mandatory preflight, missing resources, integrity validation and safe failure. Capture unchanged outputs or untouched install roots on rejection when the public contract promises them. Native subprocess bounds and platform paths are owned by V4-009 and V4-014.
 
+## Native prototype — initial CLI-01 slice
+
+The Go executable advertises only help, version and `info --json`. The existing aliases retain legacy dispatch, including ignored trailing arguments for help and version and repeated `--json` for `info`. `--` is not a separator for top-level or `info` parsing. Missing and rejected invocations at these boundaries return status 1 and write usage or the diagnostic plus usage to stdout, not stderr. The diagnostic uses the first offending token without splitting spaces and omits trailing newlines, as the legacy command substitution does.
+
+The [approved 4.0 diagnostic contract](breaking-change-register.md#rejected-argument-diagnostics) treats ampersands and interpolation-like text as data. Bash versions may differ, but native diagnostics do not substitute the argument text again. Embedded controls display as printable escape sequences, for example `first\nsecond\rthird` or `\x1b[31m`. Printable Unicode and spaces stay literal. Existing trailing LF omission, message wording, exit status, and stream routing are unchanged.
+
+The prototype prints compact usage, uses the existing English catalog only, and keeps the foundation's `4.0.0-dev` version line and four-key JSON identity (`version`, `stage`, `os`, `arch`). These identity and usage differences remain prototype-only; the approved diagnostic difference does not extend to them. Bare `info` and `locale`, `update`, `doctor`, `validate-config`, `render`, `draft` and `book` are unavailable in Go (status 2, empty streams, no fallback). Full help and localized diagnostics depend on V4-008. Legacy installation and configuration-backed `info` fields depend on V4-007; command-specific parity remains with the owning slices.
+
+Run the differential check with the separately prepared, pinned legacy source CLI and an executable that can run on the test host. Pass the executable's build target, not the architecture of Python (the example uses a Go build for `darwin/arm64`):
+
+```bash
+python3 -B tests/integration/check-native-cli.py --legacy "$LEGACY/bin/skelepress" --native "$NATIVE" --target darwin/arm64
+python3 -B tests/integration/test-check-native-cli.py
+```
+
+The checker compares exact expected exit and streams, including known Bash substitution variants, approved diagnostic differences, and separately identified prototype differences. It passes test argument values as explicit UTF-8 bytes on POSIX, independent of the parent interpreter's filesystem codec, and as strings on Windows. The published tag is release evidence, not the source of the CLI expectation.
+
+The fixture snapshot compares relative entry names and types, regular-file content hashes, POSIX permission bits for non-symlinks, and symbolic-link targets without traversing links. On non-POSIX systems it does not compare permission modes; link tests are skipped if link creation is unsupported. Other reparse points are not traversed. The snapshot does not test ownership, ACLs, timestamps, extended attributes, writes outside the fixture, or transient changes restored before the second snapshot.
+
+Only the permission-mutation negative control is skipped on non-POSIX hosts or when toggling the fixture file's owner-execute bit leaves its reported mode unchanged. The latter includes `chmod` returning `EACCES`, `EPERM`, `ENOSYS`, `ENOTSUP` or `EOPNOTSUPP` and leaving the mode unchanged. Unexpected errors fail the test. When the mode changes, the control must observe different snapshots; normal fixture comparisons are never relaxed.
+
 ## Fixture matrix
 
 Reuse inputs and assertions in place. These are fixture definitions for future execution, not a new fixture repository or a claim that the full matrix passed. Each row defines the minimum observation to preserve; use the [comparison rules](testing-strategy.md#comparison-rules).
