@@ -1,6 +1,6 @@
 # V4-008 — Native i18n
 
-Status: Proposed
+Status: Initial catalog, locale resolution, and CLI slice verified locally. Full V4-008 remains open; no delivery authorized.
 
 ## Objective
 
@@ -18,3 +18,24 @@ Depends on V4-002, V4-005. Limit changes to this capability and its tests/docs; 
 ## Stop conditions
 
 Baseline mismatch, missing evidence, unsupported platform, security regression or unapproved breaking change. Refine task-specific test cases before implementation.
+
+## Specs — initial slice
+
+1. **S1 — Pinned contract:** Measure configuration-free legacy precedence, normalization, exact/base identifiers, fallback and malformed input. Distinguish project/global persistence, reader language and configuration-backed preferences from this slice.
+2. **S2 — Native catalogs:** Reuse all 14 shipped JSON catalogs and validate keys/placeholders. Resolve against embedded names only; keep resolution separate from rendering. No duplicate data, new dependencies or legacy fallback.
+3. **S3 — Native CLI:** Localize compact help and top-level/`info` rejection only. Keep command syntax, statuses, streams, version/JSON identity, and unavailable commands unchanged. Interpolate only escaped literal argv values; do not broaden approved diagnostic deltas.
+4. **S4 — Evidence:** Focused RED/GREEN, exact-stream local differential against pinned source, original CLI-01 regression, formatting, vet, unit/race, native smoke and six CGO-off build targets. Verify catalog/docs, worktree scope, and no staging or delivery. Full V4-008 is not implied by this slice.
+
+## Tasks
+
+- T1 — S1 — Pin legacy selection and confirm compact help is representable — inline probe + read-only explorer — complete, no commit.
+- T2 — S2–S3 — Implement embedded catalog resolution, rendering, and bounded CLI wiring with focused regressions — inline — complete, no commit.
+- T3 — S1–S4 — Verify differential, build matrix, and independent checks; record remaining parity gaps — inline + independent verifier — local checks complete, no commit.
+
+## Log
+
+- L1 — Baseline `7ad372278b908f75f0a9a11b86cbb7c4a53f3470`, tree `ecf9a230e51a5ec7c825028613c74491682b981b`; legacy source `8e391a106e10cc1d1bb5c94b27fef57f7f960129`; published legacy `v3.12.0` is separate evidence. Prior worktrees preserved. No staging, commit, or delivery authorized.
+- L2 — Pinned Bash evidence: 34 cases cover all 14 identifiers, environment precedence with and without disposable preference fixtures, regional and malformed values, missing/empty message defaults, and exact exit/stream routing. The first nonempty environment source wins even if unsupported; exact then base lookup occurs before English. `LC_MESSAGES` and surrounding spaces are not interpreted. Existing catalogs already supply all three compact CLI strings; no catalog data changes required.
+- L3 — Public CLI RED reproduced four English-only output cases; focused Go catalog and CLI checks were GREEN after wiring. Independent verification found Bash's trailing-LF behavior in locale normalization. Two additional focused RED cases reproduced it and a CR/LF control confirmed the fix must not trim other whitespace. A runtime-catalog isolation case was added to the differential.
+- L4 — After correction all three LF/CR controls passed. Independent recheck: 87 isolated invocations and eight targeted comparisons, zero mismatches; no external catalog or preference disclosure and fixture snapshots unchanged. Final LANG-01 subset and unchanged CLI-01 passed 124 and 74 invocations respectively on each of Bash 3.2 and 5.3. Eight checker tests passed. Go 1.27.4 formatting, vet, unit/race, and native `darwin/arm64` smoke passed; all six CGO-off targets built without other native executions. Catalogs (14/230), docs (155), whitespace, and empty index passed.
+- L5 — No catalog data, legacy code, or policy exceptions added. Locale persistence/origin reporting, full help, other command localization, and reader-language verification remain open; configuration-backed preferences and data are outside this slice and depend on V4-007 where applicable. No staging, commit, push or publication.

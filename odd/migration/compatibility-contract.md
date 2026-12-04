@@ -26,7 +26,7 @@ The Go executable advertises only help, version and `info --json`. The existing 
 
 The [approved 4.0 diagnostic contract](breaking-change-register.md#rejected-argument-diagnostics) treats ampersands and interpolation-like text as data. Bash versions may differ, but native diagnostics do not substitute the argument text again. Embedded controls display as printable escape sequences, for example `first\nsecond\rthird` or `\x1b[31m`. Printable Unicode and spaces stay literal. Existing trailing LF omission, message wording, exit status, and stream routing are unchanged.
 
-The prototype prints compact usage, uses the existing English catalog only, and keeps the foundation's `4.0.0-dev` version line and four-key JSON identity (`version`, `stage`, `os`, `arch`). These identity and usage differences remain prototype-only; the approved diagnostic difference does not extend to them. Bare `info` and `locale`, `update`, `doctor`, `validate-config`, `render`, `draft` and `book` are unavailable in Go (status 2, empty streams, no fallback). Full help and localized diagnostics depend on V4-008. Legacy installation and configuration-backed `info` fields depend on V4-007; command-specific parity remains with the owning slices.
+The prototype prints compact usage and keeps the foundation's `4.0.0-dev` version line and four-key JSON identity (`version`, `stage`, `os`, `arch`). These identity and usage differences remain prototype-only; the approved diagnostic difference does not extend to them. Bare `info` and `locale`, `update`, `doctor`, `validate-config`, `render`, `draft` and `book` are unavailable in Go (status 2, empty streams, no fallback). The [initial LANG-01 subset](#native-prototype--initial-lang-01-subset) localizes compact help and current rejections; full help remains open. Legacy installation and configuration-backed `info` fields depend on V4-007; command-specific parity remains with the owning slices.
 
 Run the differential check with the separately prepared, pinned legacy source CLI and an executable that can run on the test host. Pass the executable's build target, not the architecture of Python (the example uses a Go build for `darwin/arm64`):
 
@@ -40,6 +40,18 @@ The checker compares exact expected exit and streams, including known Bash subst
 The fixture snapshot compares relative entry names and types, regular-file content hashes, POSIX permission bits for non-symlinks, and symbolic-link targets without traversing links. On non-POSIX systems it does not compare permission modes; link tests are skipped if link creation is unsupported. Other reparse points are not traversed. The snapshot does not test ownership, ACLs, timestamps, extended attributes, writes outside the fixture, or transient changes restored before the second snapshot.
 
 Only the permission-mutation negative control is skipped on non-POSIX hosts or when toggling the fixture file's owner-execute bit leaves its reported mode unchanged. The latter includes `chmod` returning `EACCES`, `EPERM`, `ENOSYS`, `ENOTSUP` or `EOPNOTSUPP` and leaving the mode unchanged. Unexpected errors fail the test. When the mode changes, the control must observe different snapshots; normal fixture comparisons are never relaxed.
+
+## Native prototype — initial LANG-01 subset
+
+Go embeds the same 14 catalogs as Bash. For compact help and top-level and `info` rejections, it tries `SKELEPRESS_LANG`, `LC_ALL`, then `LANG`, using the first nonempty value even if unsupported. It strips encoding and modifier suffixes, omits trailing LF as the Bash normalization does, and normalizes ASCII case and underscores. It tries the exact catalog and then the base language, and defaults to English. It does not interpret `LC_MESSAGES`, trim spaces or other whitespace, or read project/global preferences. Absent or empty translations use the embedded English string for the same key. Command syntax, exit status, streams, machine identities, and safe argument display do not change with locale.
+
+Use a POSIX host that can execute the pinned Bash entry point. The subset compares exact localized diagnostic lines, status, streams, native compact usage, and fixture snapshots. It preserves the approved diagnostic escaping and literal substitution without treating Bash-version-specific interpolation or the intentionally omitted legacy command list as parity expectations.
+
+```bash
+python3 -B tests/integration/check-native-i18n.py --legacy "$LEGACY/bin/skelepress" --native "$NATIVE"
+```
+
+Persisted preferences, the `locale` command and source reporting, full help, other command diagnostics, and reader-language selection are not accepted by this subset.
 
 ## Fixture matrix
 
