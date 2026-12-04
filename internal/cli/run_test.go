@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -16,6 +17,7 @@ const prototypeUsage = "Usage:\n" +
 	"  skelepress help | --help | -h\n"
 
 func TestDispatch(t *testing.T) {
+	t.Setenv("SKELEPRESS_LANG", "en")
 	const version = "4.0.0-dev\n"
 	identity := fmt.Sprintf("{\"version\":\"4.0.0-dev\",\"stage\":\"foundation\",\"os\":%q,\"arch\":%q}\n", runtime.GOOS, runtime.GOARCH)
 	tests := []struct {
@@ -58,6 +60,7 @@ func TestDispatch(t *testing.T) {
 }
 
 func TestRejectedArgumentDisplay(t *testing.T) {
+	t.Setenv("SKELEPRESS_LANG", "en")
 	tests := []struct{ name, token, display string }{
 		{"ordinary text", "unknown.md", "unknown.md"},
 		{"spaces and literal interpolation", "Rock & Roll/{arg} ${command}.md", "Rock & Roll/{arg} ${command}.md"},
@@ -87,7 +90,35 @@ func TestRejectedArgumentDisplay(t *testing.T) {
 	}
 }
 
+func TestLocalizedDispatch(t *testing.T) {
+	for _, tt := range []struct {
+		name, override, lcAll, lang string
+		args                        []string
+		status                      int
+		stdout                      string
+	}{
+		{"regional help", "PT_PT.UTF-8@euro", "C", "es", []string{"--help"}, 0, "Utilização:\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
+		{"unsupported override shadows system locale", "zz_ZZ", "es", "fr", []string{"help"}, 0, prototypeUsage},
+		{"LC_ALL controls command rejection", "", "es", "fr", []string{"café & {command}\n\x1b"}, 1, "❌ Comando desconocido: café & {command}\\n\\x1b\nUso:\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
+		{"LANG controls info rejection", "", "", "fr_CA", []string{"info", "café & {arg} ${command}.md\r\n\n"}, 1, "❌ Argument inconnu : café & {arg} ${command}.md\\r\nUtilisation :\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
+		{"LANG controls missing command usage", "", "", "de", nil, 1, "Verwendung:\n" + strings.TrimPrefix(prototypeUsage, "Usage:\n")},
+		{"version remains machine independent", "es", "C", "fr", []string{"version"}, 0, "4.0.0-dev\n"},
+		{"JSON remains machine independent", "es", "C", "fr", []string{"info", "--json"}, 0, fmt.Sprintf("{\"version\":\"4.0.0-dev\",\"stage\":\"foundation\",\"os\":%q,\"arch\":%q}\n", runtime.GOOS, runtime.GOARCH)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("SKELEPRESS_LANG", tt.override)
+			t.Setenv("LC_ALL", tt.lcAll)
+			t.Setenv("LANG", tt.lang)
+			var out bytes.Buffer
+			if code := Run(tt.args, &out); code != tt.status || out.String() != tt.stdout {
+				t.Errorf("exit/stdout = %d / %q, want %d / %q", code, out.String(), tt.status, tt.stdout)
+			}
+		})
+	}
+}
+
 func TestUnimplementedCommandsStayUnavailable(t *testing.T) {
+	t.Setenv("SKELEPRESS_LANG", "es")
 	for _, command := range []string{"locale", "update", "doctor", "validate-config", "render", "draft", "book"} {
 		t.Run(command, func(t *testing.T) {
 			var out bytes.Buffer

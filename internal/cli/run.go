@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"unicode"
@@ -77,7 +78,8 @@ func Run(args []string, out io.Writer) int {
 }
 
 func writeUsage(out io.Writer, cmd action, token string) error {
-	messages, err := i18n.English()
+	locale := i18n.Resolve(os.Getenv("SKELEPRESS_LANG"), os.Getenv("LC_ALL"), os.Getenv("LANG"))
+	messages, err := i18n.Load(locale)
 	if err != nil {
 		return err
 	}
@@ -85,15 +87,15 @@ func writeUsage(out io.Writer, cmd action, token string) error {
 	var diagnostic string
 	switch cmd {
 	case unknownCommand:
-		diagnostic = strings.ReplaceAll(messages["cli.error.unknown_command"], "{command}", diagnosticToken(token))
+		diagnostic = messages.Format("cli.error.unknown_command", "command", diagnosticToken(token))
 	case unknownArgument:
-		diagnostic = strings.ReplaceAll(messages["cli.error.unknown_arg"], "{arg}", diagnosticToken(token))
+		diagnostic = messages.Format("cli.error.unknown_arg", "arg", diagnosticToken(token))
 	}
 	if diagnostic != "" {
 		fmt.Fprintln(&text, "❌", diagnostic)
 	}
 	// Show only invocations implemented by this prototype, not the legacy help.
-	fmt.Fprintln(&text, messages["cli.help.usage"])
+	fmt.Fprintln(&text, messages.Message("cli.help.usage"))
 	text.WriteString("  skelepress --version\n" +
 		"  skelepress version\n" +
 		"  skelepress -V\n" +
