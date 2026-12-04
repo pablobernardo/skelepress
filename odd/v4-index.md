@@ -1,6 +1,6 @@
 # 4.x ODD index
 
-IDs are local planning identifiers, not GitHub issue numbers. Dependencies list only direct prerequisites; unrelated slices can proceed independently. V4-001 and V4-004 are complete. V4-005 is verified locally; hosted acceptance is pending. Other tasks are proposed. Existing ODD history and tasks are preserved.
+IDs are local planning identifiers, not GitHub issue numbers. Dependencies list only direct prerequisites; unrelated slices can proceed independently. V4-001 and V4-004 are complete. V4-005 scoped hosted evidence was accepted in [PR #286](https://github.com/pablobernardo/skelepress/pull/286). V4-002 local evidence is accepted. V4-003 is locally verified and awaits maintainer review; other tasks are proposed. Existing ODD history and tasks are preserved.
 
 Track public fixtures from [V4-002](tasks/v4-002-compatibility-baseline.md) and compatibility/security checks in the owning slices; [V4-018](tasks/v4-018-differential-tests.md) aggregates cross-format evidence. Follow the [testing strategy](migration/testing-strategy.md) and record approved exceptions in the [breaking-change register](migration/breaking-change-register.md).
 
@@ -9,10 +9,10 @@ Track public fixtures from [V4-002](tasks/v4-002-compatibility-baseline.md) and 
 | ID | Task | Depends on | Status |
 | --- | --- | --- | --- |
 | V4-001 | [Migration governance correction](tasks/v4-001-migration-governance.md) | None | Complete |
-| V4-002 | [Compatibility baseline](tasks/v4-002-compatibility-baseline.md) | V4-001 | Proposed |
-| V4-003 | [Dependency audit](tasks/v4-003-dependency-audit.md) | V4-001 | Proposed |
+| V4-002 | [Compatibility baseline](tasks/v4-002-compatibility-baseline.md) | V4-001 | Local evidence accepted; delivery pending |
+| V4-003 | [Dependency and security audit](tasks/v4-003-dependency-audit.md) | V4-001 | Audit locally verified; review pending |
 | V4-004 | [Go spike](tasks/v4-004-go-spike.md) | V4-001 | Complete |
-| V4-005 | [Go foundation](tasks/v4-005-go-foundation.md) | V4-004 | Local verified; hosted pending |
+| V4-005 | [Go foundation](tasks/v4-005-go-foundation.md) | V4-004 | Scoped hosted acceptance recorded in PR #286 |
 | V4-006 | [Native CLI](tasks/v4-006-native-cli.md) | V4-002, V4-005 | Proposed |
 | V4-007 | [Native configuration](tasks/v4-007-native-configuration.md) | V4-002, V4-003, V4-005 | Proposed |
 | V4-008 | [Native i18n](tasks/v4-008-native-i18n.md) | V4-002, V4-005 | Proposed |
