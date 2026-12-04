@@ -2,9 +2,16 @@
 
 ## Supported versions
 
-Security fixes are developed on `main` and published in a new release for users
-of the latest stable release. Older releases are not maintained separately;
-upgrade to the latest stable release to receive fixes.
+Until an approved 4.0.0 cutover, `main` is the stable release line. The existing
+`3.x` branch is the long-term 3.x maintenance line. The 3.x series is frozen
+except for critical security, data integrity and blocking compatibility patches;
+upgrade to the latest patch on your supported line. Port relevant fixes between
+lines deliberately. `4.x-dev` is experimental and unsupported for production.
+
+See the [migration security model](../odd/migration/security-model.md) for
+planned controls, and the [release isolation gate](../odd/tasks/v4-036-release-channel-isolation.md)
+for the current hold on experimental tags and publication. Neither describes a
+control already enforced by the legacy publisher.
 
 ## How to report a vulnerability
 

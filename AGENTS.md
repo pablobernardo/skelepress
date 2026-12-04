@@ -1,153 +1,26 @@
-# AGENTS.md — Skelepress
+# AGENTS.md — Skelepress 4.x migration
 
-## Mission
+## Mission and branch scope
+Build a standalone, local-first, MIT-licensed publishing CLI for PDF, EPUB and HTML across consuming repositories. Keep the declarative configuration model and one repository. `main` remains the stable release line until approved 4.0.0 cutover; `3.x` is the long-term 3.x maintenance branch. Freeze 3.x functionality except for critical security, data integrity and blocking compatibility patches. Port relevant fixes deliberately. Base migration feature branches on `4.x-dev` and target it for integration. Do not publish, merge, commit, push, create branches/issues/PRs, install dependencies or change external settings without explicit authorization for that operation.
 
-Build and maintain an **agnostic, versioned, reusable** toolkit for producing
-PDFs with Pandoc across multiple consuming repositories.
+## Migration rules
+- Go lives at the repository root. The current Bash/Python runtime remains the production reference until approved cutover; the supplied Go foundation is an identity-only prototype. Stable 4.0.0 requires a complete Go runtime and validated interchangeable adapters, not replacement of Pandoc, TeX, Mermaid or cwebp. Add native engines progressively later; remove superseded external adapters only after demonstrated native parity and explicit cutover approval.
+- Preserve behavior by default. Breaking public CLI, configuration or default behavior requires a major toolkit bump. Obtain explicit approval, document impact and migration, verify the change, and record it in the [breaking-change register](odd/migration/breaking-change-register.md), examples and changelog. Assess the configuration contract version independently. Do not drop legacy capabilities merely because they are difficult to migrate.
+- Target macOS, Linux and Windows on AMD64 and ARM64. Record cross-compilation, native execution and real toolchain acceptance separately. Follow [ADR 005](odd/migration/adr/005.md) for the exact module minimum and CI toolchain; see [foundation evidence](odd/tasks/v4-005-go-foundation.md) for observed and pending checks.
+- Prefer the standard library, composition, explicit dependency injection and small consumer-owned interfaces at real capability boundaries. Verify dependency license compatibility with MIT before adoption. Keep application/domain logic independent of engines and adapter selection internal pending public contract approval. No silent engine fallback, DI frameworks, dynamic plugin systems, speculative packages or unnecessary infrastructure.
+- Design for a read-only plan, bounded shell-free subprocesses, validated paths, explicit trust boundaries, safe temporary files and atomic publication. No telemetry, analytics, tracking or implicit network use by default. Render offline when requirements are available locally; document network-dependent operations explicitly. The existing trusted-config assumption remains until separately approved hardening.
 
-## Architectural goal
-
-Standardise the flow behind a stable CLI (`skelepress`) plus declarative
-configuration (`skelepress.config.yaml`) per consuming repository, with no local
-coupling.
-
-## Scope
-
-This file defines the **stable** rules of the project.
-
-Track pending work in issues and verification evidence in pull requests.
-Architecture decisions live in `docs/dev/architecture.md`; release history lives in
-`CHANGELOG.md`. Do not duplicate that changing state in a separate summary.
-
-Write repository task notes, including `odd/tasks/`, as technical summaries in
-English. Record requirements, decisions, scope limits, and verified outcomes.
-Do not paste or quote conversations, prompts, approval replies, or transcripts,
-even in ignored task files. Summarize what was authorized and its limits instead.
-Keep exact product strings, command examples, and error messages only when they
-are needed to define behavior or document reproducible evidence. Check task notes
-for conversational or private material before staging or publishing them.
-
-## Language policy
-
-- **The repository is written in English**: code, comments, commit messages,
-  documentation, and working notes in `odd/`.
-- **The only Spanish in the tree is product surface**: the message catalogs in
-  `i18n/locales/`, where `es.json` is a translation like any other.
-- User-facing strings never live in code. They come from the catalogs, so
-  adding a language means adding a catalog, not editing scripts.
-- `CHANGELOG.md` history is translated too, but it describes what existed at the
-  time; it is a record, not current documentation.
-
-## Out of scope
-
-- This repository does **not** hold business documentation for any specific
-  client or consuming repository.
-- Examples with private data, internal names, or organisation-specific structure
-  are not accepted.
-
-## Non-negotiables
-
-1. No hardcoded paths in scripts, filters, or templates.
-2. Configuration compatibility per contract version (`version` is mandatory).
-3. A CLI usable by humans, CI, and automated integrations.
-4. Mandatory preflight before rendering (`doctor` / `preflight`).
-5. Safe migration without breaking adoption by consuming repositories.
-6. Documentation and examples with no client data and no private structure.
-
-## Where things live
-
-The full picture, with the render pipeline and the reasons behind it, is
-`docs/dev/architecture.md`. What an agent needs to know before touching anything:
-
-- **Entry point**: `bin/skelepress` (bash). Every user-facing string comes from
-  `i18n/locales/`; see the language policy above.
-- **One renderer**: `scripts/runtime/render-native.py`. There is no second renderer, and
-  adding one back is a regression.
-- **Checks before rendering**: `scripts/runtime/preflight.py` (invoked by
-  `skelepress doctor`) and `scripts/runtime/validate-config.py`.
-- **Contract**: `schemas/skelepress-config.schema.json`. Anything about configuration
-  is answered there, not here.
-- **Tests**: `tests/run.sh` (orchestrator) plus one file per area under
-  `tests/l1/`. The two areas with many independent subjects (rendering and
-  EPUB) keep one directory each, with one file per subject: add an assertion to
-  the file whose name answers where it belongs, and register the test function
-  in the orchestrator, which fails if a defined test is never called.
-
-YAML is read with PyYAML when available and otherwise through Ruby's stdlib in a
-subprocess; both paths must keep producing the same result.
-## Planned additions (target)
-
-None tracked at this time. New targets are added here only when a real
-requirement appears.
-
-## Configuration contract (`skelepress.config.yaml`)
-
-`schemas/skelepress-config.schema.json` is the single source of truth: it lists the
-sections and the required fields, and it is what `validate-config` applies.
-There is no defaults baseline to merge.
-
-Three rules that are not visible in the schema:
-
-- The validator implements an explicit JSON Schema subset (`type`,
-  `properties`, `required`, `additionalProperties`, `items`, `minItems`,
-  `minLength`, `minimum`, `enum`, `anyOf`). A test fails if the schema starts
-  using any other keyword, so a new keyword needs the validator extended first.
-  The YAML loading and the validator live in `scripts/runtime/schema_runtime.py`,
-  shared by `validate-config` and the bookkit tool.
-- The schema is never bypassed: a configuration that fails validation does not
-  reach the renderer.
-- `version` is mandatory and the contract version is independent of the toolkit
-  `VERSION`; see the breaking change policy below.
-## CLI surface
-
-`skelepress --help` prints the commands and `docs/user/usage.md` documents them. The
-CLI is a contract for humans, CI and integrations, so adding a command is free
-while changing or removing one follows the breaking change policy below.
-## Breaking change policy
-
-Any breaking change in the CLI, the configuration contract, or default behaviour
-requires:
-
-1. a major toolkit version bump,
-2. an explicit migration guide when the change reaches a consumer other than the maintainer,
-3. updated examples and reference configuration.
-
-## Delivery criteria (definition of done)
-
-- One working entry point (`skelepress`).
-- Configuration validated against the JSON schema.
-- Declarative paths, with no coupling to specific folders.
-- Compatibility proven on at least two repositories with different structures.
-- Migration documented for consumers.
+## Existing contracts
+- No hardcoded machine paths, client data or consumer-specific structure. CLI must serve humans, CI and automation. Mandatory preflight before rendering. Validate schema before execution.
+- schemas/skelepress-config.schema.json remains authoritative; version is mandatory and independent of toolkit VERSION. No defaults baseline to merge. Existing validator supports type, properties, required, additionalProperties, items, minItems, minLength, minimum, enum and anyOf; extend tests before changing keywords. Preserve safe YAML semantics and Python/Ruby equivalence while legacy remains.
+- Legacy entrypoint bin/skelepress; renderer scripts/runtime/render-native.py; preflight and validate-config in scripts/runtime; schema_runtime shared with bookkit. Do not remove these while legacy tests need them. Legacy tests/run.sh sources tests/l1 area files; register new test functions. Preserve two-consumer-repository acceptance and documented migration.
+- English code, comments, commits, docs and ODD notes; localized product messages in i18n/locales with matching placeholders. No hardcoded user-facing prose. Machine identifiers and JSON keys are not translated. Preserve historical changelog.
 
 ## Work protocol
+Read [contributor guidance](CONTRIBUTING.md), [legacy architecture](docs/dev/architecture.md), the [internal migration plan](odd/migration/README.md) and [ODD index](odd/v4-index.md). Track pending work in issues and evidence in PRs when authorized. Task notes are English technical summaries, not conversations, prompts, approval replies or transcripts. Never stage private data, local paths or `.atl` state. Before coding, identify contract impact and define compatibility and security tests in the owning slice. Use red/green evidence for behavior and the docs gate for documentation. Keep PRs small, use sibling worktrees, and distinguish observed evidence from planned work. Do not mark a task complete without its acceptance evidence.
 
-1. Structural changes first: contract and schema.
-2. Then the CLI (`render`, `validate-config`, `doctor`).
-3. Then parameterised filters and scripts.
-4. Documentation of usage and migration last.
+## Sources of truth
 
-## Implementation gate (before coding)
-
-Before writing code:
-
-1. Confirm which part of the configuration contract is affected.
-2. Assess backward-compatibility impact.
-3. Define the minimum tests or validations that cover the change.
-4. Only then implement.
-
-## Where to update what
-
-- Stable toolkit rules: `AGENTS.md`
-- Pending work and verification evidence: issues and pull requests
-- Architecture and trade-offs: `docs/dev/architecture.md`
-- CLI installation and integration: `docs/user/install.md`
-- Examples for consumers: `examples/` and `docs/user/usage.md`
-- Contributor workflow and checks: `CONTRIBUTING.md`
-- Security trust model and review guidance: `.github/SECURITY.md`
-
-### Generated directories (not versioned)
-
-- `.atl/` is gentle-ai local state: the skill registry and its cache are
-  regenerated per machine and contain the user's absolute paths. It is
-  gitignored; it is neither versioned nor reviewed.
+- Current implementation and historical decisions: [legacy architecture](docs/dev/architecture.md). Target and accepted decisions: [internal migration plan](odd/migration/README.md). The prototype is not a release.
+- User guides stay under `docs/user/`; internal planning stays under `odd/`, outside the public docs and its shared sidebar/PDF order. [Release history](CHANGELOG.md) is not part of the migration plan.
+- [Security policy](.github/SECURITY.md) and the [migration threat model](odd/migration/security-model.md) distinguish current trust assumptions from desired safeguards. The [release isolation task](odd/tasks/v4-036-release-channel-isolation.md) blocks experimental tagging or publication; no readiness decision grants delivery authority.

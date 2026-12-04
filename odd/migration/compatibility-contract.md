@@ -1,0 +1,7 @@
+# Compatibility contract
+
+Inventory the existing commands (`version`, `info`, `locale`, `update`, `doctor`, `validate-config`, `render`, `draft`, and `book`), flags, exit codes, stdout/stderr, JSON plans, locale precedence, configuration schema, paths, output names, and install/update behavior. The [configuration schema](../../schemas/skelepress-config.schema.json) remains authoritative; the configuration contract is versioned independently of the toolkit. Preserve existing behavior by default, including defaults and supported capabilities. Migration difficulty is not a reason to remove a capability.
+
+Justified breaks require individual approval, explicit migration guidance, updated examples, verification, and a changelog entry. A breaking public CLI, configuration, or default behavior change requires a major toolkit bump. Assess changes to the configuration contract separately and bump its version when required. Use the [central breaking-change register](breaking-change-register.md); this document is not approval for any exception.
+
+Compare PDF text, page size and roles, fonts, links, and raster output; EPUB package, navigation, metadata, links, and EPUBCheck; and HTML DOM, embedded resources, reader themes, and browser behavior. Normalize only documented volatile metadata. Test two distinct consumer layouts. Inventory custom Lua filters, Pandoc templates, and Markdown extensions before replacing Pandoc. See the [baseline](baseline.md) and [testing strategy](testing-strategy.md).

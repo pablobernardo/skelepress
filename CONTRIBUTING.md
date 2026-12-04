@@ -1,11 +1,20 @@
 # Contributing
 
-The toolkit produces PDFs with Pandoc for consuming repositories, so a change
-usually lands in one of three places: the configuration contract, the renderer,
-or the documentation a consumer reads. This page is the practical path; the
-stable rules live in [`AGENTS.md`](AGENTS.md).
+Start with the branch that owns the change and follow the scope in
+[`AGENTS.md`](AGENTS.md).
 
-## Setup
+| Work | Base and target |
+| --- | --- |
+| Approved stable patch before the 4.0.0 cutover | `main`, the stable release line |
+| Long-term 3.x maintenance | Existing `3.x`; critical security, data integrity and blocking compatibility patches only |
+| 4.x migration slice | `4.x-dev`, the integration branch; use the [internal plan](odd/migration/README.md) and [ODD index](odd/v4-index.md) |
+
+The setup and command examples below exercise the current legacy toolkit, even
+on `4.x-dev`. The Go foundation only reports its identity; it is not a replacement
+for the legacy CLI or its gate. Keep internal migration notes out of `docs/` so
+the published sidebar and documentation example keep the same scope and order.
+
+## Legacy setup
 
 ```bash
 git clone <your fork>
@@ -128,16 +137,13 @@ for locale selection and fallback.
 
 ## Commits and pull requests
 
-- Branch from `main`, one branch per change.
-- Work on a feature or fix inside a **sibling worktree** of the primary clone,
-  never a directory inside the repository: `git worktree add
-  ../skelepress-<branch> -b <branch>` from the primary checkout, with `/` in
-  the branch name replaced by `-` (branch `docs/worktree-policy` lives at
-  `../skelepress-docs-worktree-policy`). The primary checkout stays on `main`
-  for releases and small fixes; the sibling naming keeps worktree checkouts
-  recognisable at a glance, and `git worktree list` is always the ground truth
-  about which checkout holds what. Remove the worktree and its branch after
-  the pull request merges.
+- Use one feature or fix branch per change, with the explicit base and target
+  shown above. Creating a branch or publishing changes requires authorization.
+- Use a **sibling worktree**, not a directory inside the repository. For example,
+  `git worktree add -b <branch> ../skelepress-<branch> <base>` uses an explicit
+  base; replace `/` in the directory name with `-`. Keep the primary checkout
+  on `main`. Use `git worktree list` to verify which checkout holds each branch.
+  Remove the feature worktree and branch after merge when authorized.
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `refactor:`.
 - Tests and documentation belong in the same commit as the behaviour.
 - Keep a pull request reviewable, around 400 changed lines; beyond that, split it.
@@ -153,8 +159,11 @@ which exist to prove that accents and punctuation render.
 
 ## Releasing
 
-Maintainers cut versions. The gates, the commands and what CI does not exercise
-are in [`docs/dev/releasing.md`](docs/dev/releasing.md).
+Maintain the [legacy release checklist](docs/dev/releasing.md) for the current
+stable line. For 4.x, the [release gates](odd/migration/release-strategy.md)
+separate release readiness from publication. Do not tag or publish experiments
+until [V4-036](odd/tasks/v4-036-release-channel-isolation.md) is verified and the
+specific delivery operation is authorized.
 
 ## CLI tests and CI levels
 
@@ -319,5 +328,6 @@ To keep the toolkit clean and reusable:
 
 - **Do not** add local system artifacts (`.DS_Store`, etc.).
 - **Do not** reintroduce legacy scripts coupled to the consumer repository.
-- Always use the official entrypoint: `bin/skelepress`.
+- Use `bin/skelepress` for legacy runtime tests and production examples; use the
+  root Go command only for authorized foundation work.
 - Keep examples and docs neutral (no private data or client paths).
