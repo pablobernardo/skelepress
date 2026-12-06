@@ -92,35 +92,35 @@ func TestValidateConfig(t *testing.T) {
 	}
 }
 
+func snapshotConfig(t *testing.T, value any) any {
+	t.Helper()
+	switch value := value.(type) {
+	case map[string]any:
+		copied := make(map[string]any, len(value))
+		for k, child := range value {
+			copied[k] = snapshotConfig(t, child)
+		}
+		return copied
+	case []any:
+		copied := make([]any, len(value))
+		for i, child := range value {
+			copied[i] = snapshotConfig(t, child)
+		}
+		return copied
+	case nil, string, bool, json.Number:
+		return value
+	default:
+		t.Fatalf("unexpected configuration type %T", value)
+		return nil
+	}
+}
+
 func TestConfigValidationPreservesTypes(t *testing.T) {
 	live := schemaFixture(t, "valid.config.yaml")
 	live["version"] = json.Number("18446744073709551616")
 	live["input"].(map[string]any)["explicit_files"] = []any{"intro.md", map[string]any{"file": "chapter.md"}}
 
-	var snapshot func(any) any
-	snapshot = func(value any) any {
-		switch value := value.(type) {
-		case map[string]any:
-			copied := make(map[string]any, len(value))
-			for k, child := range value {
-				copied[k] = snapshot(child)
-			}
-			return copied
-		case []any:
-			copied := make([]any, len(value))
-			for i, child := range value {
-				copied[i] = snapshot(child)
-			}
-			return copied
-		case nil, string, bool, json.Number:
-			return value
-		default:
-			t.Fatalf("unexpected configuration type %T", value)
-			return nil
-		}
-	}
-
-	before := snapshot(live)
+	before := snapshotConfig(t, live)
 	if err := validateConfig(live); err != nil || !reflect.DeepEqual(live, before) {
 		t.Fatalf("standard validation must accept and preserve the live tree: %v", err)
 	}
@@ -136,8 +136,8 @@ func TestConfigValidationPreservesTypes(t *testing.T) {
 		t.Run(fmt.Sprintf("detect_%T_replacement", substitute), func(t *testing.T) {
 			// Replace the entire nested map so a stale pre-validation reference
 			// would miss the replacement, even though its JSON is unchanged.
-			changed := snapshot(live).(map[string]any)
-			pandoc := snapshot(changed["pandoc"]).(map[string]any)
+			changed := snapshotConfig(t, live).(map[string]any)
+			pandoc := snapshotConfig(t, changed["pandoc"]).(map[string]any)
 			pandoc["toc_depth"] = substitute
 			changed["pandoc"] = pandoc
 			encodedAfter, err := json.Marshal(changed)
@@ -148,6 +148,25 @@ func TestConfigValidationPreservesTypes(t *testing.T) {
 				t.Fatalf("snapshot did not detect json.Number replaced with %T", substitute)
 			}
 		})
+	}
+}
+
+func TestLegacyConfigRejectionPreservesTypes(t *testing.T) {
+	live := schemaFixture(t, "valid.config.yaml")
+	const token = json.Number("2.00")
+	live["pandoc"].(map[string]any)["toc_depth"] = token
+	live["input"].(map[string]any)["explicit_files"] = []any{"intro.md", map[string]any{"file": "chapter.md"}}
+	before := snapshotConfig(t, live)
+
+	if err := validateConfig(live); err != nil || !reflect.DeepEqual(live, before) {
+		t.Fatalf("standard validation must accept and preserve the decimal token: %v", err)
+	}
+	expectSchemaDiagnostic(t, validateLegacyConfig(live), "legacy_integer_token", "type", "/*/*")
+	if !reflect.DeepEqual(live, before) {
+		t.Fatal("legacy rejection changed the live configuration")
+	}
+	if got := live["pandoc"].(map[string]any)["toc_depth"]; got != token {
+		t.Fatalf("legacy rejection did not preserve the exact decimal token: %#v", got)
 	}
 }
 
