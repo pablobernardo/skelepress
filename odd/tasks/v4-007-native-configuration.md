@@ -90,3 +90,26 @@ Baseline mismatch, missing evidence, unsupported platform, security regression o
 - B3-T1: All 27 tag cases failed against the previous admission behavior (exit 1) and passed with the new gate (exit 0). Malformed, literal-text, structural and limit cases passed. Defensive converter tests still reject tagged syntax delivered directly to that boundary.
 - B3-T2: `TestConfigValidationPreservesTypes` passed on its first run against the unchanged validators. It compares the live root with an independent typed snapshot, and detects replacement of a nested map's `json.Number` with either an `int` or a `float64` despite identical JSON encoding.
 - B3-T3 local evidence: Focused config, uncached unit and race, vet, module verification/clean tidy diff, docs, plan, keyword governance, formatting and whitespace passed on Go 1.27.4 / macOS ARM64. Six CGO-disabled Linux/macOS/Windows AMD64/ARM64 builds passed for compilation only. No `make gate`, hosted CI, staging, or delivery.
+
+## Slice D.1 — pure configuration semantics (internal only)
+
+### Specs
+
+- D1-S1: After schema and legacy integer-token validation, reject `project.base_dir` that is blank under legacy Python string stripping. Reject a non-default HTML theme or nonempty custom CSS when `output.html.reader` is explicitly false. Recognize exactly `default`, `technical-compact`, `reading-comfortable`, and `field-guide`, including when HTML is not selected. Missing settings remain absent; validation does not insert defaults, trim stored text, or inspect CSS files.
+- D1-S2: Return a single redacted diagnostic in fixed order: blank base, reader/theme dependency, reader/CSS dependency, theme membership. Preserve prior schema and integer-token failures, exact numbers and the entire input on success or rejection. Do not change the schema, YAML admission, converter, dependencies or consumer wiring.
+- D1-S3: Cover `review-25a83ef1a3c23de8` R3-001 with a schema-valid decimal token in a legacy integer field, exact `legacy_integer_token` / `type` / `/*/*` rejection, and comparison of the live root and exact token against an independent typed snapshot. First run against the unchanged validator; stop if it exposes a production defect.
+- D1-S4: Verify and review the exact unstaged internal candidate; no automatic correction or delivery. Leave discovery, path resolution, consumer defaults, planning and adapter checks out of this slice.
+
+### Tasks
+
+- D1-T1 — D1-S3: Inline regression against unchanged legacy validation; no commit authorized.
+- D1-T2 — D1-S1–S2: Inline RED/GREEN for pure semantic validation; no commit authorized.
+- D1-T3 — D1-S4: Local checks and mandatory workspace review; no commit authorized.
+
+### Log
+
+- Clean live baseline: `4.x-dev` at `ca7820dd1350975ec666ccd2b8a6a543cd7fa29d`, tree `993452e73efe7e7caa75b6a19d3205eab7c327aa`, Go 1.27.4. B.3 is integrated; the original tag-provenance gate is resolved under the tag-free contract. Public and production use remain out of scope.
+- Fixed legacy `8e391a106e10cc1d1bb5c94b27fef57f7f960129`: `validate-config.py` enforces base blankness and HTML setting dependencies/theme membership after shape checks. It separately resolves paths and inspects CSS; `render-native.py` owns chapter selection, metadata precedence and render arguments; `preflight.py` owns tool and engine readiness. This is source-derived characterization, not new legacy runtime evidence or a full parity claim.
+- D1-T1: `TestLegacyConfigRejectionPreservesTypes` passed on its first run against unchanged production code. Standard validation accepts `json.Number("2.00")` at `pandoc.toc_depth`; legacy validation rejects it without changing its type, spelling or any value in the live root.
+- D1-T2: Nine rejection cases returned nil against the schema/token-only pass-through (exit 1). The seven acceptance cases and schema/token precedence controls passed there. All 16 cases and both precedence checks passed with the implementation (exit 0). The new boundary returns only an error; no configuration is produced and no field is assigned or normalized.
+- D1-T3 local evidence: Focused config tests, uncached unit and race suites, vet, module verification/empty tidy diff, docs, plans, i18n, Go and legacy schema-keyword governance, formatting and whitespace passed on Go 1.27.4 / macOS ARM64. Six CGO-disabled Linux/macOS/Windows AMD64/ARM64 builds are compilation evidence only. No `make gate`, hosted CI, staging or delivery.
