@@ -87,6 +87,21 @@ func TestConvertYAMLNumbers(t *testing.T) {
 	}
 }
 
+func TestConvertYAMLRejectsSequenceWithoutPartialResult(t *testing.T) {
+	for _, tc := range []struct{ name, input, diagnostic string }{
+		{"later over-limit number", "items:\n  - safe\n  - 1.0e+1001\n", "numeric_limit at 3:5"},
+		{"later nested rejection", "items:\n  - safe\n  - private: .inf\n", "non_finite_number at 3:14"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := parseConversionInput(t, tc.input)
+			got, err := convertYAML(root)
+			if _, ok := err.(*parseError); !ok || got != nil || err.Error() != tc.diagnostic || errors.Unwrap(err) != nil {
+				t.Fatalf("want no result and only %q, got non-nil=%t, err=%v", tc.diagnostic, got != nil, err)
+			}
+		})
+	}
+}
+
 func TestConvertYAMLRejects(t *testing.T) {
 	for _, tc := range []struct{ input, diagnostic string }{
 		{"safe: 1\nprivate: .inf\n", "non_finite_number at 2:10"},
