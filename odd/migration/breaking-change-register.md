@@ -9,6 +9,12 @@ Use this register as the single index for individually approved breaking changes
 - Migration instructions, updated examples, the changelog entry, and toolkit and configuration contract version impacts.
 - Verification commands and results, including compatibility and security coverage where relevant.
 
+## Native YAML structural policy (internal only)
+
+- **Decision:** Maintainer-approved for the internal V4-007 A parser only. Reject ambiguous mappings, aliases, semantic merges, unsupported tags, invalid UTF-8, additional documents, and inputs above the recorded byte, depth, or node limits. Report only a safe category and source position. Bounded deterministic input and redacted diagnostics take precedence over backend-dependent acceptance.
+- **Impact:** Some legacy inputs can be accepted or interpreted differently by PyYAML or Psych. The current CLI, schema version, and legacy runtime are unchanged. Before exposing this policy publicly, verify the differential impact, obtain public-contract approval under [ADR 002](adr/002.md), determine toolkit and contract version impacts, and include migration guidance, updated examples, and a changelog entry. Expected migration for affected inputs is to use one UTF-8 mapping, write values explicitly instead of using aliases or merges, and remove duplicate or non-string keys.
+- **Evidence:** [V4-007 A](../tasks/v4-007-native-configuration.md#slice-a--bounded-yaml-syntax) and `go test -count=1 ./internal/config` cover the internal behavior, not public parity.
+
 ## Rejected argument diagnostics
 
 - **Decision and rationale:** Maintainer-approved V4-006 correction R1-001 for toolkit 4.0. Shell-dependent replacement, line breaks and terminal controls are unsafe in reported argument values: they can alter the apparent message or terminal state. This approval does not cover changes to other wording, parsing or CLI contracts.
