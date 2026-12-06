@@ -105,11 +105,18 @@ func TestSchemaExactNumbers(t *testing.T) {
 		}
 		expectSchemaDiagnostic(t, validateSchema(s, json.Number(tc.smaller)), "schema_validation", "minimum", "")
 	}
+}
+
+func TestSchemaExactIntegerConstraint(t *testing.T) {
 	data := schemaFixture(t, "valid.config.yaml")
-	data["version"] = json.Number("1.0") // Draft integer semantics; legacy token checking is deferred.
-	if err := validateConfig(data); err != nil || data["version"] != json.Number("1.0") {
-		t.Fatalf("Draft 2020-12 must accept and retain the integral-valued float token: %v", err)
+	for _, token := range []json.Number{"1", "1.0"} {
+		data["version"] = token
+		if err := validateConfig(data); err != nil || data["version"] != token {
+			t.Fatalf("Draft 2020-12 must accept and retain %s: %v", token, err)
+		}
 	}
+	data["version"] = json.Number("1.00000000000000000001")
+	expectSchemaDiagnostic(t, validateConfig(data), "schema_validation", "type", "/*")
 }
 
 func TestSchemaDeniedResources(t *testing.T) {
@@ -140,6 +147,18 @@ func TestSchemaDeterminismAndDefaults(t *testing.T) {
 	}
 	for range 25 {
 		expectSchemaDiagnostic(t, validateSchema(s, map[string]any{"private-A": true, "private-B": ""}), "schema_validation", "minLength", "/*")
+	}
+}
+
+func TestSchemaDiagnosticPathPrecedesKeyword(t *testing.T) {
+	s, err := compileConfigSchema(`{"$schema":"` + schemaDraftURL + `","type":"array","items":{"type":"object","properties":{"private-A":{"type":"string"},"private-B":{"minLength":1}}}}`)
+	if err != nil || s == nil {
+		t.Fatalf("compile path precedence fixture: %v", err)
+	}
+	value := []any{map[string]any{}, map[string]any{"private-A": true}, map[string]any{"private-B": ""}}
+	// /1/* must win over /2/* even though type sorts after minLength.
+	for range 25 {
+		expectSchemaDiagnostic(t, validateSchema(s, value), "schema_validation", "type", "/1/*")
 	}
 }
 
