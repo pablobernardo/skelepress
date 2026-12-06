@@ -32,6 +32,19 @@ Depends on V4-002, V4-003, V4-005. Limit changes to this capability and its test
 - On Go 1.27.4 / macOS ARM64, the parser tests failed against the non-implementing stub (exit 1) and passed against the implementation (exit 0). The full Go unit suite, race run, vet, formatting/whitespace, docs check, `go mod verify`, and `go mod tidy -diff` passed.
 - CGO-disabled `go build -mod=readonly ./...` passed for Linux, macOS, and Windows on AMD64 and ARM64. Only the macOS ARM64 host executed tests; the other targets have compilation evidence only.
 
+## Slice B.1 — nested sequence tag coverage
+
+- Committed-range R3-001 is covered by a nested custom-tagged sequence test: no tree, exactly `unsupported_tag at 2:10`, and no wrapped upstream error. The case passed on its first run against the unchanged parser; the focused parser and Go unit suites passed on Go 1.27.4.
+- Workspace R3-001 remains open. In go-yaml v4.0.0, standard `!!str` and verbatim local `!<!!str>` compose to the same shortened tag. No supported provenance-preserving remedy was found in the focused upstream assessment. This does not block independent internal implicit-scalar work, but complete tag-policy enforcement must be verified before public CLI exposure or production configuration consumption.
+
+## Slice B.2 — implicit scalar conversion
+
+- T1: Convert structurally validated, untagged YAML trees into JSON-compatible values. Keep decoded strings and keys, preserve integer versus float tokens, bound exact numeric work, and return no partial result or configuration content on rejection. Defer explicit tags and bare `!` at the conversion boundary.
+- T2: Record approved legacy divergences and verification. Keep the candidate internal, uncommitted, and combined with B.1; follow the expanded candidate's review assessment. Workspace R3-001 remains a public and production gate.
+- The [compatibility register](../migration/breaking-change-register.md#native-implicit-scalar-policy-internal-only) records the approved text interpretations, rejection of unquoted sexagesimal, fractional underscores, and date/timestamp forms recognized by either legacy reader, and backend evidence limits. The five added fractional-underscore rejection cases failed before the change and passed afterward.
+- Numeric limits are 256 decoded bytes, 128 canonical integer digits or written mantissa digits, and absolute exponent 1,000. Signs, radix prefixes, separators and exponent syntax count toward bytes; only mantissa digits count toward mantissa length. Integer conversion is bounded and exact; floats preserve a decimal marker without binary floating point or expansion.
+- On macOS ARM64 / Go 1.27.4, the focused conversion tests failed against a non-implementing stub (exit 1) and passed with the converter (exit 0). The focused configuration package, uncached unit and race suites, and Go vet passed. CGO-disabled builds passed for Linux, macOS and Windows on AMD64 and ARM64; only the macOS ARM64 host executed tests.
+
 ## Stop conditions
 
 Baseline mismatch, missing evidence, unsupported platform, security regression or unapproved breaking change. Refine task-specific test cases before implementation.

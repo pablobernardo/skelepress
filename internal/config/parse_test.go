@@ -87,6 +87,7 @@ func TestYAMLRejections(t *testing.T) {
 		{"explicit merge key", "!!merge '<<': {hidden: value}", "merge_key", 1, 1},
 		{"custom tag", "name: !hidden value", "unsupported_tag", 1, 7},
 		{"custom mapping tag", "!hidden {name: value}", "unsupported_tag", 1, 1},
+		{"nested custom-tagged sequence", "parent:\n  items: !local [synthetic-value]\n", "unsupported_tag", 2, 10},
 		{"unsupported built-in tag", "name: !!binary aGlkZGVu", "unsupported_tag", 1, 7},
 		{"malformed UTF-8", "hidden: \xff", "invalid_utf8", 0, 0},
 		{"UTF-16 is not UTF-8", "\xff\xfex\x00:\x00 \x001\x00", "invalid_utf8", 0, 0},

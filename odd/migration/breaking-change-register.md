@@ -15,6 +15,12 @@ Use this register as the single index for individually approved breaking changes
 - **Impact:** Some legacy inputs can be accepted or interpreted differently by PyYAML or Psych. The current CLI, schema version, and legacy runtime are unchanged. Before exposing this policy publicly, verify the differential impact, obtain public-contract approval under [ADR 002](adr/002.md), determine toolkit and contract version impacts, and include migration guidance, updated examples, and a changelog entry. Expected migration for affected inputs is to use one UTF-8 mapping, write values explicitly instead of using aliases or merges, and remove duplicate or non-string keys.
 - **Evidence:** [V4-007 A](../tasks/v4-007-native-configuration.md#slice-a--bounded-yaml-syntax) and `go test -count=1 ./internal/config` cover the internal behavior, not public parity.
 
+## Native implicit scalar policy (internal only)
+
+- **Decision:** V4-007 B.2 intentionally keeps `YeS`, `nUlL`, and `-.5` as strings. Ruby 2.6.10 / Psych 3.1.0 at the fixed legacy baseline resolved them as boolean, null, and float, respectively. PyYAML 6.0.2 string behavior is inferred from its resolver source, not a runtime observation. This is not a scalar-parity claim.
+- **Additional decisions:** Reject unquoted base-60 numbers rather than choosing between different legacy results. Reject date and timestamp forms recognized by either legacy reader, including short dates. Reject unquoted numbers with fractional underscores, such as `1.2_3`, rather than treating them as numbers or silently turning them into text. Quote these forms when text is intended. These decisions are based on legacy source inspection, not new runtime probes.
+- **Impact:** The legacy CLI and config contract remain unchanged. No public or production adoption is approved. Before adoption, resolve workspace R3-001, verify differential impact, and follow the public-contract requirements above. See [V4-007 B.2](../tasks/v4-007-native-configuration.md#slice-b2--implicit-scalar-conversion).
+
 ## Rejected argument diagnostics
 
 - **Decision and rationale:** Maintainer-approved V4-006 correction R1-001 for toolkit 4.0. Shell-dependent replacement, line breaks and terminal controls are unsafe in reported argument values: they can alter the apparent message or terminal state. This approval does not cover changes to other wording, parsing or CLI contracts.
