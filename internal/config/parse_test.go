@@ -24,9 +24,7 @@ func TestYAMLDocument(t *testing.T) {
 		{"UTF-8 BOM", "\ufeffname: café 猫"},
 		{"inert anchor", "name: &unused value"},
 		{"quoted merge key", "\"<<\": value"},
-		{"explicit string merge key", "!!str <<: value"},
 		{"merge spelling as a value", "name: <<"},
-		{"non-specific tag", "! {! name: ! 42, items: ! []}"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			node, err := parseYAML([]byte(tt.input))
@@ -38,9 +36,6 @@ func TestYAMLDocument(t *testing.T) {
 			}
 			if tt.name == "inert anchor" && node.Content[1].Anchor != "unused" {
 				t.Fatal("anchor was lost")
-			}
-			if tt.name == "non-specific tag" && (node.Tag != "!" || node.Content[0].Tag != "!" || node.Content[1].Tag != "!") {
-				t.Fatal("non-specific tag was lost")
 			}
 		})
 	}
@@ -84,17 +79,65 @@ func TestYAMLRejections(t *testing.T) {
 		{"alias reference", "first: &hidden value\nsecond: *hidden", "alias_reference", 2, 9},
 		{"unknown alias", "name: *hidden", "alias_reference", 1, 7},
 		{"semantic merge key", "<<: {hidden: value}", "merge_key", 1, 1},
-		{"explicit merge key", "!!merge '<<': {hidden: value}", "merge_key", 1, 1},
-		{"custom tag", "name: !hidden value", "unsupported_tag", 1, 7},
-		{"custom mapping tag", "!hidden {name: value}", "unsupported_tag", 1, 1},
-		{"nested custom-tagged sequence", "parent:\n  items: !local [synthetic-value]\n", "unsupported_tag", 2, 10},
-		{"unsupported built-in tag", "name: !!binary aGlkZGVu", "unsupported_tag", 1, 7},
+		{"missing tag URI", "hidden: !<> value", "malformed_yaml", 1, 11},
+		{"undefined tag handle", "hidden: !missing!str value", "malformed_yaml", 1, 9},
 		{"malformed UTF-8", "hidden: \xff", "invalid_utf8", 0, 0},
 		{"UTF-16 is not UTF-8", "\xff\xfex\x00:\x00 \x001\x00", "invalid_utf8", 0, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			checkYAMLRejection(t, tt.input, tt.category, tt.line, tt.column)
 		})
+	}
+}
+
+func TestYAMLExplicitTagsRejected(t *testing.T) {
+	for _, tc := range []struct {
+		name, input string
+		line, col   int
+	}{
+		{"standard string", "name: !!str hidden", 1, 7},
+		{"standard integer", "name: !!int \"01\"", 1, 7},
+		{"canonical URI", "name: !<tag:yaml.org,2002:str> hidden", 1, 7},
+		{"verbatim shorthand lookalike", "name: !<!!str> hidden", 1, 7},
+		{"custom scalar", "name: !hidden value", 1, 7},
+		{"unsupported built-in tag", "name: !!binary aGlkZGVu", 1, 7},
+		{"bare non-specific", "name: ! hidden", 1, 7},
+		{"invalid verbatim non-specific", "name: !<!> hidden", 1, 7},
+		{"escaped standard URI", "name: !<tag:yaml.org,2002:%73tr> hidden", 1, 7},
+		{"escaped non-specific", "name: !<%21> hidden", 1, 7},
+		{"named handle", "%TAG !s! tag:yaml.org,2002:\n---\nname: !s!str hidden", 3, 7},
+		{"overridden handle", "%TAG !! tag:example.test,2026:\n---\nname: !!str hidden", 3, 7},
+		{"explicit merge key", "!!merge '<<': {hidden: value}", 1, 1},
+		{"explicit string merge key", "!!str <<: value", 1, 1},
+		{"tagged non-string key", "!!int 42: hidden", 1, 1},
+		{"bare tag on key", "? ! hidden\n: value", 1, 3},
+		{"tagged duplicate key", "name: safe\n!!str name: hidden", 2, 1},
+		{"standard root mapping", "!!map {name: hidden}", 1, 1},
+		{"custom root mapping", "!hidden {name: hidden}", 1, 1},
+		{"bare tag on root", "! {! name: ! 42, items: ! []}", 1, 1},
+		{"null root before null handling", "!!null", 1, 1},
+		{"nested mapping", "parent: [safe, !!map {name: hidden}]", 1, 16},
+		{"nested custom-tagged sequence", "parent:\n  items: !local [synthetic-value]\n", 2, 10},
+		{"nested bare-tagged sequence", "parent: {items: ! []}", 1, 17},
+		{"empty tagged scalar", "name: !!str\n", 1, 7},
+		{"anchor before tag", "name: &hidden !!str value", 1, 7},
+		{"tag before anchor", "name: !!str &hidden value", 1, 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkYAMLRejection(t, tc.input, "explicit_tag_not_allowed", tc.line, tc.col)
+		})
+	}
+}
+
+func TestYAMLLiteralExclamationsAndUnusedDirective(t *testing.T) {
+	input := "%TAG !! tag:example.test,2026:\n---\nplain: hello !world\nquoted: \"!<!>\"\n"
+	root, err := parseYAML([]byte(input))
+	if err != nil || root == nil || root.Kind != yaml.MappingNode || len(root.Content) != 4 {
+		t.Fatalf("want untagged mapping with two entries, got %v, err=%v", root, err)
+	}
+	if root.Content[0].Value != "plain" || root.Content[1].Value != "hello !world" ||
+		root.Content[2].Value != "quoted" || root.Content[3].Value != "!<!>" {
+		t.Fatal("literal exclamation marks were not preserved")
 	}
 }
 

@@ -36,7 +36,14 @@ func rejectNode(category string, node *yaml.Node) *parseError {
 	return &parseError{category: category, line: node.Line, column: node.Column}
 }
 
-// parseYAML returns the root mapping as syntax, without constructing Go
+func rejectExplicitYAMLTag(node *yaml.Node) *parseError {
+	if taggedForConversion(node) {
+		return rejectNode("explicit_tag_not_allowed", node)
+	}
+	return nil
+}
+
+// parseYAML returns an untagged root mapping as syntax, without constructing Go
 // values. The scanner caps block indentation and flow nesting independently.
 // The tree walk also caps total collection depth, including mixed styles.
 func parseYAML(input []byte) (*yaml.Node, error) {
@@ -72,8 +79,11 @@ func parseYAML(input []byte) (*yaml.Node, error) {
 		return nil, redactLoadError(err, depthExceeded)
 	}
 	root := document.Content[0]
+	if err := rejectExplicitYAMLTag(root); err != nil {
+		return nil, err
+	}
 	if root.Kind == yaml.ScalarNode && root.Tag == "!!null" {
-		if root.Value == "" && root.Style&yaml.TaggedStyle == 0 {
+		if root.Value == "" {
 			return nil, rejectNode("empty_document", root)
 		}
 		return nil, rejectNode("null_root", root)
@@ -121,16 +131,15 @@ func checkYAMLTree(node *yaml.Node, depth int, budget *int) *parseError {
 		return rejectNode("node_count", node)
 	}
 	*budget -= 1
+	if err := rejectExplicitYAMLTag(node); err != nil {
+		return err
+	}
 	switch node.Kind {
 	case yaml.ScalarNode:
 		switch node.Tag {
-		case "!", "!!str", "!!null", "!!bool", "!!int", "!!float", "!!timestamp":
-			return nil
-		case "!!merge":
+		case "!!str", "!!null", "!!bool", "!!int", "!!float", "!!timestamp", "!!merge":
 			// A plain << outside key position is not a merge operation.
-			if node.Style&yaml.TaggedStyle == 0 {
-				return nil
-			}
+			return nil
 		}
 		return rejectNode("unsupported_tag", node)
 	case yaml.AliasNode:
@@ -145,12 +154,12 @@ func checkYAMLTree(node *yaml.Node, depth int, budget *int) *parseError {
 	}
 
 	if node.Kind == yaml.MappingNode {
-		if node.Tag != "!!map" && node.Tag != "!" {
+		if node.Tag != "!!map" {
 			return rejectNode("unsupported_tag", node)
 		}
 		return checkYAMLMapping(node, depth, budget)
 	}
-	if node.Tag != "!!seq" && node.Tag != "!" {
+	if node.Tag != "!!seq" {
 		return rejectNode("unsupported_tag", node)
 	}
 	for _, child := range node.Content {
@@ -165,11 +174,13 @@ func checkYAMLMapping(node *yaml.Node, depth int, budget *int) *parseError {
 	seen := make(map[string]struct{})
 	for i, child := range node.Content {
 		if i%2 == 0 {
+			if err := rejectExplicitYAMLTag(child); err != nil {
+				return err
+			}
 			if child.Tag == "!!merge" {
 				return rejectNode("merge_key", child)
 			}
-			// The YAML non-specific ! tag denotes a string on a scalar.
-			if child.Kind != yaml.ScalarNode || (child.Tag != "!!str" && child.Tag != "!") {
+			if child.Kind != yaml.ScalarNode || child.Tag != "!!str" {
 				return rejectNode("non_string_key", child)
 			}
 			if _, ok := seen[child.Value]; ok {

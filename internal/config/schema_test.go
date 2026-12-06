@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/pablobernardo/skelepress/schemas"
@@ -86,6 +87,65 @@ func TestValidateConfig(t *testing.T) {
 			}
 			if after, err := json.Marshal(value); err != nil || string(after) != string(before) {
 				t.Fatal("validation changed the instance")
+			}
+		})
+	}
+}
+
+func TestConfigValidationPreservesTypes(t *testing.T) {
+	live := schemaFixture(t, "valid.config.yaml")
+	live["version"] = json.Number("18446744073709551616")
+	live["input"].(map[string]any)["explicit_files"] = []any{"intro.md", map[string]any{"file": "chapter.md"}}
+
+	var snapshot func(any) any
+	snapshot = func(value any) any {
+		switch value := value.(type) {
+		case map[string]any:
+			copied := make(map[string]any, len(value))
+			for k, child := range value {
+				copied[k] = snapshot(child)
+			}
+			return copied
+		case []any:
+			copied := make([]any, len(value))
+			for i, child := range value {
+				copied[i] = snapshot(child)
+			}
+			return copied
+		case nil, string, bool, json.Number:
+			return value
+		default:
+			t.Fatalf("unexpected configuration type %T", value)
+			return nil
+		}
+	}
+
+	before := snapshot(live)
+	if err := validateConfig(live); err != nil || !reflect.DeepEqual(live, before) {
+		t.Fatalf("standard validation must accept and preserve the live tree: %v", err)
+	}
+	if err := validateLegacyConfig(live); err != nil || !reflect.DeepEqual(live, before) {
+		t.Fatalf("legacy validation must accept and preserve the live tree: %v", err)
+	}
+
+	encodedBefore, err := json.Marshal(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, substitute := range []any{int(2), float64(2)} {
+		t.Run(fmt.Sprintf("detect_%T_replacement", substitute), func(t *testing.T) {
+			// Replace the entire nested map so a stale pre-validation reference
+			// would miss the replacement, even though its JSON is unchanged.
+			changed := snapshot(live).(map[string]any)
+			pandoc := snapshot(changed["pandoc"]).(map[string]any)
+			pandoc["toc_depth"] = substitute
+			changed["pandoc"] = pandoc
+			encodedAfter, err := json.Marshal(changed)
+			if err != nil || string(encodedAfter) != string(encodedBefore) {
+				t.Fatalf("control must retain identical JSON: %v", err)
+			}
+			if reflect.DeepEqual(changed, before) {
+				t.Fatalf("snapshot did not detect json.Number replaced with %T", substitute)
 			}
 		})
 	}
