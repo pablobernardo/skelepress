@@ -1,0 +1,158 @@
+//go:build !ios
+
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+)
+
+func TestReadConfigPathDarwin(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "selected.yaml")
+	if err := os.WriteFile(file, []byte("selected"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "target", "child"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "target", "selected.yaml"), []byte("physical parent"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{"file-link": "selected.yaml", "dir-link": "target/child", "dangling": "absent"} {
+		if err := os.Symlink(target, filepath.Join(dir, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir) // This test and its subtests are serial.
+	for _, tc := range []struct{ name, path, text, diagnostic string }{
+		{"absolute", file, "selected", ""},
+		{"relative", "./selected.yaml", "selected", ""},
+		{"file symlink", "file-link", "selected", ""},
+		{"native parent traversal", "dir-link/../selected.yaml", "physical parent", ""},
+		{"dangling", "dangling", "", "config_file_unavailable"},
+		{"directory", dir, "", "config_file_unsupported"},
+		{"file with trailing separator", file + "/", "", "config_file_unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := readConfigPath(tc.path)
+			checkConfigRead(t, data, err, tc.text, tc.diagnostic)
+		})
+	}
+	t.Run("permission denied on ordinary file", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root can bypass the fixture's mode bits")
+		}
+		denied := filepath.Join(dir, "denied.yaml")
+		if err := os.WriteFile(denied, []byte("not readable"), 0); err != nil {
+			t.Fatal(err)
+		}
+		data, err := readConfigPath(denied)
+		checkConfigRead(t, data, err, "", "config_file_unavailable")
+	})
+}
+
+func TestOpenDarwinConfigAdmission(t *testing.T) {
+	dir := t.TempDir()
+	path, replacement, fifo := filepath.Join(dir, "selected"), filepath.Join(dir, "replacement"), filepath.Join(dir, "fifo")
+	for _, p := range []string{path, replacement} {
+		if err := os.WriteFile(p, []byte("synthetic"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := syscall.Mkfifo(fifo, 0600); err != nil {
+		t.Fatal(err)
+	}
+	called := false
+	data, err := readDarwinConfig(fifo, func(string, int, os.FileMode) (*os.File, error) {
+		called = true // Never actually open the FIFO, even if admission regresses.
+		return nil, syscall.EPERM
+	})
+	if called {
+		t.Fatal("FIFO reached the data opener")
+	}
+	checkConfigRead(t, data, err, "", "config_file_unsupported")
+
+	var opened *os.File
+	data, err = readDarwinConfig(path, func(p string, flags int, perm os.FileMode) (*os.File, error) {
+		if p != path || flags != os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOCTTY || perm != 0 {
+			t.Fatal("selected path or read-only opening flags changed")
+		}
+		if err := os.Rename(replacement, p); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		opened, err = os.OpenFile(p, flags, perm)
+		return opened, err
+	})
+	checkConfigRead(t, data, err, "", "config_file_changed")
+	if _, err := opened.Stat(); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("replacement descriptor was not closed: %v", err)
+	}
+}
+
+func TestDarwinConfigFilesystemPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, fs, want string
+		local          bool
+		fail           bool
+	}{
+		{"local APFS", "apfs", "", true, false},
+		{"nonlocal APFS", "apfs", "config_filesystem_unsupported", false, false},
+		{"other local type", "devfs", "config_filesystem_unsupported", true, false},
+		{"metadata denied", "apfs", "config_file_unavailable", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkDarwinConfigFS(func(stat *syscall.Statfs_t) error {
+				for i, c := range tc.fs {
+					stat.Fstypename[i] = int8(c)
+				}
+				if tc.local {
+					stat.Flags = 0x1000
+				}
+				if tc.fail {
+					return syscall.EACCES
+				}
+				return nil
+			})
+			checkConfigRead(t, nil, err, "", tc.want)
+		})
+	}
+}
+
+func TestLoadSelectedConfigDarwin(t *testing.T) {
+	fixture, err := os.ReadFile("../../tests/fixtures/valid.config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "skelepress.config.yaml")
+	if err := os.WriteFile(path, fixture, 0600); err != nil {
+		t.Fatal(err)
+	}
+	selected, err := selectConfigPath(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := readConfigPath(selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := parseYAML(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := convertYAML(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateSemanticConfig(value); err != nil {
+		t.Fatal(err)
+	}
+	if value["version"] != json.Number("1") {
+		t.Fatal("load lost the exact integer token")
+	}
+}

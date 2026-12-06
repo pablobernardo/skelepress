@@ -137,3 +137,27 @@ Baseline mismatch, missing evidence, unsupported platform, security regression o
 - D3-T1: Both deferred tests passed on their first run against unchanged production. The reader-off control with a nonblank base also returned exactly `html_reader_required`. The typed snapshot covers omitted theme, CSS with literal surrounding spaces, and the unchanged exact number.
 - D3-T2: Ten cases failed against the empty-result stub (exit 1). The optional-empty case already passed. All 11 passed with the selector (exit 0), including unchanged fixture entries and content. Drive-relative and UNC coverage is spelling preservation, not filesystem behavior.
 - D3-T3 local evidence: Focused config, uncached unit/race, vet, module verification/empty tidy diff, docs, plans, i18n, Go and legacy schema-keyword governance, formatting and whitespace passed on Go 1.27.4 / macOS ARM64. Six CGO-disabled Linux/macOS/Windows AMD64/ARM64 builds are compilation only. No `make gate`, hosted CI, staging or delivery.
+
+## Slice D.4.1–D.4.2 — bounded local configuration loading (internal only)
+
+### Specs
+
+- D4-S1: An owned admitted handle is closed on every return. Limit input to `maxYAMLBytes` including BOM, with one lookahead byte; reject oversized content independently of reported size. Return only redacted diagnostics and no partial bytes on failure.
+- D4-S2: On macOS, admit only local APFS regular files. Preflight filesystem and type, open existing read-only with `O_NONBLOCK` and `O_NOCTTY`, then verify type, identity and filesystem before reading. Preserve native paths and linking; fail closed elsewhere. No privilege, race-free, snapshot or deadline guarantee.
+- D4-S3: Exercise explicit selection → read → parse → exact conversion → schema, integer-token and semantic validation. Resolve D.3 R3-001 (fixture CWD and child without a global CWD race) and R3-002 (blank base versus unknown theme plus the reader-off conflict).
+- D4-S4: Record internal compatibility restrictions and native evidence. No new dependencies, CLI wiring, real device opens, Linux or Windows opener, `make gate`, staging or delivery. Run local suites, six cross-builds, independent verification and workspace review; no automatic correction.
+
+### Tasks
+
+- D4-T1 — D4-S1: Inline RED/GREEN bounded reading; no commit authorized.
+- D4-T2 — D4-S2/S3: Inline RED/GREEN opening and direct internal loading tests; no commit authorized.
+- D4-T3 — D4-S3/S4: Inline deferred regressions and authoritative compatibility record; no commit authorized.
+- D4-T4 — D4-S4: Local verification, independent verification (risk item 2), and workspace review; no commit authorized.
+
+### Log
+
+- Clean synchronized `4.x-dev` `15ed97c4d997bb53ce7bea804ec18659abb58b50`, tree `841fe42bd56036de3e163d9aca7d8473d04f4027`; Go 1.27.4 on macOS 27.2 (26B123) ARM64. Reuse fixed legacy `8e391a106e10cc1d1bb5c94b27fef57f7f960129` and D.3 evidence. Qualified initial scope is local APFS only; no external-consumer evidence.
+- D4-T1: All ten bounded-reader cases failed behaviorally against the empty stub (exit 1) and passed with the owned handle reader (exit 0).
+- D4-T2: Four targeted macOS opener, admission, classification and validation tests failed against stubs (exit 1), then passed on local APFS (exit 0). Tested ordinary-file permissions natively and FIFO rejection with an opener that never opens the FIFO. Other filesystem types and denied classification were simulated. Observed native symlink-parent traversal and rejection of a file with a trailing separator; other architectures are not qualified by this run.
+- D4-T3: Both advisory tests passed on their first run (exit 0) against unchanged selection and validation. Subprocesses use the fixture directory and its child. The breaking-change register records the limited local scope and Windows exclusions; no adoption or parity claim.
+- D4-T4: Native APFS config, uncached unit/race, vet, LSP, docs, plans, i18n, formatting and whitespace checks passed. Module verification passed and tidy diff was empty. Six CGO-disabled Linux/macOS/Windows AMD64/ARM64 builds and config test compiles passed; no cross execution. Independent D4-S1–S4 verification passed, including a replaced descriptor closed without reading and seven additional synthetic pipeline cases. No implementation gate run or delivery.
