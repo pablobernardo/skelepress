@@ -1,6 +1,6 @@
 # Breaking-change register
 
-**Approved for 4.0: rejected-argument diagnostic representation and tag-free YAML configuration.** Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
+**Approved for 4.0: rejected-argument diagnostic representation, tag-free YAML configuration, and local configuration-file admission.** Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
 
 Use this register as the single index for individually approved breaking changes. Each entry must record:
 
@@ -28,6 +28,13 @@ Use this register as the single index for individually approved breaking changes
 - **Impact:** No explicit tags were observed in the inspected in-tree configurations, examples, or consumer fixtures. External consumers were not inspected. The fixed legacy Ruby/Psych backend accepted forms such as `!!int "01"`; PyYAML evidence is source-inferred only. The legacy runtime and schema are unchanged. This is a major toolkit-version change for the 4.0 cutover; assess configuration contract versioning separately before public use.
 - **Migration:** Replace `!!str 123` with `"123"`, and bare `! 123` with `"123"` when a string is intended. Replace `!!int "01"` with `1`, `!!bool true` with `true`, `!!seq [a, b]` with `[a, b]`, and `!!map {k: v}` with `{k: v}`. Arbitrary custom tags have no general replacement.
 - **Verification:** `go test -count=1 -run '^TestYAML' ./internal/config` covers admission, redaction, and the unchanged parser limits. [V4-007 B.3](../tasks/v4-007-native-configuration.md#slice-b3--tag-free-yaml-configuration-internal-only) records the historical finding and internal proof. Differential acceptance, public migration guidance, updated examples, and a changelog entry remain cutover work, not publication authorization.
+
+## Local configuration-file admission
+
+- **Decision:** V4-007 D.4 approves native configuration-file loading only for explicitly selected, admissible regular files on qualified local filesystems. Reject special files and unsupported or unclassifiable filesystems rather than performing unrestricted reads. This is a local CLI policy, not confinement or a rule for every resource path. Ordinary relative and absolute paths and admissible file links retain native interpretation; the effective configuration parent is not the physical target's parent. Trailing separators follow native open behavior and are not stripped to match the fixed legacy reader.
+- **Initial scope:** D.4.1–D.4.2 admit only local APFS on macOS, with type and filesystem preflight, read-only nonblocking/no-controlling-terminal open, and checks on the actual descriptor before reading. The 1 MiB limit includes BOM; one lookahead byte detects excess. Errors are redacted; failure returns no bytes. Preflight cannot prevent every replacement/open-time effect. No hard deadline or immutable snapshot is promised. Neither Linux nor Windows is supported by this candidate; no ordinary-open fallback. Future Windows admission excludes device/pipe and raw namespaces, reserved DOS aliases, UNC/network shares, alternate streams, and unsupported reparse points (including junctions and cloud placeholders).
+- **Impact and migration:** External consumers were not assessed. For a configuration on an unsupported filesystem or object, select an ordinary file on a supported local volume instead. Affected paths may have worked in the legacy CLI; the current legacy runtime and schema are unchanged. Public migration guidance, changelog, and compatibility verification are cutover work, not publication authorization.
+- **Verification:** `go test -count=1 ./internal/config` and the [D.4 task record](../tasks/v4-007-native-configuration.md#slice-d41d42--bounded-local-configuration-loading-internal-only) distinguish native observations from compile-only evidence.
 
 ## Rejected argument diagnostics
 

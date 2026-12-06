@@ -1,10 +1,13 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestSelectConfigPath(t *testing.T) {
@@ -52,5 +55,40 @@ func TestSelectConfigPath(t *testing.T) {
 	}
 	if after, err := os.ReadFile(conventional); err != nil || string(after) != content {
 		t.Fatalf("selection changed the fixture contents: %v", err)
+	}
+}
+
+func TestConfigOmissionFromFixture(t *testing.T) {
+	const childFlag = "SKELEPRESS_TEST_CONFIG_OMISSION"
+	if os.Getenv(childFlag) == "1" {
+		if path, err := selectConfigPath("", false); path != "" || err != nil {
+			t.Fatalf("optional omission selected %q: %v", path, err)
+		}
+		if path, err := selectConfigPath("", true); path != "" || err == nil || err.Error() != "config_path_required" || errors.Unwrap(err) != nil {
+			t.Fatalf("required omission returned (%q, %v)", path, err)
+		}
+		return
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "skelepress.config.yaml"), []byte("version: 1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	subdir := filepath.Join(dir, "child")
+	if err := os.Mkdir(subdir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cwd := range []string{dir, subdir} {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		cmd := exec.CommandContext(ctx, exe, "-test.run=^TestConfigOmissionFromFixture$")
+		cmd.Dir, cmd.Env = cwd, append(os.Environ(), childFlag+"=1")
+		output, err := cmd.CombinedOutput()
+		cancel()
+		if err != nil {
+			t.Fatalf("omission test from %s: %v\n%s", cwd, err, output)
+		}
 	}
 }

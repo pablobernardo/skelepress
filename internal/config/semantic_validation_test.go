@@ -22,6 +22,7 @@ func TestValidateSemanticConfig(t *testing.T) {
 		{name: "only ASCII and Unicode whitespace in base", base: " \t\r\n\u00a0\u2003", category: "blank_project_base", path: "/*/*"},
 		{name: "legacy whitespace separators in base", base: "\x1c\x1d\x1e\x1f", category: "blank_project_base", path: "/*/*"},
 		{name: "blank base wins over reader dependency", base: "\t", html: map[string]any{"reader": false, "theme": "technical-compact"}, category: "blank_project_base", path: "/*/*"},
+		{name: "blank base wins over unsupported theme with reader omitted", base: "\t", html: map[string]any{"theme": "private-theme"}, category: "blank_project_base", path: "/*/*"},
 		{name: "reader required for preset even for PDF", base: ".", html: map[string]any{"reader": false, "theme": "technical-compact"}, category: "html_reader_required", path: "/*/*/*"},
 		{name: "reader required for nonempty CSS", base: ".", html: map[string]any{"reader": false, "custom_css": []any{"private-style.css"}}, category: "html_reader_required", path: "/*/*/*"},
 		{name: "reader dependency wins over unknown theme and CSS", base: ".", html: map[string]any{"reader": false, "theme": "private-theme", "custom_css": []any{"private-style.css"}}, category: "html_reader_required", path: "/*/*/*"},
