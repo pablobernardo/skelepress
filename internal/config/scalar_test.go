@@ -123,14 +123,29 @@ func TestConvertYAMLRejects(t *testing.T) {
 		{"safe: 1\nprivate: 0." + strings.Repeat("0", 128) + "\n", "numeric_limit at 2:10"},
 		{"safe: 1\nprivate: 1.0e+1001\n", "numeric_limit at 2:10"},
 		{"safe: 1\nprivate: 1.0e-1001\n", "numeric_limit at 2:10"},
+	} {
+		root := parseConversionInput(t, tc.input)
+		got, err := convertYAML(root)
+		if _, ok := err.(*parseError); !ok || got != nil || err.Error() != tc.diagnostic || errors.Unwrap(err) != nil {
+			t.Errorf("want no result and only %q, got %#v, err=%v", tc.diagnostic, got, err)
+		}
+	}
+}
+
+func TestConvertYAMLDefensivelyRejectsExplicitTags(t *testing.T) {
+	for _, tc := range []struct{ input, diagnostic string }{
 		{"safe: 1\nprivate: !!str hidden\n", "conversion_tag at 2:10"},
 		{"safe: 1\nprivate: ! hidden\n", "conversion_tag at 2:10"},
 		{"safe: 1\n!!str private: hidden\n", "conversion_tag at 2:1"},
 		{"safe: 1\nprivate: !!seq [hidden]\n", "conversion_tag at 2:10"},
 		{"!!map {private: hidden}\n", "conversion_tag at 1:1"},
 	} {
-		root := parseConversionInput(t, tc.input)
-		got, err := convertYAML(root)
+		// Bypass admission only to exercise the converter's defensive check.
+		var doc yaml.Node
+		if err := yaml.Unmarshal([]byte(tc.input), &doc); err != nil {
+			t.Fatalf("load tagged syntax fixture: %v", err)
+		}
+		got, err := convertYAML(doc.Content[0])
 		if _, ok := err.(*parseError); !ok || got != nil || err.Error() != tc.diagnostic || errors.Unwrap(err) != nil {
 			t.Errorf("want no result and only %q, got %#v, err=%v", tc.diagnostic, got, err)
 		}

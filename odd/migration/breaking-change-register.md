@@ -1,6 +1,6 @@
 # Breaking-change register
 
-**Approved for 4.0: rejected-argument diagnostic representation only.** Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
+**Approved for 4.0: rejected-argument diagnostic representation and tag-free YAML configuration.** Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
 
 Use this register as the single index for individually approved breaking changes. Each entry must record:
 
@@ -20,6 +20,14 @@ Use this register as the single index for individually approved breaking changes
 - **Decision:** V4-007 B.2 intentionally keeps `YeS`, `nUlL`, and `-.5` as strings. Ruby 2.6.10 / Psych 3.1.0 at the fixed legacy baseline resolved them as boolean, null, and float, respectively. PyYAML 6.0.2 string behavior is inferred from its resolver source, not a runtime observation. This is not a scalar-parity claim.
 - **Additional decisions:** Reject unquoted base-60 numbers rather than choosing between different legacy results. Reject date and timestamp forms recognized by either legacy reader, including short dates. Reject unquoted numbers with fractional underscores, such as `1.2_3`, rather than treating them as numbers or silently turning them into text. Quote these forms when text is intended. These decisions are based on legacy source inspection, not new runtime probes.
 - **Impact:** The legacy CLI and config contract remain unchanged. No public or production adoption is approved. Before adoption, resolve workspace R3-001, verify differential impact, and follow the public-contract requirements above. See [V4-007 B.2](../tasks/v4-007-native-configuration.md#slice-b2--implicit-scalar-conversion).
+
+## Tag-free YAML configuration
+
+- **Decision:** Maintainer-approved for 4.0 in V4-007 B.3. Skelepress consumes a declarative configuration subset, not arbitrary YAML. Reject every explicitly tagged node, including bare `!`, rather than treating normalized tag identities as trustworthy. This supersedes explicit-tag admission and conversion, not the other structural protections.
+- **Enforcement:** The pinned `go.yaml.in/yaml/v4 v4.0.0` native `Loader` preserves `TaggedStyle` for explicit specific tags and `Tag == "!"` for the non-specific form. This marker contract—not the original tag spelling—is required. The bounded gate checks the root, keys and values and returns only `explicit_tag_not_allowed` and a source position. Scanner/parser failures retain their existing classification. Unused `%TAG` directives and literal exclamation marks are not tagged nodes.
+- **Impact:** No explicit tags were observed in the inspected in-tree configurations, examples, or consumer fixtures. External consumers were not inspected. The fixed legacy Ruby/Psych backend accepted forms such as `!!int "01"`; PyYAML evidence is source-inferred only. The legacy runtime and schema are unchanged. This is a major toolkit-version change for the 4.0 cutover; assess configuration contract versioning separately before public use.
+- **Migration:** Replace `!!str 123` with `"123"`, and bare `! 123` with `"123"` when a string is intended. Replace `!!int "01"` with `1`, `!!bool true` with `true`, `!!seq [a, b]` with `[a, b]`, and `!!map {k: v}` with `{k: v}`. Arbitrary custom tags have no general replacement.
+- **Verification:** `go test -count=1 -run '^TestYAML' ./internal/config` covers admission, redaction, and the unchanged parser limits. [V4-007 B.3](../tasks/v4-007-native-configuration.md#slice-b3--tag-free-yaml-configuration-internal-only) records the historical finding and internal proof. Differential acceptance, public migration guidance, updated examples, and a changelog entry remain cutover work, not publication authorization.
 
 ## Rejected argument diagnostics
 

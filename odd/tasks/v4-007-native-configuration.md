@@ -67,3 +67,26 @@ Depends on V4-002, V4-003, V4-005. Limit changes to this capability and its test
 ## Stop conditions
 
 Baseline mismatch, missing evidence, unsupported platform, security regression or unapproved breaking change. Refine task-specific test cases before implementation.
+
+## Slice B.3 — tag-free YAML configuration (internal only)
+
+### Specs
+
+- S1: Reject every explicitly tagged node, including bare `!`, at the structural boundary. Use `node.Style&yaml.TaggedStyle != 0 || node.Tag == "!"` before tag-dependent root and key handling, with no second traversal. Return only `explicit_tag_not_allowed` and a source position, with no tree or wrapped cause. Preserve `malformed_yaml`, literal exclamation marks, unused `%TAG` directives, and every existing guard.
+- S2: Record the approved 4.0 incompatibility and migration in the [breaking-change register](../migration/breaking-change-register.md#tag-free-yaml-configuration). Keep the YAML pin, loader options, converter, schema, and legacy compatibility behavior unchanged. Do not recover tag identity or change the legacy CLI.
+- S3: Preserve C.2 validation input using an independent, type-preserving deep snapshot and the live post-validation root. Prove that equivalent `int` and `float64` substitutions for `json.Number` are detected. This is coverage only; stop on any production defect.
+- S4: Verify the internal unstaged workspace and obtain mandatory review without automatic correction or delivery. Preserve the A workspace receipt `review-9ad76a8f4557e9f7` / R3-001. Public and production use remains gated on explicit acceptance and later differential verification; V4-036 still gates tagging and publication.
+
+### Tasks
+
+- B3-T1 — S1–S2: Inline parser RED/GREEN and compatibility record; no commit authorized.
+- B3-T2 — S3: Inline test-only C.2 coverage for `review-880ac5871df6e13a` / R3-001; no commit authorized.
+- B3-T3 — S4: Local checks, independent verification, and workspace review; no commit authorized.
+
+### Log
+
+- Fixed baseline: `4.x-dev` at `c580f44aceb1bf017c43caf5de9a055d5a9682df`, tree `159b8bacca0b82c3b8cbd07984914284c8afe771`. Product scope: a tag-free configuration subset replaces explicit-tag admission and conversion for 4.0; implementation is internal only.
+- The original composer collision remains historical evidence: `!!str` and `!<!!str>` normalize to the same tagged node; `!` and `!<!>` both remain `Tag == "!"`. The new policy rejects both sides of each collision rather than distinguishing them.
+- B3-T1: All 27 tag cases failed against the previous admission behavior (exit 1) and passed with the new gate (exit 0). Malformed, literal-text, structural and limit cases passed. Defensive converter tests still reject tagged syntax delivered directly to that boundary.
+- B3-T2: `TestConfigValidationPreservesTypes` passed on its first run against the unchanged validators. It compares the live root with an independent typed snapshot, and detects replacement of a nested map's `json.Number` with either an `int` or a `float64` despite identical JSON encoding.
+- B3-T3 local evidence: Focused config, uncached unit and race, vet, module verification/clean tidy diff, docs, plan, keyword governance, formatting and whitespace passed on Go 1.27.4 / macOS ARM64. Six CGO-disabled Linux/macOS/Windows AMD64/ARM64 builds passed for compilation only. No `make gate`, hosted CI, staging, or delivery.
