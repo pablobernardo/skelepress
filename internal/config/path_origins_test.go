@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -90,16 +91,21 @@ func TestValidatePOSIXPathOriginsRejectsWithoutPaths(t *testing.T) {
 	for _, tc := range []struct {
 		name, selection string
 		base            any
+		tocDepth        json.Number
 		category        string
 		keyword, path   string
 	}{
 		{name: "missing required selection", base: "."},
 		{name: "schema rejection", selection: "config.yaml", base: false, category: "schema_validation", keyword: "type", path: "/*/*"},
+		{name: "legacy integer token rejection", selection: "config.yaml", base: ".", tocDepth: "2.0", category: "legacy_integer_token", keyword: "type", path: "/*/*"},
 		{name: "semantic rejection", selection: "config.yaml", base: "\x1c\t", category: "blank_project_base", path: "/*/*"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			value := schemaFixture(t, "valid.config.yaml")
 			value["project"].(map[string]any)["base_dir"] = tc.base
+			if tc.tocDepth != "" {
+				value["pandoc"].(map[string]any)["toc_depth"] = tc.tocDepth
+			}
 			before := snapshotConfig(t, value)
 			origins, err := validatePOSIXPathOrigins("/invoke", tc.selection, value)
 			if origins != (posixPathOrigins{}) {
