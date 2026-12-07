@@ -62,6 +62,7 @@ func TestValidateConfigFileResourcesDarwin(t *testing.T) {
 
 	q := strconv.Quote
 	metadata := q(filepath.Join(root, "other", "meta.yaml"))
+	const literalPathsCase = "effective config parent and literal CSS versus trimmed validation base"
 	type fields struct{ base, css, chapters, template, metadata, filters string }
 	for _, tc := range []struct {
 		name                    string
@@ -69,7 +70,7 @@ func TestValidateConfigFileResourcesDarwin(t *testing.T) {
 		extra                   []string
 		category, keyword, path string
 	}{
-		{name: "effective config parent and literal CSS versus trimmed validation base"},
+		{name: literalPathsCase},
 		{name: "project template and absolute outside resource", fields: fields{base: q(project), css: "[]", template: q("./local.tex"), metadata: metadata}},
 		{name: "physical base before project-relative checks", fields: fields{base: q("project/base-link/.."), css: "[]", chapters: q("linked-chapters"), metadata: q("meta.yaml")}},
 		{name: "symlink parent traversal in relative operand", fields: fields{chapters: q("jump/../linked-chapters")}},
@@ -119,6 +120,21 @@ func TestValidateConfigFileResourcesDarwin(t *testing.T) {
 				}
 			} else if err != nil || value["version"] != json.Number("1") {
 				t.Fatalf("expected successful validation and exact version token, got error %v and version %v", err, value["version"])
+			}
+			if tc.name == literalPathsCase {
+				project, _ := value["project"].(map[string]any)
+				if got := project["base_dir"]; got != " project " {
+					t.Errorf("returned project.base_dir = %#v, want %q", got, " project ")
+				}
+				output, _ := value["output"].(map[string]any)
+				html, _ := output["html"].(map[string]any)
+				if css, ok := html["custom_css"].([]any); !ok || len(css) != 1 || css[0] != " style.css " {
+					t.Errorf("returned output.html.custom_css = %#v, want one string %q", html["custom_css"], " style.css ")
+				}
+				input, _ := value["input"].(map[string]any)
+				if got := input["chapters_dir"]; got != "\x1c dir-link \u00a0" {
+					t.Errorf("returned input.chapters_dir = %#v, want %q", got, "\x1c dir-link \u00a0")
+				}
 			}
 			after, err := os.ReadFile(physical)
 			if err != nil || string(after) != contents {
