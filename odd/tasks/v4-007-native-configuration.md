@@ -161,3 +161,22 @@ Baseline mismatch, missing evidence, unsupported platform, security regression o
 - D4-T2: Four targeted macOS opener, admission, classification and validation tests failed against stubs (exit 1), then passed on local APFS (exit 0). Tested ordinary-file permissions natively and FIFO rejection with an opener that never opens the FIFO. Other filesystem types and denied classification were simulated. Observed native symlink-parent traversal and rejection of a file with a trailing separator; other architectures are not qualified by this run.
 - D4-T3: Both advisory tests passed on their first run (exit 0) against unchanged selection and validation. Subprocesses use the fixture directory and its child. The breaking-change register records the limited local scope and Windows exclusions; no adoption or parity claim.
 - D4-T4: Native APFS config, uncached unit/race, vet, LSP, docs, plans, i18n, formatting and whitespace checks passed. Module verification passed and tidy diff was empty. Six CGO-disabled Linux/macOS/Windows AMD64/ARM64 builds and config test compiles passed; no cross execution. Independent D4-S1–S4 verification passed, including a replaced descriptor closed without reading and seven additional synthetic pipeline cases. No implementation gate run or delivery.
+
+## Slice D.5 — POSIX configuration and project path origins (internal only)
+
+### Specs
+
+- D5-S1: Reuse explicit selection and semantic validation before producing path expressions. Anchor relative configuration names to the caller's invocation directory, relative `project.base_dir` to the effective configuration parent, and relative project paths to the applicable project base. A physical configuration target must not change the effective parent. Preserve absolute paths and symlink-sensitive `..` operands.
+- D5-S2: Use Python-compatible stripping for general validator path checks and keep literal base and path values for raw consumers such as reader CSS. Do not mutate the validated configuration or infer defaults. Template classification, toolkit and stylesheet asset origins, physical resolution, resource checks, and render planning remain with their consumers.
+- D5-S3: Verify the exact unstaged internal candidate locally and through workspace review. No new dependency, schema, public CLI, opener, or filesystem security claim. No Windows path qualification, staging, commits, or delivery.
+
+### Tasks
+
+- D5-T1 — D5-S1/S2: Inline RED/GREEN path-origin composition.
+- D5-T2 — D5-S3: Local checks, independent verification, and workspace review; no commit authorized.
+
+### Log
+
+- Baseline: `4.x-dev` `16968178c2878259b7413da0642704cbb8b11cd1`, tree `518bc726cd4091d1b33cce618352e037b205e18e`. Reuse D.3 observations and the legacy validator and renderer call sites. No dependence on D.4.3 or any suspended candidate. Configuration schema and public behavior are unchanged.
+- D5-T1: Seven origin cases failed against the selection-and-validation-only stub (exit 1). The independent verifier found an effective-parent mismatch for a terminal `.`. The additional test failed (exit 1), then passed after skipping terminal dots only in effective-parent derivation, without changing file admission or collapsing `..`. Independent readback confirmed D5-S1/S2. Tests assert checked and declared bases and paths, rejection without origins, and an unchanged typed configuration.
+- D5-T2 local evidence: Focused and uncached Go unit suites, race, vet, module verification/empty tidy diff, formatting, whitespace, docs, plans, i18n, and schema-keyword governance passed on Go 1.27.4 / macOS ARM64. Linux/macOS/Windows AMD64/ARM64 CLI builds and config-test compiles passed; no cross execution, legacy render gate, or hosted CI. Native workspace review remains an acceptance condition.
