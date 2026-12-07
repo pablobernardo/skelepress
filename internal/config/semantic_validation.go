@@ -14,10 +14,7 @@ func validateSemanticConfig(value any) error {
 
 	root := value.(map[string]any)
 	base := root["project"].(map[string]any)["base_dir"].(string)
-	if strings.TrimFunc(base, func(r rune) bool {
-		// Python str.strip also treats U+001C through U+001F as whitespace.
-		return unicode.IsSpace(r) || (r >= '\u001c' && r <= '\u001f')
-	}) == "" {
+	if stripLegacyWhitespace(base) == "" {
 		return &schemaDiagnostic{Category: "blank_project_base", InstancePath: "/*/*"}
 	}
 
@@ -40,4 +37,11 @@ func validateSemanticConfig(value any) error {
 	default:
 		return &schemaDiagnostic{Category: "html_theme_not_supported", InstancePath: settingPath}
 	}
+}
+
+func stripLegacyWhitespace(value string) string {
+	return strings.TrimFunc(value, func(r rune) bool {
+		// Python str.strip also treats U+001C through U+001F as whitespace.
+		return unicode.IsSpace(r) || (r >= '\u001c' && r <= '\u001f')
+	})
 }
