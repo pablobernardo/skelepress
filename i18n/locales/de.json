@@ -168,6 +168,7 @@
   "validate.error.root_type": "Die Wurzel muss vom Typ {type} sein",
   "validate.error.field_type": "'{label}' muss vom Typ {type} sein",
   "validate.error.not_in_enum": "'{label}' muss einer der Werte sein: {allowed} (erhalten '{value}')",
+  "validate.native.error.no_any_of_match": "'{label}' entspricht keiner zulässigen Struktur",
   "validate.error.object_type": "'{label}' muss vom Typ object sein",
   "validate.error.missing_required": "In '{label}' fehlen erforderliche Felder: {fields}",
   "validate.error.extra_fields": "In '{label}' gibt es nicht erlaubte Felder: {fields}",

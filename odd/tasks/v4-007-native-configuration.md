@@ -1,6 +1,6 @@
 # V4-007 — Native configuration
 
-Status: Open; slice A is internal only.
+Status: Open; see [public CFG-01](v4-007-public-validate-config.md) for the approved cutover slice.
 
 ## Objective
 
@@ -13,14 +13,15 @@ Depends on V4-002, V4-003, V4-005. Limit changes to this capability and its test
 ## Acceptance and evidence
 
 - Compare valid and invalid configurations through the slice: required version, unknown properties, scalar types, `anyOf`, and the other currently supported keywords. Preserve independent schema versioning and Python/Ruby parity where the reference supports both; add no defaults layer.
-- Exercise unsafe tags, aliases and expansion limits, duplicate-key behavior, malformed YAML, and path diagnostics. Verify rejected configurations cannot proceed to execution or create outputs. Route any intentional incompatibility through [the register](../migration/breaking-change-register.md).
+- Exercise unsafe tags, aliases and expansion limits, duplicate-key behavior, malformed YAML, and path diagnostics. Apply the approved [C1–C5 exceptions](../migration/breaking-change-register.md#cfg-01-public-compatibility-decisions) and qualify native file admission separately by platform and filesystem.
+- **G1:** V4-007 owns public `validate-config` CFG-01 and does not wait on public `render`. V4-012 consumes validated configuration for read-only planning. V4-011 verifies invalid configuration at preflight; V4-013 must prove public render NEG-01 before external tools or output creation; V4-018 aggregates that proof. The prerequisite graph is unchanged.
 
 ## Slice A — bounded YAML syntax
 
 - The parser takes bytes and returns a YAML mapping tree, not Go configuration values. It accepts a single UTF-8 document with an optional BOM and inert anchors. It rejects duplicate or non-string keys, aliases, semantic merge keys, and unsupported tags. Quoted `"<<"` is an ordinary string key. Scalar spelling, tag, and style remain available for later conversion.
 - The 1 MiB cap includes any BOM and is checked before invoking YAML. The upstream scanner caps its block-indent stack and flow nesting independently at 64; it does not expose a combined pre-composition counter. The walk caps combined collection depth at 64 (root mapping = 1) and accepts at most 50,000 nodes, including the document wrapper, keys, values and sequence entries. The node ceiling is checked after composition. Alias references are disabled during composition, without external sources.
 - Rejections return no tree and include only a stable category and, when available, a one-based position. No parser text, key, value, or wrapped cause is returned. These controls are not filesystem policy, sandboxing, or a complete resource-exhaustion guarantee.
-- The [breaking-change register](../migration/breaking-change-register.md#native-yaml-structural-policy-internal-only) records the approved internal policy and the public exposure gate. Schema validation, scalar conversion, defaults, paths and CLI integration are not part of this slice.
+- The [breaking-change register](../migration/breaking-change-register.md#cfg-01-public-compatibility-decisions) records the approved internal policy and the public exposure gate. Schema validation, scalar conversion, defaults, paths and CLI integration are not part of this slice.
 
 ### Dependency record
 
@@ -41,7 +42,7 @@ Depends on V4-002, V4-003, V4-005. Limit changes to this capability and its test
 
 - T1: Convert structurally validated, untagged YAML trees into JSON-compatible values. Keep decoded strings and keys, preserve integer versus float tokens, bound exact numeric work, and return no partial result or configuration content on rejection. Defer explicit tags and bare `!` at the conversion boundary.
 - T2: Record approved legacy divergences and verification. Keep the candidate internal, uncommitted, and combined with B.1; follow the expanded candidate's review assessment. Workspace R3-001 remains a public and production gate.
-- The [compatibility register](../migration/breaking-change-register.md#native-implicit-scalar-policy-internal-only) records the approved text interpretations, rejection of unquoted sexagesimal, fractional underscores, and date/timestamp forms recognized by either legacy reader, and backend evidence limits. The five added fractional-underscore rejection cases failed before the change and passed afterward.
+- The [compatibility register](../migration/breaking-change-register.md#cfg-01-public-compatibility-decisions) records the approved text interpretations, rejection of unquoted sexagesimal, fractional underscores, and date/timestamp forms recognized by either legacy reader, and backend evidence limits. The five added fractional-underscore rejection cases failed before the change and passed afterward.
 - Numeric limits are 256 decoded bytes, 128 canonical integer digits or written mantissa digits, and absolute exponent 1,000. Signs, radix prefixes, separators and exponent syntax count toward bytes; only mantissa digits count toward mantissa length. Integer conversion is bounded and exact; floats preserve a decimal marker without binary floating point or expansion.
 - On macOS ARM64 / Go 1.27.4, the focused conversion tests failed against a non-implementing stub (exit 1) and passed with the converter (exit 0). The focused configuration package, uncached unit and race suites, and Go vet passed. CGO-disabled builds passed for Linux, macOS and Windows on AMD64 and ARM64; only the macOS ARM64 host executed tests.
 

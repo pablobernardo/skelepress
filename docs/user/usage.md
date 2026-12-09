@@ -343,6 +343,11 @@ Validate the configuration:
 skelepress validate-config -c skelepress.config.yaml
 ```
 
+The native 4.0 candidate also accepts `--config`. It requires an explicit file,
+uses the last selection, and runs no render engine. See the [4.0 migration
+guide](migration.md#native-configuration-validation) for local file admission,
+YAML limits and diagnostic differences.
+
 `validate-config` applies strict contract validation (required, types and disallowed fields), aligned with `schemas/skelepress-config.schema.json`, plus functional validation of critical paths (`input.chapters_dir`, `pandoc.template`, `pandoc.metadata_file` when set, `filters.extra_lua_filters`). `input.order` is additionally validated against its `enum`: a value other than `natural` or `alphabetical` is rejected here, before it reaches the render.
 
 The validator implements an explicit subset of JSON Schema (`type`, `properties`, `required`, `additionalProperties`, `items`, `minItems`, `minLength`, `minimum`, `enum`, `anyOf`), shared with the bookkit tool through `scripts/runtime/schema_runtime.py`. A test fails if the schema starts using any other keyword, so one can never be silently ignored.

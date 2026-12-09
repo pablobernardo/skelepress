@@ -168,6 +168,7 @@
   "validate.error.root_type": "Roden skal være af typen {type}",
   "validate.error.field_type": "'{label}' skal være af typen {type}",
   "validate.error.not_in_enum": "'{label}' skal være en af: {allowed} (fik '{value}')",
+  "validate.native.error.no_any_of_match": "'{label}' matcher ingen tilladt struktur",
   "validate.error.object_type": "'{label}' skal være af typen object",
   "validate.error.missing_required": "I '{label}' mangler påkrævede felter: {fields}",
   "validate.error.extra_fields": "I '{label}' er der ikke-tilladte felter: {fields}",

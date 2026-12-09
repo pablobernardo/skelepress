@@ -23,9 +23,11 @@ const (
 	version
 	infoJSON
 	localeShow
+	validateConfig
 	unavailable
 	unknownCommand
 	unknownArgument
+	unknownValidateConfigArgument
 )
 
 // parse keeps the first offending argv token intact for the diagnostic.
@@ -53,15 +55,17 @@ func parse(args []string) (action, string) {
 			return localeShow, ""
 		}
 		return unavailable, ""
-	case "update", "doctor", "validate-config", "render", "draft", "book":
+	case "validate-config":
+		return validateConfig, ""
+	case "update", "doctor", "render", "draft", "book":
 		return unavailable, ""
 	default:
 		return unknownCommand, args[0]
 	}
 }
 
-// Run writes the supported output to stdout. It does not access the filesystem,
-// network or external processes, and never invokes the legacy CLI.
+// Run writes command output to stdout. Validation may read local files; no
+// command uses the network, starts external processes or invokes the legacy CLI.
 func Run(args []string, out io.Writer) int {
 	cmd, token := parse(args)
 	switch cmd {
@@ -77,6 +81,8 @@ func Run(args []string, out io.Writer) int {
 		if err := writeLocale(out); err == nil {
 			return 0
 		}
+	case validateConfig:
+		return runValidateConfig(args[1:], out)
 	case unavailable:
 		return 2
 	default:
@@ -111,6 +117,8 @@ func writeUsage(out io.Writer, cmd action, token string) error {
 		diagnostic = messages.Format("cli.error.unknown_command", "command", diagnosticToken(token))
 	case unknownArgument:
 		diagnostic = messages.Format("cli.error.unknown_arg", "arg", diagnosticToken(token))
+	case unknownValidateConfigArgument:
+		diagnostic = messages.Format("cli.error.unknown_arg", "arg", "…")
 	}
 	if diagnostic != "" {
 		fmt.Fprintln(&text, "❌", diagnostic)
@@ -124,6 +132,9 @@ func writeUsage(out io.Writer, cmd action, token string) error {
 		"  skelepress help | --help | -h\n")
 	if cmd == help {
 		text.WriteString("  skelepress locale show\n")
+	}
+	if cmd == help || cmd == unknownValidateConfigArgument {
+		text.WriteString("  skelepress validate-config -c <skelepress.config.yaml>\n")
 	}
 	_, err = io.WriteString(out, text.String())
 	return err

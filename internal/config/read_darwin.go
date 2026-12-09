@@ -3,9 +3,12 @@
 package config
 
 import (
+	"bufio"
 	"errors"
+	"io"
 	"os"
 	"syscall"
+	"unicode/utf8"
 )
 
 // MNT_LOCAL from Darwin's <sys/mount.h>; not exported by syscall.
@@ -58,6 +61,34 @@ func readDarwinConfig(path string, open func(string, int, os.FileMode) (*os.File
 		return reject(err)
 	}
 	return readConfigBytes(handle, opened.Size())
+}
+
+// Read only the same regular resource that passed preflight. Stream the UTF-8
+// check without retaining the stylesheet or changing the configuration size cap.
+func readableUTF8Stylesheet(path string) bool {
+	before, err := os.Stat(path)
+	if err != nil || !before.Mode().IsRegular() {
+		return false
+	}
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
+		return false
+	}
+	reader := bufio.NewReader(file)
+	for {
+		r, size, err := reader.ReadRune()
+		if err != nil {
+			return err == io.EOF
+		}
+		if r == utf8.RuneError && size == 1 {
+			return false
+		}
+	}
 }
 
 func checkDarwinConfigFS(query func(*syscall.Statfs_t) error) error {

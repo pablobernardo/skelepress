@@ -168,6 +168,7 @@
   "validate.error.root_type": "Roten må være av typen {type}",
   "validate.error.field_type": "'{label}' må være av typen {type}",
   "validate.error.not_in_enum": "'{label}' må være en av: {allowed} (fikk '{value}')",
+  "validate.native.error.no_any_of_match": "'{label}' samsvarer ikke med noen tillatt struktur",
   "validate.error.object_type": "'{label}' må være av typen object",
   "validate.error.missing_required": "I '{label}' mangler påkrevde felter: {fields}",
   "validate.error.extra_fields": "I '{label}' finnes det ikke-tillatte felter: {fields}",

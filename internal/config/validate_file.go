@@ -10,6 +10,10 @@ import (
 // its typed value. The invocation directory and toolkit root are caller-owned
 // absolute paths. File admission remains the responsibility of readConfigPath.
 func validateConfigFile(invocationDir, explicit, toolkitRoot string) (map[string]any, error) {
+	return validateConfigFileWithRoot(invocationDir, explicit, func() string { return toolkitRoot })
+}
+
+func validateConfigFileWithRoot(invocationDir, explicit string, toolkitRoot func() string, public ...*ValidationMessage) (map[string]any, error) {
 	selected, err := selectConfigPath(explicit, true)
 	if err != nil {
 		return nil, err
@@ -26,19 +30,19 @@ func validateConfigFile(invocationDir, explicit, toolkitRoot string) (map[string
 	if err != nil {
 		return nil, err
 	}
-	origins, err := validatePOSIXPathOrigins(invocationDir, selected, value)
+	origins, err := validatePOSIXPathOrigins(invocationDir, selected, value, public...)
 	if err != nil {
 		return nil, err
 	}
-	if err := validateConfigResources(value, origins, toolkitRoot); err != nil {
+	if err := validateConfigResources(value, origins, toolkitRoot, len(public) != 0); err != nil {
 		return nil, err
 	}
 	return value, nil
 }
 
 // validateConfigResources accepts only schema- and semantic-checked values.
-// This is the legacy resource order, restricted to existence and type checks.
-func validateConfigResources(value map[string]any, origins posixPathOrigins, toolkitRoot string) error {
+// Resource checks retain legacy order and declared versus checked path origins.
+func validateConfigResources(value map[string]any, origins posixPathOrigins, toolkitRoot func() string, public bool) error {
 	base, ok := resolveConfigCheckPath(origins.checkedBase)
 	if !ok {
 		return &schemaDiagnostic{Category: "invalid_project_base", InstancePath: "/*/*"}
@@ -47,9 +51,17 @@ func validateConfigResources(value map[string]any, origins posixPathOrigins, too
 	html, _ := value["output"].(map[string]any)["html"].(map[string]any)
 	styles, _ := html["custom_css"].([]any)
 	for i, style := range styles {
-		// Use the literal base and CSS value. Contents and CSS assets are not
-		// checked here, so success does not imply full CSS validation.
-		if !configResourceIs(origins.declaredBase, style.(string), 0) {
+		// Public validation checks readability and encoding. The internal-only
+		// D.6 boundary retains its existing file-type check.
+		var ok bool
+		if public {
+			var checked string
+			checked, ok = configResourceCheckPath(origins.declaredBase, style.(string))
+			ok = ok && readableUTF8Stylesheet(checked)
+		} else {
+			ok = configResourceIs(origins.declaredBase, style.(string), 0)
+		}
+		if !ok {
 			return &schemaDiagnostic{Category: "html_custom_css_file", InstancePath: "/*/*/*/" + strconv.Itoa(i)}
 		}
 	}
@@ -74,7 +86,13 @@ func validateConfigResources(value map[string]any, origins posixPathOrigins, too
 			switch template {
 			case "book", "book-kdp-5x8", "book-kdp-6x9", "book-kdp-7x10",
 				"book-kdp-digest", "book-kdp-square", "book-manual", "book-novel":
-				templateBase, template = "", anchorPOSIXPath(toolkitRoot, "templates/"+template+".tex")
+				// Look up the executable's package only here, after the
+				// checks that precede named templates.
+				root := toolkitRoot()
+				if root == "" {
+					return &schemaDiagnostic{Category: "invalid_template", InstancePath: "/*/*"}
+				}
+				templateBase, template = "", anchorPOSIXPath(root, "templates/"+template+".tex")
 			default:
 				return &schemaDiagnostic{Category: "unknown_template_name", InstancePath: "/*/*"}
 			}
