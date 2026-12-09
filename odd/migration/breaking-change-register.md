@@ -1,6 +1,7 @@
 # Breaking-change register
 
-**Approved for 4.0:** CFG-01 decisions C1–C5, rejected-argument diagnostic representation, tag-free YAML configuration, and qualified local configuration-file admission. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
+**Approved for 4.0:** CFG-01 decisions C1–C5, rejected-argument diagnostic representation, tag-free YAML configuration, qualified local configuration-file admission, and bounded public stylesheet
+admission. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
 
 Use this register as the single index for individually approved breaking changes. Each entry must record:
 
@@ -24,6 +25,31 @@ The maintainer approved C1–C5 together as five named public exceptions under [
 **Versions:** These observable differences are for toolkit 4.0. The authoritative schema and its `version: 1` contract are unchanged; the migration affects YAML decoding, admission, validation bounds, and CLI diagnostics, not required schema fields or the configuration version value. The separate A1/A2 approvals below remain bounded. G1 changes acceptance ownership only and is not a compatibility exception.
 
 **Verification:** C1–C3 and C5 have named witnesses in the [31-case record](../tasks/v4-007-config-differential-acceptance.md). C4 has native boundary tests only; A2 likewise lacks an exact paired legacy platform tuple. Public Go results and the closure checklist belong in the same record; this entry is not a release or Linux/Windows qualification.
+
+## Bounded public stylesheet admission
+
+- **Decision:** Maintainer approved keeping standalone UTF-8 readability in
+  native `validate-config`, rather than deferring that diagnostic. Allow only
+  regular files on local APFS, with inclusive limits of 1 MiB per file and 8 MiB
+  per invocation across distinct physical stylesheets. Reject detected size or
+  metadata changes instead of resuming a read. No deadline or immutable
+  snapshot is promised. Render-specific CSS syntax, imports and assets are
+  outside standalone validation.
+- **Impact:** The integrated CFG-01 check could accept larger stylesheets and
+  readable regular files on mounts other than local APFS. Those may now be
+  rejected. The existing localized, redacted `output.html.custom_css` index
+  diagnostic, exit code and streams are unchanged. The checked-in stylesheet
+  sample is 173 bytes; consumer sizes and native admission beyond macOS
+  ARM64/local APFS are not qualified. This is a toolkit 4.0 change; the YAML
+  schema and configuration contract `version: 1` remain unchanged.
+- **Migration:** Copy stylesheets to a supported local volume and update the
+  configured path. Remove, trim or minify oversized entries. See the
+  [migration example](../../docs/user/migration.md#native-configuration-validation)
+  and the [changelog](../../CHANGELOG.md).
+- **Verification:** The [stylesheet hardening task](../tasks/v4-007-stylesheet-hardening.md)
+  records public exact-boundary results, retained diagnostics, and evidence for
+  the filesystem predicate and bounded reads. It is not complete stylesheet
+  parity or release authorization.
 
 ## Tag-free YAML configuration
 

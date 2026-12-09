@@ -16,6 +16,9 @@ The project follows semantic versioning and keeps two versioned contracts:
   rejects ambiguous or over-limit YAML and redacts unsafe diagnostic detail.
   The configuration schema stays at `version: 1`; see the
   [4.0 migration guide](docs/user/migration.md#native-configuration-validation).
+- Native `validate-config` checks UTF-8 stylesheets only on local APFS, up to
+  1 MiB per file and 8 MiB per invocation. Repeated references to the same file
+  count once. CSS syntax and resource checks are not part of this validation.
 
 ## [3.12.0] - 2026-12-02
 

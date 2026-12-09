@@ -59,7 +59,7 @@ func TestValidateConfigPublicSchemaKeywords(t *testing.T) {
 			case "HTML type precheck precedence":
 				data = strings.Replace(data, "version: 1", "version: 0", 1)
 			}
-			project := t.TempDir()
+			project := qualifiedValidationProject(t)
 			for _, dir := range []string{"chapters", "templates"} {
 				if err := os.CopyFS(filepath.Join(project, dir), os.DirFS(filepath.Join(fixtureDir, dir))); err != nil {
 					t.Fatal(err)
