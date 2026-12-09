@@ -17,12 +17,12 @@ type posixPathOrigins struct {
 // selected filename, and the caller's absolute POSIX invocation directory.
 // A file link's physical target is not an input: the declared name's parent
 // anchors relative project bases. This function does not open anything.
-func validatePOSIXPathOrigins(invocationDir, explicit string, value any) (posixPathOrigins, error) {
+func validatePOSIXPathOrigins(invocationDir, explicit string, value any, public ...*ValidationMessage) (posixPathOrigins, error) {
 	selected, err := selectConfigPath(explicit, true)
 	if err != nil {
 		return posixPathOrigins{}, err
 	}
-	if err := validateSemanticConfig(value); err != nil {
+	if err := validateSemanticConfig(value, public...); err != nil {
 		return posixPathOrigins{}, err
 	}
 

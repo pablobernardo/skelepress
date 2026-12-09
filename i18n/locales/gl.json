@@ -167,6 +167,7 @@
   "validate.error.root_type": "A raíz debe ser do tipo {type}",
   "validate.error.field_type": "'{label}' debe ser do tipo {type}",
   "validate.error.not_in_enum": "'{label}' debe ser un de: {allowed} (recibido '{value}')",
+  "validate.native.error.no_any_of_match": "'{label}' non coincide con ningunha estrutura permitida",
   "validate.error.object_type": "'{label}' debe ser do tipo object",
   "validate.error.missing_required": "En '{label}' faltan campos obrigatorios: {fields}",
   "validate.error.extra_fields": "En '{label}' hai campos non permitidos: {fields}",

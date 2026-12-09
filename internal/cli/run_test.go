@@ -16,7 +16,7 @@ const prototypeUsage = "Usage:\n" +
 	"  skelepress info --json\n" +
 	"  skelepress help | --help | -h\n"
 
-const prototypeHelp = prototypeUsage + "  skelepress locale show\n"
+const prototypeHelp = prototypeUsage + "  skelepress locale show\n" + validateConfigUsage
 
 func TestDispatch(t *testing.T) {
 	t.Setenv("SKELEPRESS_LANG", "en")
@@ -148,7 +148,7 @@ func TestLocaleShow(t *testing.T) {
 
 func TestUnimplementedCommandsStayUnavailable(t *testing.T) {
 	t.Setenv("SKELEPRESS_LANG", "es")
-	for _, command := range []string{"locale", "update", "doctor", "validate-config", "render", "draft", "book"} {
+	for _, command := range []string{"locale", "update", "doctor", "render", "draft", "book"} {
 		t.Run(command, func(t *testing.T) {
 			var out bytes.Buffer
 			if code := Run([]string{command, "--", "a path with spaces"}, &out); code != 2 || out.Len() != 0 {

@@ -60,17 +60,17 @@ var configSchema = sync.OnceValues(func() (*jsonschema.Schema, *schemaDiagnostic
 
 // validateConfig validates JSON-compatible values within the converter's bounds.
 // It does not construct defaults or impose the separate legacy integer contract.
-func validateConfig(value any) error {
+func validateConfig(value any, public ...*ValidationMessage) error {
 	schema, err := configSchema()
 	if err != nil {
 		// Return a fresh diagnostic rather than sharing a mutable error via OnceValues.
 		diagnostic := *err
 		return &diagnostic
 	}
-	return validateSchema(schema, value)
+	return validateSchema(schema, value, public...)
 }
 
-func validateSchema(schema *jsonschema.Schema, value any) error {
+func validateSchema(schema *jsonschema.Schema, value any, public ...*ValidationMessage) error {
 	err := schema.Validate(value)
 	if err == nil {
 		return nil
@@ -80,11 +80,15 @@ func validateSchema(schema *jsonschema.Schema, value any) error {
 	if !ok {
 		return best
 	}
+	var publicBest publicSchemaFailure
 	var visit func(*jsonschema.ValidationError)
 	visit = func(node *jsonschema.ValidationError) {
 		if path := node.ErrorKind.KeywordPath(); len(path) != 0 && safeSchemaKeyword(path[0]) {
 			keyword := path[0]
 			location := redactedInstancePath(value, node.InstanceLocation)
+			if len(public) != 0 {
+				publicBest.consider(schema, value, node, keyword)
+			}
 			if best.Keyword == "" || location < best.InstancePath || location == best.InstancePath && keyword < best.Keyword {
 				best.Keyword, best.InstancePath = keyword, location
 			}
@@ -95,6 +99,17 @@ func validateSchema(schema *jsonschema.Schema, value any) error {
 		}
 	}
 	visit(failure)
+	if len(public) != 0 {
+		// The legacy schema walker checks token type at its field before
+		// later fields, even when the ordinary schema accepts a decimal.
+		for _, field := range legacyIntegerFields {
+			if hasLegacyDecimalToken(value, field) {
+				label, path := publicSchemaLocation(schema, value, field)
+				publicBest.selectEarlier(path, 0, legacyIntegerTypeMessage(label))
+			}
+		}
+		*public[0] = publicBest.message
+	}
 	return best
 }
 

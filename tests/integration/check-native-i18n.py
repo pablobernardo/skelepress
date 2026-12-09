@@ -73,7 +73,8 @@ def check(legacy, native, root):
         equal(run(native, []), (1, compact, b""), f"{label}: native usage")
         code, old_help, err = run(legacy, ["--help"])
         equal((code, err, old_help.splitlines()[2]), (0, b"", heading), f"{label}: legacy help heading")
-        native_help = compact + b"  skelepress locale show\n"
+        native_help = compact + (b"  skelepress locale show\n"
+                              b"  skelepress validate-config -c <skelepress.config.yaml>\n")
         equal(run(native, ["--help"]), (0, native_help, b""), f"{label}: native compact help")
         for prefix, field in (([], "command"), (["info"], "arg")):
             text = "café 日本語 chapter one.md"

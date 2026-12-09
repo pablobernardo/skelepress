@@ -9,6 +9,13 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ## [Unreleased]
 
+### Changed
+
+- The native 4.0 `validate-config` candidate requires an explicit `-c` or
+  `--config` selection and validates in-process on qualified local APFS. It
+  rejects ambiguous or over-limit YAML and redacts unsafe diagnostic detail.
+  The configuration schema stays at `version: 1`; see the
+  [4.0 migration guide](docs/user/migration.md#native-configuration-validation).
 
 ## [3.12.0] - 2026-12-02
 

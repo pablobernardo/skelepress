@@ -1,8 +1,38 @@
 # Migration guides
 
 What a consuming repository has to act on when the toolkit version changes,
-newest first. Configuration contract `version: 1` is unchanged in every section
-here, so a validated configuration never has to be rewritten for a migration.
+newest first. Toolkit versions and the configuration contract `version` are
+independent.
+
+## Native configuration validation
+
+This guidance applies to the native 4.0 candidate, not the 3.x Bash executable.
+The configuration remains `version: 1`; do not change that value during migration.
+
+```bash
+skelepress validate-config --config examples/manual/skelepress.config.yaml
+```
+
+Pass `-c` or `--config` with a filename. Only the last selection is used, and it
+must not be empty. There is no implicit discovery, defaults merge or fallback
+loader. Native file admission is qualified on macOS ARM64 with local APFS. If
+admission fails, select a regular file on a supported local volume instead. Linux
+and Windows admission are not yet qualified. Validation does not run an engine
+or create render outputs.
+
+Use a single UTF-8 YAML mapping with unique keys, explicit values instead of
+aliases and merges, and no explicit tags. For example, replace `!!int "01"` with
+`1`, use `"1:30"` or `"2026-3-1"` for text, and use plain `true`, `false`, `null`
+or `0.5` for typed values. This is the same schema; only inputs that relied on
+legacy decoding or unrestricted reads need changes. Reduce overly large or deep
+configurations, shorten long paths or link chains, and simplify numeric literals
+without changing their meaning.
+
+Automation should use exit status: `0` is valid and `1` is rejected. Diagnostics
+are localized and written to stdout, with no validation output on stderr. Known
+schema fields are reported where safe; untrusted keys, values, resolved paths and
+underlying failure text may be omitted. Do not scrape diagnostic text as a data
+format.
 
 ## 3.3.1 — EPUB Mermaid background default
 

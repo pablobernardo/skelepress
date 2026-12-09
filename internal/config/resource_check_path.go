@@ -10,7 +10,15 @@ import (
 // configResourceIs follows ordinary file links for the legacy type check. It
 // does not open a resource or establish how a later open will be resolved.
 func configResourceIs(base, name string, kind os.FileMode) bool {
-	var checked string
+	checked, ok := configResourceCheckPath(base, name)
+	if !ok {
+		return false
+	}
+	info, err := os.Stat(checked)
+	return err == nil && info.Mode().Type() == kind
+}
+
+func configResourceCheckPath(base, name string) (string, bool) {
 	if path.IsAbs(name) {
 		// The legacy absolute branch uses Path without resolving it. Strip
 		// empty and dot components, but leave '..' to native traversal.
@@ -21,16 +29,9 @@ func configResourceIs(base, name string, kind os.FileMode) bool {
 				keep = append(keep, part)
 			}
 		}
-		checked = "/" + strings.Join(keep, "/")
-	} else {
-		var ok bool
-		checked, ok = resolveConfigCheckPath(anchorPOSIXPath(base, name))
-		if !ok {
-			return false
-		}
+		return "/" + strings.Join(keep, "/"), true
 	}
-	info, err := os.Stat(checked)
-	return err == nil && info.Mode().Type() == kind
+	return resolveConfigCheckPath(anchorPOSIXPath(base, name))
 }
 
 // resolveConfigCheckPath mirrors the non-strict physical base and relative

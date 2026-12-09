@@ -97,7 +97,8 @@ def check(legacy, native, root, target):
     # Prototype help deliberately omits commands that would require deferred runtimes.
     usage = b"\n".join((heading, version_flag, version_cmd, b"  skelepress -V",
                         b"  skelepress info --json", b"  skelepress help | --help | -h", b""))
-    native_help = usage + b"  skelepress locale show\n"
+    native_help = usage + (b"  skelepress locale show\n"
+                              b"  skelepress validate-config -c <skelepress.config.yaml>\n")
     for args in ([], ["", "version"]):
         if args:
             equal(run(legacy, args), empty, "legacy empty command token")
@@ -180,8 +181,12 @@ def check_rejections(run, legacy, native, legacy_usage, usage):
             new = f"❌ Unknown {kind}: {display}\n".encode()
             equal(run(legacy, args), (1, old + legacy_usage, b""), f"legacy diagnostic {args}")
             equal(run(native, args), (1, new + usage, b""), f"prototype safe diagnostic {args}")
+    args = ["validate-config", "--", "chapter one.md"]
+    equal(run(legacy, args), (1, "❌ Unknown argument: --\n".encode() + legacy_usage, b""), "legacy validation reject")
+    validate_usage = usage + b"  skelepress validate-config -c <skelepress.config.yaml>\n"
+    equal(run(native, args), (1, "❌ Unknown argument: …\n".encode() + validate_usage, b""), "native validation reject")
     for args in (["render"], *([cmd, "--", "chapter one.md"] for cmd in
-                                ("locale", "update", "doctor", "validate-config", "render", "draft", "book"))):
+                                ("locale", "update", "doctor", "render", "draft", "book"))):
         equal(run(native, args), (2, b"", b""), f"unavailable {args}")
     return ampersand_modes
 

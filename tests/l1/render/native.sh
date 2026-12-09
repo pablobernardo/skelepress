@@ -20,6 +20,9 @@ run_render_native_test() {
   chmod +x "${sandbox}/scripts/runtime/validate-config.py" "${sandbox}/scripts/runtime/render-native.py" "${sandbox}/scripts/runtime/prepare-emojis.py"
   cp "${ROOT_DIR}/schemas/skelepress-config.schema.json" "${sandbox}/schemas/skelepress-config.schema.json"
   cp "${FIXTURES_DIR}/render.config.yaml" "${sandbox}/render.config.yaml"
+  # The emoji preparer always includes these ballot icons, even for plain text.
+  mkdir -p "${sandbox}/filters/emoji"
+  cp "${ROOT_DIR}/filters/emoji/"{2610,2611,2612}.svg "${sandbox}/filters/emoji/"
 
   cat >"${sandbox}/chapters/title-a.md" <<'EOF'
 # Chapter A
@@ -74,7 +77,13 @@ if [[ -n "$out" ]]; then
 fi
 exit 0
 EOF
-  chmod +x "${tmpbin}/pandoc"
+  cat >"${tmpbin}/curl" <<'EOF'
+#!/bin/bash
+: > "${0%/*}/unexpected-download"
+printf '%s\n' 'Unexpected download in legacy render regression' >&2
+exit 1
+EOF
+  chmod +x "${tmpbin}/pandoc" "${tmpbin}/curl"
 
   local capture out err code=0 suffix md_file pdf_file
   capture="$(new_test_tmpfile)" || return
@@ -138,6 +147,12 @@ PY
     pass "explicit false matches absent headers: exit, exact streams, pandoc arguments and artifacts without preflight"
   else
     fail "explicit false must preserve preflight-free native rendering"
+  fi
+
+  if [[ -e "${tmpbin}/unexpected-download" ]]; then
+    fail "native render must not attempt an external download"
+  else
+    pass "native render uses bundled ballot icons without downloads"
   fi
 
   rm -rf "$sandbox" "$tmpbin"
