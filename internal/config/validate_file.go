@@ -40,6 +40,21 @@ func validateConfigFileWithRoot(invocationDir, explicit string, toolkitRoot func
 	return value, nil
 }
 
+const (
+	maxStylesheetBytes      = 1 << 20
+	maxStylesheetTotalBytes = 8 << 20
+)
+
+type stylesheetIdentity struct {
+	device uint64
+	inode  uint64
+}
+
+type stylesheetReadBudget struct {
+	remaining int64
+	checked   map[stylesheetIdentity]os.FileInfo
+}
+
 // validateConfigResources accepts only schema- and semantic-checked values.
 // Resource checks retain legacy order and declared versus checked path origins.
 func validateConfigResources(value map[string]any, origins posixPathOrigins, toolkitRoot func() string, public bool) error {
@@ -50,6 +65,7 @@ func validateConfigResources(value map[string]any, origins posixPathOrigins, too
 
 	html, _ := value["output"].(map[string]any)["html"].(map[string]any)
 	styles, _ := html["custom_css"].([]any)
+	budget := stylesheetReadBudget{remaining: maxStylesheetTotalBytes}
 	for i, style := range styles {
 		// Public validation checks readability and encoding. The internal-only
 		// D.6 boundary retains its existing file-type check.
@@ -57,7 +73,7 @@ func validateConfigResources(value map[string]any, origins posixPathOrigins, too
 		if public {
 			var checked string
 			checked, ok = configResourceCheckPath(origins.declaredBase, style.(string))
-			ok = ok && readableUTF8Stylesheet(checked)
+			ok = ok && budget.readableUTF8Stylesheet(checked)
 		} else {
 			ok = configResourceIs(origins.declaredBase, style.(string), 0)
 		}

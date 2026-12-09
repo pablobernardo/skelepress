@@ -63,11 +63,14 @@ func readDarwinConfig(path string, open func(string, int, os.FileMode) (*os.File
 	return readConfigBytes(handle, opened.Size())
 }
 
-// Read only the same regular resource that passed preflight. Stream the UTF-8
-// check without retaining the stylesheet or changing the configuration size cap.
-func readableUTF8Stylesheet(path string) bool {
+// Admit each path and descriptor before reading; aliases to an already checked
+// file reuse the result only while its observed metadata still matches.
+func (budget *stylesheetReadBudget) readableUTF8Stylesheet(path string) bool {
 	before, err := os.Stat(path)
 	if err != nil || !before.Mode().IsRegular() {
+		return false
+	}
+	if err := checkDarwinConfigFS(func(stat *syscall.Statfs_t) error { return syscall.Statfs(path, stat) }); err != nil {
 		return false
 	}
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0)
@@ -79,16 +82,55 @@ func readableUTF8Stylesheet(path string) bool {
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
 		return false
 	}
-	reader := bufio.NewReader(file)
+	if err := checkDarwinConfigFS(func(stat *syscall.Statfs_t) error { return syscall.Fstatfs(int(file.Fd()), stat) }); err != nil {
+		return false
+	}
+	stat, ok := opened.Sys().(*syscall.Stat_t)
+	if !ok {
+		return false
+	}
+	id := stylesheetIdentity{device: uint64(stat.Dev), inode: stat.Ino}
+	if previous, ok := budget.checked[id]; ok {
+		return sameStylesheetSnapshot(previous, opened)
+	}
+	size := opened.Size()
+	if size < 0 || size > maxStylesheetBytes || size > budget.remaining || !readUTF8StylesheetSnapshot(file, opened) {
+		return false
+	}
+	budget.remaining -= size
+	if budget.checked == nil {
+		budget.checked = make(map[stylesheetIdentity]os.FileInfo)
+	}
+	budget.checked[id] = opened
+	return true
+}
+
+// Do not follow a growing file past the length observed on its descriptor.
+// A short read or detected metadata change invalidates this bounded read.
+func readUTF8StylesheetSnapshot(file *os.File, opened os.FileInfo) bool {
+	bounded := &io.LimitedReader{R: file, N: opened.Size()}
+	reader := bufio.NewReader(bounded)
 	for {
 		r, size, err := reader.ReadRune()
-		if err != nil {
-			return err == io.EOF
+		if err == io.EOF {
+			break
 		}
-		if r == utf8.RuneError && size == 1 {
+		if err != nil || r == utf8.RuneError && size == 1 {
 			return false
 		}
 	}
+	if bounded.N != 0 {
+		return false
+	}
+	after, err := file.Stat()
+	return err == nil && sameStylesheetSnapshot(opened, after)
+}
+
+func sameStylesheetSnapshot(before, after os.FileInfo) bool {
+	a, aOK := before.Sys().(*syscall.Stat_t)
+	b, bOK := after.Sys().(*syscall.Stat_t)
+	return aOK && bOK && os.SameFile(before, after) && before.Size() == after.Size() &&
+		before.ModTime().Equal(after.ModTime()) && a.Ctimespec == b.Ctimespec
 }
 
 func checkDarwinConfigFS(query func(*syscall.Statfs_t) error) error {

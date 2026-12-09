@@ -5,6 +5,7 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -120,6 +121,43 @@ func TestDarwinConfigFilesystemPolicy(t *testing.T) {
 				return nil
 			})
 			checkConfigRead(t, nil, err, "", tc.want)
+		})
+	}
+}
+
+func TestStylesheetSnapshotRejectsChangedLength(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		size int64
+	}{
+		{"grew after size check", 12},
+		{"shrank after size check", 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "style.css")
+			const before = "/*ok*/"
+			if err := os.WriteFile(path, []byte(before), 0600); err != nil {
+				t.Fatal(err)
+			}
+			file, err := os.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			opened, err := file.Stat()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Truncate(path, tc.size); err != nil {
+				t.Fatal(err)
+			}
+			if readUTF8StylesheetSnapshot(file, opened) {
+				t.Fatal("accepted a stylesheet that changed after its size check")
+			}
+			want := min(int64(len(before)), tc.size)
+			if position, err := file.Seek(0, io.SeekCurrent); err != nil || position != want {
+				t.Fatalf("read %d bytes, want %d (seek error: %v)", position, want, err)
+			}
 		})
 	}
 }

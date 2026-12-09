@@ -346,7 +346,10 @@ skelepress validate-config -c skelepress.config.yaml
 The native 4.0 candidate also accepts `--config`. It requires an explicit file,
 uses the last selection, and runs no render engine. See the [4.0 migration
 guide](migration.md#native-configuration-validation) for local file admission,
-YAML limits and diagnostic differences.
+YAML and stylesheet limits, and diagnostic differences. The native validator
+checks that each `output.html.custom_css` entry is a readable UTF-8 regular file
+on local APFS: 1 MiB per file and 8 MiB total, counting repeated references to the
+same file once. It does not interpret CSS syntax, imports or assets.
 
 `validate-config` applies strict contract validation (required, types and disallowed fields), aligned with `schemas/skelepress-config.schema.json`, plus functional validation of critical paths (`input.chapters_dir`, `pandoc.template`, `pandoc.metadata_file` when set, `filters.extra_lua_filters`). `input.order` is additionally validated against its `enum`: a value other than `natural` or `alphabetical` is rejected here, before it reaches the render.
 

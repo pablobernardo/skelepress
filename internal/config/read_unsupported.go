@@ -8,4 +8,4 @@ func readConfigPath(string) ([]byte, error) {
 	return nil, errors.New("config_platform_unsupported")
 }
 
-func readableUTF8Stylesheet(string) bool { return false }
+func (*stylesheetReadBudget) readableUTF8Stylesheet(string) bool { return false }

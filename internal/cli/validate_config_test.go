@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -44,9 +43,6 @@ func TestValidateConfigPublicDispatch(t *testing.T) {
 }
 
 func TestValidateConfigPublicFile(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("requires qualified Darwin config file admission")
-	}
 	t.Setenv("SKELEPRESS_LANG", "en")
 	valid, err := os.ReadFile("../../tests/fixtures/valid-missing-template.config.yaml")
 	if err != nil {
@@ -70,7 +66,7 @@ func TestValidateConfigPublicFile(t *testing.T) {
 		{"empty document is not a missing backend", "---\n", "❌ Invalid YAML\n", []string{"-c"}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			project := t.TempDir()
+			project := qualifiedValidationProject(t)
 			writeValidationFile(t, filepath.Join(project, "physical", "contents.yaml"), []byte(tc.yaml), 0600)
 			writeValidationFile(t, filepath.Join(project, "declared", "chapters", "one.md"), []byte("# One\n"), 0600)
 			selected := filepath.Join("declared", "private config.yaml")
@@ -84,11 +80,9 @@ func TestValidateConfigPublicFile(t *testing.T) {
 }
 
 func TestValidateConfigPublicTemplate(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("requires qualified Darwin config file admission")
-	}
+	project := qualifiedValidationProject(t)
 	t.Setenv("SKELEPRESS_LANG", "en")
-	project, install, launch := t.TempDir(), t.TempDir(), t.TempDir()
+	install, launch := t.TempDir(), t.TempDir()
 	binary, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

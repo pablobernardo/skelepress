@@ -28,6 +28,26 @@ legacy decoding or unrestricted reads need changes. Reduce overly large or deep
 configurations, shorten long paths or link chains, and simplify numeric literals
 without changing their meaning.
 
+The native validator requires each `output.html.custom_css` entry to point to a
+readable UTF-8 regular file on local APFS. The limit is 1 MiB per stylesheet and
+8 MiB total per invocation; references to the same physical file count once.
+A file that changes while it is being read may be rejected. These limits bound
+content reads, not elapsed time. Validation does not check CSS syntax, imports
+or assets; those are render preflight responsibilities.
+
+Copy remote or unsupported-volume stylesheets to local APFS and update their
+paths. Remove unused entries and trim or minify oversized stylesheets. The
+following still selects a stylesheet relative to `project.base_dir`:
+
+```yaml
+output:
+  html:
+    custom_css: [styles/brand.css]
+```
+
+A rejection still reports the affected list index without exposing the path or
+the underlying cause.
+
 Automation should use exit status: `0` is valid and `1` is rejected. Diagnostics
 are localized and written to stdout, with no validation output on stderr. Known
 schema fields are reported where safe; untrusted keys, values, resolved paths and
