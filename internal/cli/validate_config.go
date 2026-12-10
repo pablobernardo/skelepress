@@ -10,7 +10,7 @@ import (
 	"github.com/pablobernardo/skelepress/internal/config"
 )
 
-func runValidateConfig(args []string, out io.Writer) int {
+func runConfigCheck(cmd action, args []string, out io.Writer) int {
 	path, problem := parseValidateConfigArgs(args)
 	if problem != nil && problem.kind == "unknown_argument" {
 		_ = writeUsage(out, unknownValidateConfigArgument, "")
@@ -30,6 +30,9 @@ func runValidateConfig(args []string, out io.Writer) int {
 		if failure := config.ValidateFile(path); failure.Key != "" {
 			message := strings.NewReplacer(failure.Replacements...).Replace(messages.Message(failure.Key))
 			fmt.Fprintln(out, "❌", message)
+		} else if cmd == renderConfig {
+			// An admitted configuration is not a rendered document.
+			return 2
 		} else if _, err := fmt.Fprintln(out, "✅", messages.Message("validate.ok")); err == nil {
 			return 0
 		}
