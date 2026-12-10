@@ -22,32 +22,37 @@ func validationMessage(key string, replacements ...string) ValidationMessage {
 // ValidateFile checks the explicit configuration using the native admission and
 // validation pipeline and returns only a public, redacted diagnostic on failure.
 func ValidateFile(explicit string) ValidationMessage {
+	_, failure := loadPublicConfigFile(explicit)
+	return failure
+}
+
+func loadPublicConfigFile(explicit string) (validatedConfigFile, ValidationMessage) {
 	var cwd string
 	if explicit != "" && !filepath.IsAbs(explicit) {
 		var err error
 		cwd, err = os.Getwd()
 		if err != nil {
-			return invalidConfigPath()
+			return validatedConfigFile{}, invalidConfigPath()
 		}
 	}
 	var public ValidationMessage
-	_, err := validateConfigFileWithRoot(cwd, explicit, executableToolkitRoot, &public)
+	file, err := loadValidatedConfigFile(cwd, explicit, executableToolkitRoot, &public)
 	if err == nil || public.Key != "" {
-		return public
+		return file, public
 	}
 	switch diagnostic := err.(type) {
 	case *parseError:
 		if diagnostic.category == "mapping_required" || diagnostic.category == "null_root" {
-			return validationMessage("validate.error.yaml_root_object")
+			return validatedConfigFile{}, validationMessage("validate.error.yaml_root_object")
 		}
-		return validationMessage("validate.error.yaml_invalid_generic")
+		return validatedConfigFile{}, validationMessage("validate.error.yaml_invalid_generic")
 	case *schemaDiagnostic:
-		return publicConfigRejection(diagnostic)
+		return validatedConfigFile{}, publicConfigRejection(diagnostic)
 	default:
 		if err == errConfigPathRequired {
-			return validationMessage("cli.error.config_required")
+			return validatedConfigFile{}, validationMessage("cli.error.config_required")
 		}
-		return invalidConfigPath()
+		return validatedConfigFile{}, invalidConfigPath()
 	}
 }
 

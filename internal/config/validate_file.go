@@ -4,6 +4,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // validateConfigFile loads and checks a selected configuration before returning
@@ -14,30 +16,42 @@ func validateConfigFile(invocationDir, explicit, toolkitRoot string) (map[string
 }
 
 func validateConfigFileWithRoot(invocationDir, explicit string, toolkitRoot func() string, public ...*ValidationMessage) (map[string]any, error) {
+	file, err := loadValidatedConfigFile(invocationDir, explicit, toolkitRoot, public...)
+	return file.value, err
+}
+
+type validatedConfigFile struct {
+	value        map[string]any
+	root         *yaml.Node
+	selectedPath string
+}
+
+func loadValidatedConfigFile(invocationDir, explicit string, toolkitRoot func() string, public ...*ValidationMessage) (validatedConfigFile, error) {
 	selected, err := selectConfigPath(explicit, true)
 	if err != nil {
-		return nil, err
+		return validatedConfigFile{}, err
 	}
-	data, err := readConfigPath(anchorPOSIXPath(invocationDir, selected))
+	selectedPath := anchorPOSIXPath(invocationDir, selected)
+	data, err := readConfigPath(selectedPath)
 	if err != nil {
-		return nil, err
+		return validatedConfigFile{}, err
 	}
 	root, err := parseYAML(data)
 	if err != nil {
-		return nil, err
+		return validatedConfigFile{}, err
 	}
 	value, err := convertYAML(root)
 	if err != nil {
-		return nil, err
+		return validatedConfigFile{}, err
 	}
 	origins, err := validatePOSIXPathOrigins(invocationDir, selected, value, public...)
 	if err != nil {
-		return nil, err
+		return validatedConfigFile{}, err
 	}
 	if err := validateConfigResources(value, origins, toolkitRoot, len(public) != 0); err != nil {
-		return nil, err
+		return validatedConfigFile{}, err
 	}
-	return value, nil
+	return validatedConfigFile{value: value, root: root, selectedPath: selectedPath}, nil
 }
 
 const (
