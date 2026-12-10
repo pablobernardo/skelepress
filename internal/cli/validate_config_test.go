@@ -28,7 +28,7 @@ func TestValidateConfigPublicDispatch(t *testing.T) {
 		{"missing operand", []string{"validate-config", "--config"}, 1, "❌ You must provide -c <skelepress.config.yaml>\n"},
 		{"last operand empty", []string{"validate-config", "-c", "skelepress.config.yaml", "--config", ""}, 1, "❌ You must provide -c <skelepress.config.yaml>\n"},
 		{"redacted unknown arg", []string{"validate-config", "-c", "skelepress.config.yaml", "private path\n\x1b[31m"}, 1, "❌ Unknown argument: …\n" + prototypeUsage + validateConfigUsage},
-		{"render stays unavailable", []string{"render", "-c", "skelepress.config.yaml"}, 2, ""},
+		{"render with additional options stays unavailable", []string{"render", "-c", "skelepress.config.yaml", "--dry-run"}, 2, ""},
 		{"help shows validation, not render", []string{"--help"}, 0, prototypeHelp},
 		{"unadmitted directory is not a missing YAML backend", []string{"validate-config", "-c", "."}, 1, "❌ Invalid path in '-c': …\n"},
 	} {

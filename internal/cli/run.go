@@ -24,6 +24,7 @@ const (
 	infoJSON
 	localeShow
 	validateConfig
+	renderConfig
 	unavailable
 	unknownCommand
 	unknownArgument
@@ -57,7 +58,12 @@ func parse(args []string) (action, string) {
 		return unavailable, ""
 	case "validate-config":
 		return validateConfig, ""
-	case "update", "doctor", "render", "draft", "book":
+	case "render":
+		if len(args) == 3 && (args[1] == "-c" || args[1] == "--config") && args[2] != "" {
+			return renderConfig, ""
+		}
+		return unavailable, ""
+	case "update", "doctor", "draft", "book":
 		return unavailable, ""
 	default:
 		return unknownCommand, args[0]
@@ -81,8 +87,8 @@ func Run(args []string, out io.Writer) int {
 		if err := writeLocale(out); err == nil {
 			return 0
 		}
-	case validateConfig:
-		return runValidateConfig(args[1:], out)
+	case validateConfig, renderConfig:
+		return runConfigCheck(cmd, args[1:], out)
 	case unavailable:
 		return 2
 	default:
