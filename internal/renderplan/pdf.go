@@ -223,6 +223,15 @@ func pdfChapters(base string, input map[string]any) ([]string, error) {
 	}
 	chapters := make([]string, 0, len(explicit))
 	for _, entry := range explicit {
+		if chapter, ok := entry.(map[string]any); ok {
+			if formats, ok := chapter["formats"].([]any); ok && !slices.Contains(formats, any("pdf")) {
+				continue
+			}
+			entry = chapter["file"]
+			if name, ok := entry.(string); ok && trimPDFWhitespace(name) == "" {
+				return nil, errors.New("pdf_blank_chapter_file")
+			}
+		}
 		name, ok := entry.(string)
 		if !ok {
 			return nil, errors.New("pdf_explicit_chapter_not_string")
@@ -235,6 +244,9 @@ func pdfChapters(base string, input map[string]any) ([]string, error) {
 			return nil, errors.New("pdf_explicit_chapter_not_regular")
 		}
 		chapters = append(chapters, file)
+	}
+	if len(chapters) == 0 {
+		return nil, errors.New("pdf_no_chapters")
 	}
 	return chapters, nil
 }

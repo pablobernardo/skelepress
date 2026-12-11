@@ -155,7 +155,7 @@ func TestPDFInputsRejectUnsupported(t *testing.T) {
 		value                any
 		category             string
 	}{
-		{"gated chapter", "input", "explicit_files", []any{map[string]any{"file": "01-overview.md", "formats": []any{"pdf"}}}, "pdf_explicit_chapter_not_string"},
+		{"blank selected filename", "input", "explicit_files", []any{map[string]any{"file": " \t", "formats": []any{"pdf"}}}, "pdf_blank_chapter_file"},
 		{"missing chapter", "input", "explicit_files", []any{"missing.md"}, "pdf_explicit_chapter_not_regular"},
 		{"output excludes PDF", "output", "formats", []any{"epub"}, "pdf_not_selected"},
 		{"non-ASCII slug seed", "output", "file_prefix", "Édition", "pdf_non_ascii_slug_seed"},

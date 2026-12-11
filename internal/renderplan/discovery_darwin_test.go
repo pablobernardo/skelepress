@@ -112,6 +112,10 @@ func TestPDFDiscoveryLegacyDryRun(t *testing.T) {
 			replace: [2]string{"./bridge//../chapter files", "empty"}},
 		{name: "unsupported glob", cwd: project, config: "unsupported.yaml", fixture: cfg, rejection: "pdf_unsupported_chapter_glob", chapters: 4, argv: 17,
 			replace: [2]string{`glob: "*.md"`, `glob: "chapter-*.md"`}},
+		{name: "format-selected explicit chapters", cwd: project, config: "mixed-explicit.yaml", fixture: cfg, chapters: 4, argv: 17,
+			replace: [2]string{"explicit_files: []", `explicit_files: [chapter-10.md, {file: missing.md, formats: [epub]}, {file: chapter-2.md, formats: [epub, pdf]}, {file: .hidden.md}, {file: chapter-10.md, formats: [pdf]}]`}},
+		{name: "all explicit chapters excluded", cwd: project, config: "excluded.yaml", fixture: cfg, rejection: "pdf_no_chapters",
+			replace: [2]string{"explicit_files: []", `explicit_files: [{file: missing.md, formats: [epub, html]}]`}},
 		{name: "explicit manual", cwd: root, config: "examples/manual/skelepress.config.yaml", chapters: 7, argv: 37},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
