@@ -4,6 +4,37 @@ What a consuming repository has to act on when the toolkit version changes,
 newest first. Toolkit versions and the configuration contract `version` are
 independent.
 
+## Native PDF chapter discovery
+
+For the native 4.0 PDF planner, use an explicit chapter list if filenames
+contain non-ASCII characters and their reading order matters. List paths
+relative to `chapters_dir` in the desired order. For example, to keep chapter 2
+before chapter 10:
+
+```yaml
+input:
+  chapters_dir: chapters
+  glob: '*.md'
+  order: natural
+  explicit_files: ['chapter-2-café.md', 'chapter-10.md']
+```
+
+A nonempty list takes precedence over discovery. With `explicit_files: []`,
+the planner supports only `*.md` directly in `chapters_dir`. Other patterns
+are unsupported; if nothing matches, planning fails rather than returning an
+empty plan. Neither case produces a partial plan.
+
+- **Natural order:** All matched filenames must be ASCII. A single non-ASCII
+  match rejects the whole plan. With ASCII names, `chapter-2.md` precedes
+  `chapter-10.md`.
+- **Alphabetical order:** To discover valid UTF-8 filenames automatically,
+  set `order: alphabetical`. This compares names as written: `chapter-10.md`
+  precedes `chapter-2.md`. Use the explicit list above if that is not the
+  intended reading order.
+
+This is a planning restriction, not a change to schema `version: 1` or to the
+3.x renderer. It does not enable public PDF rendering in Go.
+
 ## Native configuration validation
 
 This guidance applies to the native 4.0 candidate, not the 3.x Bash executable.

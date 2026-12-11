@@ -1,7 +1,7 @@
 # Breaking-change register
 
 **Approved for 4.0:** CFG-01 decisions C1–C5, rejected-argument diagnostic representation, tag-free YAML configuration, qualified local configuration-file admission, and bounded public stylesheet
-admission. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
+admission, plus the natural-order PDF discovery exception below. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
 
 Use this register as the single index for individually approved breaking changes. Each entry must record:
 
@@ -9,6 +9,35 @@ Use this register as the single index for individually approved breaking changes
 - The affected contracts, old and new behavior, and consumer impact.
 - Migration instructions, updated examples, the changelog entry, and toolkit and configuration contract version impacts.
 - Verification commands and results, including compatibility and security coverage where relevant.
+
+## Native PDF discovery: ASCII filenames for natural order
+
+**Approval:** The maintainer individually approved this public toolkit 4.0
+exception under [ADR V4-002](adr/002.md) for natural `*.md` discovery with an
+empty explicit list. This decision is separate from the implementation review
+(`review-3b021baabc5a70f7`, tree `a47b385ae895b2fe2feecb049d698d55125b5dd8`).
+
+**Reason and impact:** Legacy accepts non-ASCII filenames, but Python 3.12.16
+and 3.15.3 order `digit-11.md` and `digit-𐵂.md` differently: their Unicode
+databases disagree about U+10D42. Rather than silently choose one chapter
+sequence, the native planner rejects natural discovery if any matched filename
+is non-ASCII. Alphabetical discovery and explicit lists are not subject to
+that restriction. This is not approval for other discovery patterns or changes
+to explicit selection, public render, or configuration contract `version: 1`.
+
+**Migration:** See the [ordered-list example](../../docs/user/migration.md#native-pdf-chapter-discovery)
+and [unreleased changelog](../../CHANGELOG.md). Use alphabetical order only when
+its ordering is acceptable; otherwise list chapters explicitly.
+
+**Verification:** On macOS ARM64/local APFS, `go test ./internal/renderplan`
+on the reviewed candidate matched the legacy dry-run from two working
+directories: 13 natural paths / 17 argv, 15 alphabetical paths / 17 argv,
+and the explicit manual's 7 paths / 37 argv. Independent Python 3.12/3.15
+checks confirmed rejection of the disputed pair without partial inputs and
+preserved alphabetical and explicit controls. Guarded planning succeeded with
+file creation, fork and external execution denied. The local repository gate
+passed 1,200/1,200. This is not cross-platform qualification, complete
+V4-012 acceptance, or evidence that Go generated a PDF.
 
 ## CFG-01 public compatibility decisions
 
