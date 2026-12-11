@@ -30,9 +30,9 @@ var babelLanguage = map[string]string{
 	"it": "italian", "ca": "catalan", "nl": "dutch", "da": "danish", "nb": "norsk", "sv": "swedish",
 }
 
-// pdfInputs projects the explicit-chapter, default-template PDF subset of the
-// 3.x plan. The selected filename is the original config name, not a resolved
-// file target. The date's location is the caller's local planning location.
+// pdfInputs projects the default-template PDF subset of the 3.x plan.
+// The selected filename is the original config name, not a resolved file
+// target. The date's location is the caller's local planning location.
 func pdfInputs(value map[string]any, metadataKeys []config.MetadataKey, selected, toolkitRoot string, date time.Time) (PDFInputs, error) {
 	if filepath.Separator != '/' {
 		return PDFInputs{}, errors.New("pdf_posix_paths_required")
@@ -208,8 +208,8 @@ func portablePlainMetadataKey(key string) bool {
 
 func pdfChapters(base string, input map[string]any) ([]string, error) {
 	explicit := input["explicit_files"].([]any)
-	if len(explicit) == 0 {
-		return nil, errors.New("pdf_explicit_chapters_required")
+	if len(explicit) == 0 && input["glob"] != "*.md" {
+		return nil, errors.New("pdf_unsupported_chapter_glob")
 	}
 	dir, err := joinPDFPath(base, input["chapters_dir"].(string))
 	if err != nil {
@@ -217,6 +217,9 @@ func pdfChapters(base string, input map[string]any) ([]string, error) {
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return nil, errors.New("pdf_chapters_directory_unavailable")
+	}
+	if len(explicit) == 0 {
+		return discoverPDFChapters(dir, input["order"] == "natural")
 	}
 	chapters := make([]string, 0, len(explicit))
 	for _, entry := range explicit {

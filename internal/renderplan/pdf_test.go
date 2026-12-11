@@ -155,7 +155,6 @@ func TestPDFInputsRejectUnsupported(t *testing.T) {
 		value                any
 		category             string
 	}{
-		{"glob-only input", "input", "explicit_files", []any{}, "pdf_explicit_chapters_required"},
 		{"gated chapter", "input", "explicit_files", []any{map[string]any{"file": "01-overview.md", "formats": []any{"pdf"}}}, "pdf_explicit_chapter_not_string"},
 		{"missing chapter", "input", "explicit_files", []any{"missing.md"}, "pdf_explicit_chapter_not_regular"},
 		{"output excludes PDF", "output", "formats", []any{"epub"}, "pdf_not_selected"},
