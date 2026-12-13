@@ -3,6 +3,14 @@
 ## Mission and branch scope
 Build a standalone, local-first, MIT-licensed publishing CLI for PDF, EPUB and HTML across consuming repositories. Keep the declarative configuration model and one repository. `main` remains the stable release line until approved 4.0.0 cutover; `3.x` is the long-term 3.x maintenance branch. Freeze 3.x functionality except for critical security, data integrity and blocking compatibility patches. Port relevant fixes deliberately. Base migration feature branches on `4.x-dev` and target it for integration. Do not publish, merge, commit, push, create branches/issues/PRs, install dependencies or change external settings without explicit authorization for that operation.
 
+## Engineering principles
+
+All contributors and AI agents must read and follow [ENGINEERING.md](./ENGINEERING.md) before planning, implementing, testing or reviewing changes.
+
+These shared principles complement repository-specific requirements and governance. They do not override approved security guarantees, public contracts or mandatory review obligations.
+
+Report conflicts and request maintainer clarification.
+
 ## Migration rules
 - Go lives at the repository root. The current Bash/Python runtime remains the production reference until approved cutover; the supplied Go foundation is an identity-only prototype. Stable 4.0.0 requires a complete Go runtime and validated interchangeable adapters, not replacement of Pandoc, TeX, Mermaid or cwebp. Add native engines progressively later; remove superseded external adapters only after demonstrated native parity and explicit cutover approval.
 - Preserve behavior by default. Breaking public CLI, configuration or default behavior requires a major toolkit bump. Obtain explicit approval, document impact and migration, verify the change, and record it in the [breaking-change register](odd/migration/breaking-change-register.md), examples and changelog. Assess the configuration contract version independently. Do not drop legacy capabilities merely because they are difficult to migrate.
