@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"runtime"
 	"syscall"
 	"unicode/utf8"
 )
@@ -26,26 +27,60 @@ func readConfigPath(path string) ([]byte, error) {
 }
 
 func readDarwinConfig(path string, open func(string, int, os.FileMode) (*os.File, error)) ([]byte, error) {
+	handle, opened, err := openDarwinLocalAPFS(path, open)
+	if err != nil {
+		return nil, err
+	}
+	return readConfigBytes(handle, opened.Size())
+}
+
+var errChapterReadFailed = errors.New("pdf_chapter_read_failed")
+
+// ReadQualifiedChapter returns raw bytes from an admitted local APFS regular file
+// on macOS ARM64. The path expression is passed through to native traversal.
+func ReadQualifiedChapter(path string) ([]byte, error) {
+	if runtime.GOARCH != "arm64" {
+		return nil, errors.New("pdf_chapter_platform_unsupported")
+	}
+	handle, opened, err := openDarwinLocalAPFS(path, os.OpenFile)
+	if err != nil {
+		return nil, errChapterReadFailed
+	}
+	return readDarwinChapterBytes(handle, opened.Size())
+}
+
+func readDarwinChapterBytes(handle io.ReadCloser, size int64) ([]byte, error) {
+	// Bound reads to the descriptor's observed size, but allocate as bytes
+	// arrive rather than trusting that size. This is not a content snapshot.
+	bounded := &io.LimitedReader{R: handle, N: size}
+	data, err := io.ReadAll(bounded)
+	if closeErr := handle.Close(); err != nil || bounded.N != 0 || closeErr != nil {
+		return nil, errChapterReadFailed
+	}
+	return data, nil
+}
+
+func openDarwinLocalAPFS(path string, open func(string, int, os.FileMode) (*os.File, error)) (*os.File, os.FileInfo, error) {
 	before, err := os.Stat(path)
 	if err != nil {
-		return nil, errConfigFileUnavailable
+		return nil, nil, errConfigFileUnavailable
 	}
 	if !before.Mode().IsRegular() {
-		return nil, errConfigFileUnsupported
+		return nil, nil, errConfigFileUnsupported
 	}
 	if err := checkDarwinConfigFS(func(stat *syscall.Statfs_t) error { return syscall.Statfs(path, stat) }); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Preflight is not atomic; these flags mitigate FIFO and terminal hazards,
 	// but cannot prevent all open-time effects after a path replacement.
 	handle, err := open(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0)
 	if err != nil {
-		return nil, errConfigFileUnavailable
+		return nil, nil, errConfigFileUnavailable
 	}
-	reject := func(err error) ([]byte, error) {
+	reject := func(err error) (*os.File, os.FileInfo, error) {
 		_ = handle.Close()
-		return nil, err
+		return nil, nil, err
 	}
 	opened, err := handle.Stat()
 	if err != nil {
@@ -60,7 +95,7 @@ func readDarwinConfig(path string, open func(string, int, os.FileMode) (*os.File
 	if err := checkDarwinConfigFS(func(stat *syscall.Statfs_t) error { return syscall.Fstatfs(int(handle.Fd()), stat) }); err != nil {
 		return reject(err)
 	}
-	return readConfigBytes(handle, opened.Size())
+	return handle, opened, nil
 }
 
 // Admit each path and descriptor before reading; aliases to an already checked

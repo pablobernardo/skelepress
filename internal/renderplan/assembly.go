@@ -1,6 +1,9 @@
 package renderplan
 
-import "bytes"
+import (
+	"bytes"
+	"unicode/utf8"
+)
 
 // AssemblePlainMarkdown joins the selected chapters without sibling-link
 // rewriting or injected page breaks. The caller owns chapter read admission;
@@ -13,11 +16,21 @@ func (inputs PDFInputs) AssemblePlainMarkdown(readChapter func(string) ([]byte, 
 			return nil, err
 		}
 		// Python's UTF-8 reader ignores malformed bytes before translating newlines.
-		text := bytes.ToValidUTF8(data, nil)
-		text = bytes.ReplaceAll(text, []byte("\r\n"), []byte("\n"))
-		text = bytes.ReplaceAll(text, []byte("\r"), []byte("\n"))
+		if !utf8.Valid(data) {
+			data = bytes.ToValidUTF8(data, nil)
+		}
 		merged.WriteByte('\n')
-		merged.Write(text)
+		// Copy spans straight into the result, without a second chapter buffer
+		// for newline translation and without changing the caller's bytes.
+		for {
+			line, rest, found := bytes.Cut(data, []byte("\r"))
+			merged.Write(line)
+			if !found {
+				break
+			}
+			merged.WriteByte('\n')
+			data = bytes.TrimPrefix(rest, []byte("\n"))
+		}
 		merged.WriteString("\n\n")
 	}
 	return merged.Bytes(), nil

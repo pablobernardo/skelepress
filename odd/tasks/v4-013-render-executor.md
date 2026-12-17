@@ -35,6 +35,12 @@ For M1 only, assemble the plain chapters selected by `LoadPDF` in order, indepen
 
 This in-memory step grants no file access and does not implement sibling-link rewriting, optional page breaks, tool invocation or publication. V4-011 and V4-014 remain prerequisites for the executor.
 
+## M1.3 — Qualified local chapter reading
+
+For the M1 plain-chapter job on macOS ARM64, pass `LoadPDF` selections to `AssemblePlainMarkdown` in order. Admit regular files on local APFS, preserving absolute paths and symlink traversal. Recheck type, identity and filesystem on the opened descriptor before reading raw bytes. Reject unsupported platforms and failed reads without partial Markdown. No tools or output files are involved.
+
+Admission is not containment or a race-free snapshot. Memory scales with the assembled document plus the largest chapter and its decoding buffers. There is no chapter or aggregate size cap; large inputs can exhaust memory. Configuration and stylesheet limits remain separate.
+
 ## Stop conditions
 
 Baseline mismatch, missing evidence, unsupported platform, security regression or unapproved breaking change. Refine task-specific test cases before implementation.
