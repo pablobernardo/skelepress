@@ -3,6 +3,7 @@
 package renderplan
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,6 +42,36 @@ func TestLoadPDF(t *testing.T) {
 	got, err = LoadPDF(filepath.Join(root, "tests/fixtures/invalid-missing-version.yaml"), root, date)
 	if err == nil || got.Chapters != nil || got.Argv != nil {
 		t.Fatalf("invalid configuration produced inputs: %v, %v", got, err)
+	}
+}
+
+func TestLoadPDFMinimalConformance(t *testing.T) {
+	root := manualRoot(t)
+	fixtures := filepath.Join(root, "tests/conformance")
+	cases := filepath.Join(fixtures, "cases")
+	raw, err := os.ReadFile(filepath.Join(fixtures, "expected/minimal.plan.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want struct {
+		Chapters []string
+		Pandoc   struct{ Argv []string }
+	}
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	expand := strings.NewReplacer("<CASES>", cases, "<REPO>", root)
+	for _, values := range [][]string{want.Chapters, want.Pandoc.Argv} {
+		for i, value := range values {
+			values[i] = expand.Replace(value)
+		}
+	}
+	got, err := LoadPDF(filepath.Join(cases, "minimal.yaml"), root, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Chapters, want.Chapters) || !slices.Equal(got.Argv, want.Pandoc.Argv) {
+		t.Fatalf("minimal PDF inputs: got %+v, want %+v", got, want)
 	}
 }
 
