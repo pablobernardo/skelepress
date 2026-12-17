@@ -4,7 +4,7 @@ IDs are local planning identifiers, not GitHub issue numbers. Dependencies list 
 
 Track public fixtures from [V4-002](tasks/v4-002-compatibility-baseline.md) and compatibility/security checks in the owning slices; [V4-018](tasks/v4-018-differential-tests.md) aggregates cross-format evidence. Follow the [testing strategy](migration/testing-strategy.md) and record approved exceptions in the [breaking-change register](migration/breaking-change-register.md).
 
-**M1 (approved, internal):** Generate one real PDF with the native Go runtime and existing Pandoc/XeLaTeX integration on macOS ARM64. [M1.1 — minimal PDF fixture contract](tasks/v4-013-render-executor.md#m11--minimal-pdf-fixture-contract) is the only active increment. This milestone does not change final task dependencies, platform and compatibility commitments, or release authority.
+**M1 (approved, internal):** Generate one real PDF with the native Go runtime and existing Pandoc/XeLaTeX integration on macOS ARM64. [M1.2 — deterministic Markdown assembly](tasks/v4-013-render-executor.md#m12--deterministic-markdown-assembly) builds on the integrated [M1.1 fixture contract](tasks/v4-013-render-executor.md#m11--minimal-pdf-fixture-contract). This milestone does not change final task dependencies, platform and compatibility commitments, or release authority.
 
 **Hold:** [V4-036](tasks/v4-036-release-channel-isolation.md) blocks all experimental tags and publication; neither beta nor stable readiness authorizes a release. Deferred native work starts only after separately approved stable cutover, then proceeds by capability.
 

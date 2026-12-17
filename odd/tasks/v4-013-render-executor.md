@@ -29,6 +29,12 @@ Use the existing public conformance case [`minimal.yaml`](../../tests/conformanc
 - **Explicit architectural or review-authority resolution.** Approve how a trusted local toolkit binds the template and filters used by preflight to those used by Pandoc for the duration of the job. `LoadPDF` accepts a caller-supplied root; a logical path is not a trust decision. M1.1 does not authorize a toolkit issuer, adapter implementation or review bypass. Leave the suspended V4-007, V4-008, V4-012 and V4-017 candidates untouched.
 - **Deferred beyond M1.** Custom templates, auxiliary metadata, advanced resources, additional formats, distribution and the full V4-013/platform acceptance remain outside this milestone.
 
+## M1.2 — Deterministic Markdown assembly
+
+For M1 only, assemble the plain chapters selected by `LoadPDF` in order, independently of execution. Match [legacy `merged_markdown`](../../scripts/runtime/render-native.py) byte for byte on `minimal.yaml`: decode each chapter as UTF-8 ignoring malformed bytes, normalize CRLF and lone CR to LF, then frame it with one leading and two trailing LFs without trimming. A failed read yields no partial document.
+
+This in-memory step grants no file access and does not implement sibling-link rewriting, optional page breaks, tool invocation or publication. V4-011 and V4-014 remain prerequisites for the executor.
+
 ## Stop conditions
 
 Baseline mismatch, missing evidence, unsupported platform, security regression or unapproved breaking change. Refine task-specific test cases before implementation.
