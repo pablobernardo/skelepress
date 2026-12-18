@@ -10,6 +10,14 @@ only after parity and approved cutover. The target decisions live in the interna
 migration plan, outside the published guides. They do not change the behavior
 described here.
 
+## Native process runner (development only)
+
+`internal/processrunner` is not wired into the CLI or publishing adapters. The caller supplies absolute executable and working-directory paths (an explicit `.exe` on Windows), literal arguments, the complete child environment, and a positive timeout. The runner does not search `PATH` or invoke a shell. Windows marshals arguments to a command line; the target must use compatible argument parsing.
+
+The runner retains up to 64 KiB from each stream and reports truncation separately without stopping the child. Errors classify invalid requests, start failures, unsuccessful exits, context termination, and I/O or wait failures without including paths, arguments, environment values or captured data. Callers must treat captured output as potentially sensitive.
+
+Cancellation requests termination of the direct child and waits for it. Pipe draining after the direct child finishes has a one-second grace period, even if a descendant holds a pipe open. Windows uses local, single-instance named pipes with overlapped parent reads and synchronous child writes. Setup fails if the Go runtime cannot poll the reader. Other platforms use ordinary OS pipes. On expiry the runner closes the readers and joins both copy operations before returning. The timeout is not a hard OS wall-clock bound. The runner does not authenticate executables, terminate process trees, or isolate filesystem or network access.
+
 ## Problem solved
 
 The original pipeline (a local `.pandoc/` directory) worked but was coupled to
