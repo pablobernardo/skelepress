@@ -17,3 +17,14 @@ func LoadPDF(explicit, toolkitRoot string, date time.Time) (PDFInputs, error) {
 	}
 	return pdfInputs(input.Value, input.MetadataKeys, input.SelectedPath, toolkitRoot, date)
 }
+
+// LoadPDFMarkdown validates and projects the selected PDF configuration, then
+// reads admitted chapters to assemble plain Markdown in memory. It does not
+// preflight, execute or publish a PDF job.
+func LoadPDFMarkdown(explicit, toolkitRoot string, date time.Time) ([]byte, error) {
+	inputs, err := LoadPDF(explicit, toolkitRoot, date)
+	if err != nil {
+		return nil, err
+	}
+	return inputs.AssemblePlainMarkdown(config.ReadQualifiedChapter)
+}

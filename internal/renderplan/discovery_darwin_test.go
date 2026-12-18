@@ -166,9 +166,14 @@ func TestPDFDiscoveryLegacyDryRun(t *testing.T) {
 func TestPDFDiscoveryReadOnly(t *testing.T) {
 	const guarded = "SKELEPRESS_TEST_GUARDED_DISCOVERY"
 	if project := os.Getenv(guarded); project != "" {
-		got, err := LoadPDF(filepath.Join(project, "config.yaml"), os.Getenv(guarded+"_ROOT"), time.Now())
+		root := os.Getenv(guarded + "_ROOT")
+		got, err := LoadPDF(filepath.Join(project, "config.yaml"), root, time.Now())
 		if err != nil || len(got.Chapters) != discoveryFixtureCount || len(got.Argv) == 0 {
 			t.Fatalf("guarded native plan = %+v, error = %v", got, err)
+		}
+		markdown, err := LoadPDFMarkdown(filepath.Join(project, "assembly.yaml"), root, time.Now())
+		if err != nil || string(markdown) != strings.Repeat("\n# Chapter\n\n\n", 2) {
+			t.Fatalf("guarded native Markdown = %q, error = %v", markdown, err)
 		}
 		return
 	}
@@ -184,6 +189,8 @@ func TestPDFDiscoveryReadOnly(t *testing.T) {
 	root := manualRoot(t)
 	project, cfg := discoveryProject(t, root)
 	writeDiscoveryFixture(t, filepath.Join(project, "config.yaml"), cfg)
+	explicit := bytes.Replace(cfg, []byte("explicit_files: []"), []byte("explicit_files: [chapter-2.md, linked.md]"), 1)
+	writeDiscoveryFixture(t, filepath.Join(project, "assembly.yaml"), explicit)
 
 	// A temporary file that is immediately removed would escape a directory
 	// inventory. Kill on creation, fork or exec of any other image instead.

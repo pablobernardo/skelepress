@@ -8,8 +8,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
+	"testing/iotest"
 )
 
 func TestReadConfigPathDarwin(t *testing.T) {
@@ -121,6 +123,34 @@ func TestDarwinConfigFilesystemPolicy(t *testing.T) {
 				return nil
 			})
 			checkConfigRead(t, nil, err, "", tc.want)
+		})
+	}
+}
+
+func TestReadDarwinChapterBytes(t *testing.T) {
+	for _, tc := range []struct {
+		name, input, want, diagnostic string
+		size                          int64
+		wantBytes                     int
+		readErr, closeErr             error
+	}{
+		{name: "returns raw bytes", input: "\xff\r\n", want: "\xff\r\n", size: 3, wantBytes: 3},
+		{name: "empty descriptor"},
+		{name: "does not read beyond descriptor size", input: "chapter plus growth", want: "chapter", size: 7, wantBytes: 7},
+		{name: "short read with huge reported size", input: "short", size: 1 << 60, wantBytes: 5, diagnostic: "pdf_chapter_read_failed"},
+		{name: "read error after prefix", input: "short", size: 6, wantBytes: 5, readErr: syscall.EIO, diagnostic: "pdf_chapter_read_failed"},
+		{name: "close error", input: "chapter", size: 7, wantBytes: 7, closeErr: syscall.EIO, diagnostic: "pdf_chapter_read_failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := &configTestHandle{Reader: strings.NewReader(tc.input), closeErr: tc.closeErr}
+			if tc.readErr != nil {
+				h.Reader = io.MultiReader(h.Reader, iotest.ErrReader(tc.readErr))
+			}
+			got, err := readDarwinChapterBytes(h, tc.size)
+			checkConfigRead(t, got, err, tc.want, tc.diagnostic)
+			if h.closes != 1 || h.bytes != tc.wantBytes {
+				t.Fatalf("read %d bytes; closed %d times", h.bytes, h.closes)
+			}
 		})
 	}
 }
