@@ -1,6 +1,6 @@
 # V4-009 — Process runner
 
-Status: Local candidate checked on macOS ARM64; review and native Windows qualification pending.
+Status: Internal functional milestone accepted for the original candidate. Native AMD64 qualification, integration acceptance and release acceptance remain open.
 Base: `3d2157e68daefdc2722c6f71fd20903380417b08` (tree `9d63b22e6e46b6556105a0053b26cb1eb6ba8538`).
 
 ## Objective
@@ -9,7 +9,7 @@ Implement a bounded subprocess runner with explicit argument vectors, cancellati
 
 ## Scope and dependencies
 
-Depends on V4-005. Limit changes to this capability and its tests/docs; no unrelated features, release or integration changes.
+Depends on V4-005. Scope is the standalone runner, its tests and documentation; no CLI or adapter wiring, unrelated features, release or integration changes. Candidate evidence does not establish integration or release acceptance.
 
 ## Acceptance and evidence
 
@@ -31,9 +31,9 @@ Baseline mismatch, missing evidence, unsupported platform, security regression o
 
 ## Tasks
 
-- T1 — S1–S5 — Implement runner and regression coverage inline (implemented; focused macOS checks passed).
-- T2 — S4–S5 — Local Go checks, cross-compilation, independent verification and one local commit (single unpublished candidate; identify by its sole parent and branch `feat/v4-009-async-pipes`).
-- T3 — S6 — Read-only successor eligibility and integration comparison (pending; no commit).
+- T1 — S1–S5 — Implement runner and regression coverage inline (implemented).
+- T2 — S4–S5 — Verification complete for the corrected functional candidate: native ARM64 execution, six-target cross-compilation, independent verification and native successor review (see L5).
+- T3 — S6 — Successor eligibility confirmed. Three-way comparison with `9cf3e92` preserved all five runner files and the integration branch's dependency declarations.
 
 ## Log
 
@@ -42,3 +42,9 @@ Baseline mismatch, missing evidence, unsupported platform, security regression o
 
 - L3 — Successor preparation uses the frozen base above. L1–L2 describe the predecessor only. No correction submission, recovery or new authority.
 - L4 — Go 1.27.5 on macOS ARM64: focused tests initially failed because the base lacked the package. Focused and full tests then passed (109 full-suite entries), including idle and busy holders returning control before release. Formatting, vet and race checks passed. Windows AMD64 and ARM64 builds, runner vet and test compilation passed; neither binary was run.
+- L5 — Functional evidence for `c91349d8be625b546929a97f3c48121465577629`:
+  - **Native macOS ARM64 (Go 1.27.5):** 23 focused entries and 110 full-suite entries passed; race, vet and format checks passed.
+  - **Native Debian 13 ARM64 and Windows 11 ARM64 (Go 1.27.4):** Debian passed 7 top-level tests and 16 subtests, including failed reader admission; Windows passed 6 top-level tests and 16 subtests. Neither run skipped any tests. In both runs, the runner returned before idle and busy inherited writers were explicitly released.
+  - **Cross-compilation (Go 1.27.5):** Builds and runner test compilation passed for macOS, Linux and Windows on AMD64 and ARM64. This is not native execution evidence; native AMD64 qualification remains open.
+  - **Verification and review:** Independent verification passed. After the non-Windows pollability correction, native successor review approved the candidate and the approval was acknowledged.
+  - **Evidence boundary:** These results apply to the original candidate, not the integrated tree, whose `go.mod` differs. They do not establish hosted CI, integration review, release readiness or full task closure.
