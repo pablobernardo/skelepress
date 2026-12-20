@@ -7,6 +7,6 @@ The fixed [source baseline](baseline.md) is main commit `8e391a106e10cc1d1bb5c94
 - Direction: [strategy](strategy.md), [roadmap and pending decisions](roadmap.md), [ODD task index](../v4-index.md).
 - Contracts: [compatibility](compatibility-contract.md), [breaking-change register](breaking-change-register.md), [capability boundaries](adapter-contracts.md), [dependency inventory](dependency-inventory.md).
 - Evidence and delivery: [engineering principles](engineering-principles.md), [security model](security-model.md), [testing strategy](testing-strategy.md), [risk register](risk-register.md), [release gates](release-strategy.md).
-- Decisions: [001 — Runtime and branch](adr/001.md), [002 — Compatibility](adr/002.md), [003 — Capability adapters](adr/003.md), [004 — Platforms and releases](adr/004.md), [005 — Go toolchain](adr/005.md), and [006 — Native engines (deferred)](adr/006.md).
+- Decisions: [001 — Runtime and branch](adr/001.md), [002 — Compatibility](adr/002.md), [003 — Capability adapters](adr/003.md), [004 — Platforms and releases](adr/004.md), [005 — Go toolchain](adr/005.md), [006 — Native engines (deferred)](adr/006.md), and [007 — Opt-in filesystem layout](adr/007.md).
 
 Use the [repository policy](../../AGENTS.md) for branch scope and the [existing architecture record](../../docs/dev/architecture.md) for legacy behavior and historical decisions. The supplied Go foundation is experimental; the legacy entrypoint and renderer remain the production reference until approved cutover.

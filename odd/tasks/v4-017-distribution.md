@@ -10,6 +10,8 @@ Assemble unpublished platform packages. Evaluate Windows installation mechanics 
 
 Depends on V4-005. Limit changes to this capability and its tests/docs; no unrelated features, release or Git mutations.
 
+The distribution layout follows [ADR 007](../migration/adr/007.md) for future opt-in managed installs. Qualify versioned placement, launcher ownership and platform behavior there without changing package bytes, the released defaults, or the payload inspection and qualification boundaries below.
+
 ## Acceptance and evidence
 
 - Record repeat-build evidence, intended asset layout, package identity by channel/version/OS/architecture, archive safety and checksums for six target combinations. Check that build output is from the declared ref, independent of local untracked files.
