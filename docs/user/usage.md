@@ -246,7 +246,15 @@ skelepress info
 skelepress info --json
 ```
 
-Manage the CLI locale:
+In the V4 native Go CLI, `skelepress locale show` prints the effective interface
+language and its source. `skelepress locale` and `skelepress locale ''` do the
+same. The first nonempty value of `SKELEPRESS_LANG`, `LC_ALL`, and `LANG` wins,
+in that order. If all three are empty or unset, the language is `en` and the
+source is `default`. If neither the winning value nor its base language has a
+catalog, the language is `en` but the original source is still shown. The native CLI
+does not read or save locale preferences and does not support `locale set`.
+
+Manage the CLI locale in the Bash CLI:
 
 ```bash
 skelepress locale show
@@ -334,6 +342,14 @@ Validate the configuration:
 ```bash
 skelepress validate-config -c skelepress.config.yaml
 ```
+
+The native 4.0 candidate also accepts `--config`. It requires an explicit file,
+uses the last selection, and runs no render engine. See the [4.0 migration
+guide](migration.md#native-configuration-validation) for local file admission,
+YAML and stylesheet limits, and diagnostic differences. The native validator
+checks that each `output.html.custom_css` entry is a readable UTF-8 regular file
+on local APFS: 1 MiB per file and 8 MiB total, counting repeated references to the
+same file once. It does not interpret CSS syntax, imports or assets.
 
 `validate-config` applies strict contract validation (required, types and disallowed fields), aligned with `schemas/skelepress-config.schema.json`, plus functional validation of critical paths (`input.chapters_dir`, `pandoc.template`, `pandoc.metadata_file` when set, `filters.extra_lua_filters`). `input.order` is additionally validated against its `enum`: a value other than `natural` or `alphabetical` is rejected here, before it reaches the render.
 

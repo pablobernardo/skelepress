@@ -22,9 +22,13 @@ const (
 	help
 	version
 	infoJSON
+	localeShow
+	validateConfig
+	renderConfig
 	unavailable
 	unknownCommand
 	unknownArgument
+	unknownValidateConfigArgument
 )
 
 // parse keeps the first offending argv token intact for the diagnostic.
@@ -47,15 +51,27 @@ func parse(args []string) (action, string) {
 			}
 		}
 		return infoJSON, ""
-	case "locale", "update", "doctor", "validate-config", "render", "draft", "book":
+	case "locale":
+		if len(args) == 1 || args[1] == "" || args[1] == "show" {
+			return localeShow, ""
+		}
+		return unavailable, ""
+	case "validate-config":
+		return validateConfig, ""
+	case "render":
+		if len(args) == 3 && (args[1] == "-c" || args[1] == "--config") && args[2] != "" {
+			return renderConfig, ""
+		}
+		return unavailable, ""
+	case "update", "doctor", "draft", "book":
 		return unavailable, ""
 	default:
 		return unknownCommand, args[0]
 	}
 }
 
-// Run writes the supported output to stdout. It does not access the filesystem,
-// network or external processes, and never invokes the legacy CLI.
+// Run writes command output to stdout. Validation may read local files; no
+// command uses the network, starts external processes or invokes the legacy CLI.
 func Run(args []string, out io.Writer) int {
 	cmd, token := parse(args)
 	switch cmd {
@@ -67,6 +83,12 @@ func Run(args []string, out io.Writer) int {
 		if err := json.NewEncoder(out).Encode(buildinfo.Current()); err == nil {
 			return 0
 		}
+	case localeShow:
+		if err := writeLocale(out); err == nil {
+			return 0
+		}
+	case validateConfig, renderConfig:
+		return runConfigCheck(cmd, args[1:], out)
 	case unavailable:
 		return 2
 	default:
@@ -75,6 +97,17 @@ func Run(args []string, out io.Writer) int {
 		}
 	}
 	return 1
+}
+
+func writeLocale(out io.Writer) error {
+	locale, source := i18n.ResolveWithSource(os.Getenv("SKELEPRESS_LANG"), os.Getenv("LC_ALL"), os.Getenv("LANG"))
+	messages, err := i18n.Load(locale)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "%s: %s\n%s: %s\n",
+		messages.Message("cli.locale.show.language"), locale, messages.Message("cli.locale.show.source"), source)
+	return err
 }
 
 func writeUsage(out io.Writer, cmd action, token string) error {
@@ -90,6 +123,8 @@ func writeUsage(out io.Writer, cmd action, token string) error {
 		diagnostic = messages.Format("cli.error.unknown_command", "command", diagnosticToken(token))
 	case unknownArgument:
 		diagnostic = messages.Format("cli.error.unknown_arg", "arg", diagnosticToken(token))
+	case unknownValidateConfigArgument:
+		diagnostic = messages.Format("cli.error.unknown_arg", "arg", "…")
 	}
 	if diagnostic != "" {
 		fmt.Fprintln(&text, "❌", diagnostic)
@@ -101,6 +136,12 @@ func writeUsage(out io.Writer, cmd action, token string) error {
 		"  skelepress -V\n" +
 		"  skelepress info --json\n" +
 		"  skelepress help | --help | -h\n")
+	if cmd == help {
+		text.WriteString("  skelepress locale show\n")
+	}
+	if cmd == help || cmd == unknownValidateConfigArgument {
+		text.WriteString("  skelepress validate-config -c <skelepress.config.yaml>\n")
+	}
 	_, err = io.WriteString(out, text.String())
 	return err
 }

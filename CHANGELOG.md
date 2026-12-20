@@ -9,6 +9,19 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ## [Unreleased]
 
+### Changed
+
+- The native 4.0 PDF planner candidate restricts natural `*.md` discovery to
+  ASCII filenames. Use alphabetical order for valid UTF-8 names or an explicit
+  list to preserve reading order. See [Native PDF chapter discovery](docs/user/migration.md#native-pdf-chapter-discovery).
+- The native 4.0 `validate-config` candidate requires an explicit `-c` or
+  `--config` selection and validates in-process on qualified local APFS. It
+  rejects ambiguous or over-limit YAML and redacts unsafe diagnostic detail.
+  The configuration schema stays at `version: 1`; see the
+  [4.0 migration guide](docs/user/migration.md#native-configuration-validation).
+- Native `validate-config` checks UTF-8 stylesheets only on local APFS, up to
+  1 MiB per file and 8 MiB per invocation. Repeated references to the same file
+  count once. CSS syntax and resource checks are not part of this validation.
 
 ## [3.12.0] - 2026-12-02
 

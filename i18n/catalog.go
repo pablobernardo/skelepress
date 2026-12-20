@@ -17,12 +17,23 @@ const defaultLocale = "en"
 // exact catalog and base language. An unsupported source does not yield to a
 // lower-priority environment variable.
 func Resolve(override, lcAll, lang string) string {
-	raw := override
-	if raw == "" {
-		raw = lcAll
-	}
-	if raw == "" {
-		raw = lang
+	locale, _ := ResolveWithSource(override, lcAll, lang)
+	return locale
+}
+
+// ResolveWithSource reports the winning environment variable, or "default"
+// when all are empty. Catalog fallback does not change the source.
+func ResolveWithSource(override, lcAll, lang string) (locale, source string) {
+	var raw string
+	switch {
+	case override != "":
+		raw, source = override, "SKELEPRESS_LANG"
+	case lcAll != "":
+		raw, source = lcAll, "LC_ALL"
+	case lang != "":
+		raw, source = lang, "LANG"
+	default:
+		return defaultLocale, "default"
 	}
 	if suffix := strings.IndexAny(raw, ".@"); suffix >= 0 {
 		raw = raw[:suffix]
@@ -38,12 +49,12 @@ func Resolve(override, lcAll, lang string) string {
 		}
 	}, strings.TrimRight(raw, "\n")) // Bash command substitution discards only trailing LF.
 	if catalogName(normalized) != "" {
-		return normalized
+		return normalized, source
 	}
 	if base, _, regional := strings.Cut(normalized, "-"); regional && catalogName(base) != "" {
-		return base
+		return base, source
 	}
-	return defaultLocale
+	return defaultLocale, source
 }
 
 // catalogName matches caller data to embedded entries before forming a path.

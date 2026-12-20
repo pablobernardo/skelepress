@@ -168,6 +168,7 @@
   "validate.error.root_type": "L'arrel ha de ser de tipus {type}",
   "validate.error.field_type": "'{label}' ha de ser de tipus {type}",
   "validate.error.not_in_enum": "'{label}' ha de ser un de: {allowed} ( rebut '{value}')",
+  "validate.native.error.no_any_of_match": "'{label}' no coincideix amb cap estructura admesa",
   "validate.error.object_type": "'{label}' ha de ser de tipus object",
   "validate.error.missing_required": "A '{label}' falten camps requerits: {fields}",
   "validate.error.extra_fields": "A '{label}' hi ha camps no permesos: {fields}",

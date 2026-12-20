@@ -1,8 +1,89 @@
 # Migration guides
 
 What a consuming repository has to act on when the toolkit version changes,
-newest first. Configuration contract `version: 1` is unchanged in every section
-here, so a validated configuration never has to be rewritten for a migration.
+newest first. Toolkit versions and the configuration contract `version` are
+independent.
+
+## Native PDF chapter discovery
+
+For the native 4.0 PDF planner, use an explicit chapter list if filenames
+contain non-ASCII characters and their reading order matters. List paths
+relative to `chapters_dir` in the desired order. For example, to keep chapter 2
+before chapter 10:
+
+```yaml
+input:
+  chapters_dir: chapters
+  glob: '*.md'
+  order: natural
+  explicit_files: ['chapter-2-café.md', 'chapter-10.md']
+```
+
+A nonempty list takes precedence over discovery. With `explicit_files: []`,
+the planner supports only `*.md` directly in `chapters_dir`. Other patterns
+are unsupported; if nothing matches, planning fails rather than returning an
+empty plan. Neither case produces a partial plan.
+
+- **Natural order:** All matched filenames must be ASCII. A single non-ASCII
+  match rejects the whole plan. With ASCII names, `chapter-2.md` precedes
+  `chapter-10.md`.
+- **Alphabetical order:** To discover valid UTF-8 filenames automatically,
+  set `order: alphabetical`. This compares names as written: `chapter-10.md`
+  precedes `chapter-2.md`. Use the explicit list above if that is not the
+  intended reading order.
+
+This is a planning restriction, not a change to schema `version: 1` or to the
+3.x renderer. It does not enable public PDF rendering in Go.
+
+## Native configuration validation
+
+This guidance applies to the native 4.0 candidate, not the 3.x Bash executable.
+The configuration remains `version: 1`; do not change that value during migration.
+
+```bash
+skelepress validate-config --config examples/manual/skelepress.config.yaml
+```
+
+Pass `-c` or `--config` with a filename. Only the last selection is used, and it
+must not be empty. There is no implicit discovery, defaults merge or fallback
+loader. Native file admission is qualified on macOS ARM64 with local APFS. If
+admission fails, select a regular file on a supported local volume instead. Linux
+and Windows admission are not yet qualified. Validation does not run an engine
+or create render outputs.
+
+Use a single UTF-8 YAML mapping with unique keys, explicit values instead of
+aliases and merges, and no explicit tags. For example, replace `!!int "01"` with
+`1`, use `"1:30"` or `"2026-3-1"` for text, and use plain `true`, `false`, `null`
+or `0.5` for typed values. This is the same schema; only inputs that relied on
+legacy decoding or unrestricted reads need changes. Reduce overly large or deep
+configurations, shorten long paths or link chains, and simplify numeric literals
+without changing their meaning.
+
+The native validator requires each `output.html.custom_css` entry to point to a
+readable UTF-8 regular file on local APFS. The limit is 1 MiB per stylesheet and
+8 MiB total per invocation; references to the same physical file count once.
+A file that changes while it is being read may be rejected. These limits bound
+content reads, not elapsed time. Validation does not check CSS syntax, imports
+or assets; those are render preflight responsibilities.
+
+Copy remote or unsupported-volume stylesheets to local APFS and update their
+paths. Remove unused entries and trim or minify oversized stylesheets. The
+following still selects a stylesheet relative to `project.base_dir`:
+
+```yaml
+output:
+  html:
+    custom_css: [styles/brand.css]
+```
+
+A rejection still reports the affected list index without exposing the path or
+the underlying cause.
+
+Automation should use exit status: `0` is valid and `1` is rejected. Diagnostics
+are localized and written to stdout, with no validation output on stderr. Known
+schema fields are reported where safe; untrusted keys, values, resolved paths and
+underlying failure text may be omitted. Do not scrape diagnostic text as a data
+format.
 
 ## 3.3.1 — EPUB Mermaid background default
 

@@ -168,6 +168,7 @@
   "validate.error.root_type": "Roten måste vara av typen {type}",
   "validate.error.field_type": "'{label}' måste vara av typen {type}",
   "validate.error.not_in_enum": "'{label}' måste vara en av: {allowed} (fick '{value}')",
+  "validate.native.error.no_any_of_match": "'{label}' matchar ingen tillåten struktur",
   "validate.error.object_type": "'{label}' måste vara av typen object",
   "validate.error.missing_required": "I '{label}' saknas obligatoriska fält: {fields}",
   "validate.error.extra_fields": "I '{label}' finns det förbjudna fält: {fields}",

@@ -168,6 +168,7 @@
   ,"validate.error.root_type": "Root must be of type {type}"
   ,"validate.error.field_type": "'{label}' must be of type {type}"
   ,"validate.error.not_in_enum": "'{label}' must be one of: {allowed} (got '{value}')"
+  ,"validate.native.error.no_any_of_match": "'{label}' does not match any allowed shape"
   ,"validate.error.object_type": "'{label}' must be of type object"
   ,"validate.error.missing_required": "In '{label}' required fields are missing: {fields}"
   ,"validate.error.extra_fields": "In '{label}' there are disallowed fields: {fields}"

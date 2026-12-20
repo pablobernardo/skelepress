@@ -97,6 +97,8 @@ def check(legacy, native, root, target):
     # Prototype help deliberately omits commands that would require deferred runtimes.
     usage = b"\n".join((heading, version_flag, version_cmd, b"  skelepress -V",
                         b"  skelepress info --json", b"  skelepress help | --help | -h", b""))
+    native_help = usage + (b"  skelepress locale show\n"
+                              b"  skelepress validate-config -c <skelepress.config.yaml>\n")
     for args in ([], ["", "version"]):
         if args:
             equal(run(legacy, args), empty, "legacy empty command token")
@@ -106,7 +108,7 @@ def check(legacy, native, root, target):
     equal((expected_help[0], expected_help[2]), (0, b""), "legacy help streams/status")
     for arg in (["help"], ["-h"], ["--help"], ["help", "a path with spaces"]):
         equal(run(legacy, arg), expected_help, f"legacy help {arg}")
-        equal(run(native, arg), (0, usage, b""), f"prototype help {arg}")
+        equal(run(native, arg), (0, native_help, b""), f"prototype help {arg}")
     for arg in (["version"], ["-V"], ["--version"], ["--version", "two words", "--"]):
         equal(run(legacy, arg), (0, LEGACY_VERSION, b""), f"legacy version {arg}")
         equal(run(native, arg), (0, NATIVE_VERSION, b""), f"prototype version {arg}")
@@ -179,8 +181,12 @@ def check_rejections(run, legacy, native, legacy_usage, usage):
             new = f"❌ Unknown {kind}: {display}\n".encode()
             equal(run(legacy, args), (1, old + legacy_usage, b""), f"legacy diagnostic {args}")
             equal(run(native, args), (1, new + usage, b""), f"prototype safe diagnostic {args}")
+    args = ["validate-config", "--", "chapter one.md"]
+    equal(run(legacy, args), (1, "❌ Unknown argument: --\n".encode() + legacy_usage, b""), "legacy validation reject")
+    validate_usage = usage + b"  skelepress validate-config -c <skelepress.config.yaml>\n"
+    equal(run(native, args), (1, "❌ Unknown argument: …\n".encode() + validate_usage, b""), "native validation reject")
     for args in (["render"], *([cmd, "--", "chapter one.md"] for cmd in
-                                ("locale", "update", "doctor", "validate-config", "render", "draft", "book"))):
+                                ("locale", "update", "doctor", "render", "draft", "book"))):
         equal(run(native, args), (2, b"", b""), f"unavailable {args}")
     return ampersand_modes
 

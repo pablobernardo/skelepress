@@ -168,6 +168,7 @@
   "validate.error.root_type": "De root moet van type {type} zijn",
   "validate.error.field_type": "'{label}' moet van type {type} zijn",
   "validate.error.not_in_enum": "'{label}' moet een van de volgende zijn: {allowed} (ontvangen '{value}')",
+  "validate.native.error.no_any_of_match": "'{label}' komt niet overeen met een toegestane structuur",
   "validate.error.object_type": "'{label}' moet van type object zijn",
   "validate.error.missing_required": "In '{label}' ontbreken verplichte velden: {fields}",
   "validate.error.extra_fields": "In '{label}' staan niet-toegestane velden: {fields}",
