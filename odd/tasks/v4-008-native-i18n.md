@@ -10,6 +10,8 @@ Port localized catalog loading, precedence and interpolation without embedding u
 
 Depends on V4-002, V4-005. Limit changes to this capability and its tests/docs; no unrelated features, release or Git mutations.
 
+Future global preference persistence follows [ADR 007](../migration/adr/007.md). Qualify the selected preference path, XDG override, and locale origin before and after opt-in and rollback. This does not extend the environment-only slice or change project locale handling.
+
 ## Acceptance and evidence
 
 - Compare every shipped catalog's key and placeholder sets; exercise locale precedence, fallback, malformed/unknown locales, and exact diagnostics. Machine keys and plan fields must not change with locale.
