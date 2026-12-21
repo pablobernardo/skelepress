@@ -1,0 +1,254 @@
+//go:build arm64 && !ios
+
+package minimalpdf
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"syscall"
+	"testing"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	testPublishMD  = "report-recorded.md"
+	testPublishPDF = "report-recorded.pdf"
+)
+
+func TestPublish(t *testing.T) {
+	const newMD, newPDF = "# new\n", "%PDF-1.7\nnew\nstartxref\n9\n%%EOF\n"
+	const oldMD, oldPDF = "# old\n", "%PDF-1.7\nold"
+
+	for _, tc := range []struct {
+		name      string
+		previous  bool
+		alter     func(*testing.T, string, string)
+		wantError bool
+		cause     error
+	}{
+		{name: "first publication"},
+		{name: "exchange previous pair", previous: true},
+		{name: "wrong Markdown", wantError: true, alter: func(t *testing.T, stage, _ string) {
+			writePublishFile(t, stage, testPublishMD, oldMD)
+		}},
+		{name: "empty PDF", previous: true, wantError: true, alter: func(t *testing.T, stage, _ string) {
+			writePublishFile(t, stage, testPublishPDF, "")
+		}},
+		{name: "invalid PDF", previous: true, wantError: true, alter: func(t *testing.T, stage, _ string) {
+			writePublishFile(t, stage, testPublishPDF, "not PDF")
+		}},
+		{name: "truncated PDF", previous: true, wantError: true, alter: func(t *testing.T, stage, _ string) {
+			writePublishFile(t, stage, testPublishPDF, "%PDF-1.7\npartial")
+		}},
+		{name: "missing PDF", previous: true, wantError: true, alter: func(t *testing.T, stage, _ string) {
+			mustPublish(t, os.Remove(filepath.Join(stage, testPublishPDF)))
+		}},
+		{name: "extra staged file", previous: true, wantError: true, alter: func(t *testing.T, stage, _ string) {
+			writePublishFile(t, stage, "unrelated", "do not publish")
+		}},
+		{name: "unrelated output file", previous: true, wantError: true, alter: func(t *testing.T, _, output string) {
+			writePublishFile(t, output, "unrelated", "do not move")
+		}},
+		{name: "incomplete previous pair", previous: true, wantError: true, alter: func(t *testing.T, _, output string) {
+			mustPublish(t, os.Remove(filepath.Join(output, testPublishMD)))
+		}},
+		{name: "output symlink", wantError: true, alter: func(t *testing.T, stage, output string) {
+			mustPublish(t, os.Symlink(filepath.Base(stage), output))
+		}},
+		{name: "staged PDF symlink", previous: true, wantError: true, alter: func(t *testing.T, stage, _ string) {
+			file := filepath.Join(stage, testPublishPDF)
+			mustPublish(t, os.Remove(file))
+			mustPublish(t, os.Symlink("../unrelated", file))
+		}},
+		{name: "previous PDF hard link", previous: true, wantError: true, alter: func(t *testing.T, _, output string) {
+			file := filepath.Join(output, testPublishPDF)
+			mustPublish(t, os.Remove(file))
+			mustPublish(t, os.Link(filepath.Join(output, "..", "unrelated"), file))
+		}},
+		{name: "nonprivate output", previous: true, wantError: true, alter: func(t *testing.T, _, output string) {
+			mustPublish(t, os.Chmod(output, 0755))
+		}},
+		{name: "nonprivate stage", previous: true, wantError: true, alter: func(t *testing.T, stage, _ string) {
+			mustPublish(t, os.Chmod(stage, 0755))
+		}},
+		{name: "ACL on otherwise private output", previous: true, wantError: true, alter: func(t *testing.T, _, output string) {
+			data, err := exec.Command("/bin/chmod", "+a", "everyone allow list,add_file,delete_child", output).CombinedOutput()
+			if err != nil {
+				t.Fatalf("set fixture ACL: %v: %s", err, data)
+			}
+		}},
+		{name: "kernel rejects exchange", previous: true, wantError: true, cause: unix.EPERM, alter: func(t *testing.T, _, output string) {
+			mustPublish(t, unix.Chflags(output, unix.UF_IMMUTABLE))
+			t.Cleanup(func() { mustPublish(t, unix.Chflags(output, 0)) })
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := physicalPublishTemp(t)
+			stage := filepath.Join(root, "stage")
+			output := filepath.Join(root, "output")
+			mustPublish(t, os.Mkdir(stage, 0700))
+			writePublishFile(t, stage, testPublishMD, newMD)
+			writePublishFile(t, stage, testPublishPDF, newPDF)
+			writePublishFile(t, root, "unrelated", "outside both directories")
+			if tc.previous {
+				mustPublish(t, os.Mkdir(output, 0700))
+				writePublishFile(t, output, testPublishMD, oldMD)
+				writePublishFile(t, output, testPublishPDF, oldPDF)
+			}
+			if tc.alter != nil {
+				tc.alter(t, stage, output)
+			}
+
+			before := snapshotPublish(t, root)
+			err := publish(stage, output, []byte(newMD))
+			if (err != nil) != tc.wantError {
+				t.Errorf("publish error = %v, want error %t", err, tc.wantError)
+			}
+			if tc.cause != nil && !errors.Is(err, tc.cause) {
+				t.Errorf("publish error = %v, want cause %v", err, tc.cause)
+			}
+			want := before
+			if !tc.wantError {
+				want = map[string]publishSnapshotEntry{
+					".":                        before["."],
+					"unrelated":                before["unrelated"],
+					"output":                   before["stage"],
+					"output/" + testPublishMD:  before["stage/"+testPublishMD],
+					"output/" + testPublishPDF: before["stage/"+testPublishPDF],
+				}
+				if tc.previous {
+					want["stage"] = before["output"]
+					want["stage/"+testPublishMD] = before["output/"+testPublishMD]
+					want["stage/"+testPublishPDF] = before["output/"+testPublishPDF]
+				}
+			}
+			assertPublishSnapshot(t, root, want)
+		})
+	}
+}
+
+func TestPublishRejectsPathAmbiguity(t *testing.T) {
+	root := physicalPublishTemp(t)
+	stage := filepath.Join(root, "stage")
+	mustPublish(t, os.Mkdir(stage, 0700))
+	writePublishFile(t, stage, testPublishMD, "# new\n")
+	writePublishFile(t, stage, testPublishPDF, "%PDF-1.7\n")
+	mustPublish(t, os.Symlink(".", filepath.Join(root, "alias")))
+	before := snapshotPublish(t, root)
+
+	for _, tc := range []struct{ name, stage, output string }{
+		{"same path", stage, stage},
+		{"relative output", stage, "output"},
+		{"non-sibling", stage, filepath.Join(stage, "output")},
+		{"noncanonical path", root + "/./stage", filepath.Join(root, "output")},
+		{"symlinked parent", filepath.Join(root, "alias", "stage"), filepath.Join(root, "alias", "output")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := publish(tc.stage, tc.output, []byte("# new\n")); err == nil {
+				t.Error("publish accepted ambiguous paths")
+			}
+			assertPublishSnapshot(t, root, before)
+		})
+	}
+
+	t.Run("case alias of stage", func(t *testing.T) {
+		alias := filepath.Join(root, "STAGE")
+		if _, err := os.Lstat(alias); os.IsNotExist(err) {
+			t.Skip("case-sensitive volume")
+		} else {
+			mustPublish(t, err)
+		}
+		if err := publish(stage, alias, []byte("# new\n")); err == nil {
+			t.Error("publish accepted output aliasing the stage")
+		}
+		assertPublishSnapshot(t, root, before)
+	})
+
+	t.Run("nonphysical spelling of dedicated output", func(t *testing.T) {
+		output := filepath.Join(root, "OUTPUT")
+		mustPublish(t, os.Mkdir(output, 0700))
+		writePublishFile(t, output, testPublishMD, "# old\n")
+		writePublishFile(t, output, testPublishPDF, "%PDF-1.7\nold")
+		alias := filepath.Join(root, "output")
+		if _, err := os.Lstat(alias); os.IsNotExist(err) {
+			t.Skip("case-sensitive volume")
+		} else {
+			mustPublish(t, err)
+		}
+		before := snapshotPublish(t, root)
+		if err := publish(stage, alias, []byte("# new\n")); err == nil {
+			t.Error("publish accepted case alias of existing output")
+		}
+		assertPublishSnapshot(t, root, before)
+	})
+}
+
+func physicalPublishTemp(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	mustPublish(t, err)
+	mustPublish(t, os.Chmod(root, 0700))
+	return root
+}
+
+func writePublishFile(t *testing.T, dir, name, data string) {
+	t.Helper()
+	mustPublish(t, os.WriteFile(filepath.Join(dir, name), []byte(data), 0600))
+}
+
+func mustPublish(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type publishSnapshotEntry struct {
+	mode    fs.FileMode
+	dev     int32
+	inode   uint64
+	content string
+}
+
+func snapshotPublish(t *testing.T, root string) map[string]publishSnapshotEntry {
+	t.Helper()
+	entries := make(map[string]publishSnapshotEntry)
+	mustPublish(t, filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		id := info.Sys().(*syscall.Stat_t)
+		entry := publishSnapshotEntry{mode: info.Mode(), dev: id.Dev, inode: id.Ino}
+		switch {
+		case info.Mode()&fs.ModeSymlink != 0:
+			entry.content, err = os.Readlink(path)
+		case info.Mode().IsRegular():
+			var data []byte
+			data, err = os.ReadFile(path)
+			entry.content = string(data)
+		}
+		entries[rel] = entry
+		return err
+	}))
+	return entries
+}
+
+func assertPublishSnapshot(t *testing.T, root string, want map[string]publishSnapshotEntry) {
+	t.Helper()
+	if got := snapshotPublish(t, root); !reflect.DeepEqual(got, want) {
+		t.Errorf("tree after publication = %v; want %v", got, want)
+	}
+}
