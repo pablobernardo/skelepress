@@ -5,6 +5,7 @@ package minimalpdf
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,9 +36,7 @@ func fixtureJob(t *testing.T, dir string) job {
 		checkJob(t, err)
 		checkJob(t, os.WriteFile(filepath.Join(base, name), b, 0600))
 	}
-	golden, err := os.ReadFile("../../tests/conformance/expected/minimal.plan.json")
-	checkJob(t, err)
-	return job{base: base, expected: golden, run: supervised}
+	return job{base: base, run: supervised}
 }
 
 func TestRejectedJob(t *testing.T) {
@@ -86,9 +85,23 @@ func TestInvocation(t *testing.T) {
 	t.Setenv("UNRELATED_PARENT", "not inherited")
 	spec, err := j.invocation(plan, root)
 	checkJob(t, err)
-	cwd, err := os.Getwd()
+	golden, err := os.ReadFile("../../tests/conformance/expected/minimal.plan.json")
 	checkJob(t, err)
-	if spec.Dir != cwd || !filepath.IsAbs(spec.Dir) || spec.Executable != j.pandoc || spec.Timeout <= 0 {
+	var want struct {
+		Chapters []string
+		Pandoc   struct{ Argv []string }
+	}
+	checkJob(t, json.Unmarshal(golden, &want))
+	expand := strings.NewReplacer("<CASES>", j.base, "<REPO>", root)
+	for _, list := range [][]string{want.Chapters, want.Pandoc.Argv} {
+		for i := range list {
+			list[i] = expand.Replace(list[i])
+		}
+	}
+	if !slices.Equal(plan.Argv, want.Pandoc.Argv) || !slices.Equal(plan.Chapters, want.Chapters) {
+		t.Fatal("plan mismatch")
+	}
+	if spec.Dir != j.base || !filepath.IsAbs(spec.Dir) || spec.Executable != j.pandoc || spec.Timeout <= 0 {
 		t.Fatal("effective invocation mismatch")
 	}
 	expected := []string{"HOME=" + j.base + "/scratch", "LANG=en_US.UTF-8", "PANDOC_EMOJI_BALLOT_ICONS=1", "PANDOC_EMOJI_DIR=" + j.base + "/output/emoji", "PANDOC_MERMAID_BACKGROUND=transparent", "PANDOC_MERMAID_BACKGROUND_EXPLICIT=1", "PANDOC_MERMAID_OUTPUT_DIR=" + j.base + "/output/mermaid", "PATH=" + j.base, "TMPDIR=" + j.base + "/scratch", "shell_escape=f"}
@@ -205,6 +218,29 @@ func checkReleased(t *testing.T, j job) {
 		checkJob(t, err)
 		if len(entries) != 0 {
 			t.Fatal("toolkit not released")
+		}
+	}
+}
+
+func TestFreshWorkspace(t *testing.T) {
+	for _, extra := range []string{"", "scratch", "output", "toolkit"} {
+		j := fixtureJob(t, t.TempDir())
+		checkJob(t, os.Chmod(j.base, 0700))
+		for _, name := range []string{"scratch", "toolkit"} {
+			checkJob(t, os.RemoveAll(filepath.Join(j.base, name)))
+		}
+		if extra != "" {
+			checkJob(t, os.Mkdir(filepath.Join(j.base, extra), 0700))
+		}
+		if fresh(j.base) != (extra == "") {
+			t.Fatalf("unexpected admission with %q", extra)
+		}
+		if fresh(".") {
+			t.Fatal("relative workspace")
+		}
+		checkJob(t, os.Chmod(j.base, 0755))
+		if fresh(j.base) {
+			t.Fatal("shared workspace")
 		}
 	}
 }

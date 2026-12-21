@@ -16,12 +16,21 @@ import (
 )
 
 const (
-	testPublishMD  = "report-recorded.md"
-	testPublishPDF = "report-recorded.pdf"
+	testPublishMD        = "report-recorded.md"
+	testPublishPDF       = "report-recorded.pdf"
+	testPublishFramedPDF = "%PDF-1.7\nnew\nstartxref\n9\n%%EOF\n"
 )
 
+func previousAlias(name string, link func(string, string) error) func(*testing.T, string, string) {
+	return func(t *testing.T, _, output string) {
+		file := filepath.Join(output, name)
+		mustPublish(t, os.Remove(file))
+		mustPublish(t, link(filepath.Join(output, "..", "unrelated"), file))
+	}
+}
+
 func TestPublish(t *testing.T) {
-	const newMD, newPDF = "# new\n", "%PDF-1.7\nnew\nstartxref\n9\n%%EOF\n"
+	const newMD, newPDF = "# new\n", testPublishFramedPDF
 	const oldMD, oldPDF = "# old\n", "%PDF-1.7\nold"
 
 	for _, tc := range []struct {
@@ -65,11 +74,10 @@ func TestPublish(t *testing.T) {
 			mustPublish(t, os.Remove(file))
 			mustPublish(t, os.Symlink("../unrelated", file))
 		}},
-		{name: "previous PDF hard link", previous: true, wantError: true, alter: func(t *testing.T, _, output string) {
-			file := filepath.Join(output, testPublishPDF)
-			mustPublish(t, os.Remove(file))
-			mustPublish(t, os.Link(filepath.Join(output, "..", "unrelated"), file))
-		}},
+		{name: "previous Markdown symlink", previous: true, wantError: true, alter: previousAlias(testPublishMD, os.Symlink)},
+		{name: "previous PDF symlink", previous: true, wantError: true, alter: previousAlias(testPublishPDF, os.Symlink)},
+		{name: "previous Markdown hard link", previous: true, wantError: true, alter: previousAlias(testPublishMD, os.Link)},
+		{name: "previous PDF hard link", previous: true, wantError: true, alter: previousAlias(testPublishPDF, os.Link)},
 		{name: "nonprivate output", previous: true, wantError: true, alter: func(t *testing.T, _, output string) {
 			mustPublish(t, os.Chmod(output, 0755))
 		}},
@@ -137,7 +145,7 @@ func TestPublishRejectsPathAmbiguity(t *testing.T) {
 	stage := filepath.Join(root, "stage")
 	mustPublish(t, os.Mkdir(stage, 0700))
 	writePublishFile(t, stage, testPublishMD, "# new\n")
-	writePublishFile(t, stage, testPublishPDF, "%PDF-1.7\n")
+	writePublishFile(t, stage, testPublishPDF, testPublishFramedPDF)
 	mustPublish(t, os.Symlink(".", filepath.Join(root, "alias")))
 	before := snapshotPublish(t, root)
 
@@ -156,6 +164,7 @@ func TestPublishRejectsPathAmbiguity(t *testing.T) {
 		})
 	}
 
+	const aliasError = "verify previous publication: publication directory must be private, caller-owned, physical, and on the parent volume"
 	t.Run("case alias of stage", func(t *testing.T) {
 		alias := filepath.Join(root, "STAGE")
 		if _, err := os.Lstat(alias); os.IsNotExist(err) {
@@ -163,8 +172,8 @@ func TestPublishRejectsPathAmbiguity(t *testing.T) {
 		} else {
 			mustPublish(t, err)
 		}
-		if err := publish(stage, alias, []byte("# new\n")); err == nil {
-			t.Error("publish accepted output aliasing the stage")
+		if err := publish(stage, alias, []byte("# new\n")); err == nil || err.Error() != aliasError {
+			t.Errorf("publish error = %v; want %q", err, aliasError)
 		}
 		assertPublishSnapshot(t, root, before)
 	})
@@ -173,7 +182,7 @@ func TestPublishRejectsPathAmbiguity(t *testing.T) {
 		output := filepath.Join(root, "OUTPUT")
 		mustPublish(t, os.Mkdir(output, 0700))
 		writePublishFile(t, output, testPublishMD, "# old\n")
-		writePublishFile(t, output, testPublishPDF, "%PDF-1.7\nold")
+		writePublishFile(t, output, testPublishPDF, "%PDF-1.7\nold\nstartxref\n9\n%%EOF\n")
 		alias := filepath.Join(root, "output")
 		if _, err := os.Lstat(alias); os.IsNotExist(err) {
 			t.Skip("case-sensitive volume")
@@ -181,8 +190,8 @@ func TestPublishRejectsPathAmbiguity(t *testing.T) {
 			mustPublish(t, err)
 		}
 		before := snapshotPublish(t, root)
-		if err := publish(stage, alias, []byte("# new\n")); err == nil {
-			t.Error("publish accepted case alias of existing output")
+		if err := publish(stage, alias, []byte("# new\n")); err == nil || err.Error() != aliasError {
+			t.Errorf("publish error = %v; want %q", err, aliasError)
 		}
 		assertPublishSnapshot(t, root, before)
 	})
