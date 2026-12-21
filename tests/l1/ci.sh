@@ -1,6 +1,14 @@
 #!/bin/bash
 # CI dependency declarations; real package installation/rendering runs in L2/L3.
 
+run_ci_security_thresholds_test() {
+  if python3 "${ROOT_DIR}/tests/l1/security_thresholds.py"; then
+    pass "security thresholds recognize only reviewed Semgrep warnings and preserve Gitleaks"
+  else
+    fail "security threshold regressions"
+  fi
+}
+
 run_ci_render_dependencies_test() {
   local rule
   for rule in fonts svg existing template browser; do

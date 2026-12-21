@@ -1,6 +1,6 @@
 // Package payloadidentity inspects the bounded, single-gzip tar profile used by
-// release packages. Digest agreement identifies bytes, not their publisher or
-// any installed instance. No member is extracted or resolved on the host.
+// release packages and qualifies controlled minimal PDF toolkit resources.
+// Digest agreement identifies bytes, not their publisher or an installed instance.
 package payloadidentity
 
 import (
@@ -41,8 +41,15 @@ type Identity struct {
 }
 
 // Inspect validates the whole archive against an independently trusted digest.
-// On every error it returns a zero Identity and a content-free diagnostic.
+// On every error it returns a zero Identity and a content-free diagnostic. It
+// does not extract members or resolve any paths on the host.
 func Inspect(archive []byte, expected [sha256.Size]byte) (Identity, error) {
+	return inspect(archive, expected, nil)
+}
+
+// collect, when supplied, observes validated regular members in memory only.
+// Its caller must discard everything collected if inspection later fails.
+func inspect(archive []byte, expected [sha256.Size]byte, collect func(string, []byte)) (Identity, error) {
 	if len(archive) > maxCompressedBytes {
 		return Identity{}, limit
 	}
@@ -70,7 +77,7 @@ func Inspect(archive []byte, expected [sha256.Size]byte) (Identity, error) {
 	if err != nil || input.Len() != 0 || len(raw)%block != 0 {
 		return Identity{}, invalid
 	}
-	return inspectTar(raw, sum)
+	return inspectTar(raw, sum, collect)
 }
 
 // gzip.Reader validates the outer length but exposes opaque Extra bytes.
@@ -89,7 +96,7 @@ func validExtra(extra []byte) bool {
 	return true
 }
 
-func inspectTar(raw []byte, sum [sha256.Size]byte) (Identity, error) {
+func inspectTar(raw []byte, sum [sha256.Size]byte, collect func(string, []byte)) (Identity, error) {
 	// Inspect physical records, not only logical Next results: tar.Reader skips
 	// extension records and accepts a missing end marker at a header boundary.
 	names := make(map[string]entry)
@@ -136,6 +143,9 @@ func inspectTar(raw []byte, sum [sha256.Size]byte) (Identity, error) {
 			hasVersion = true
 		case helperName:
 			result.EmojiHelper = true
+		}
+		if collect != nil && !dir {
+			collect(name, data[:len(data):len(data)])
 		}
 	}
 	return Identity{}, invalid
