@@ -160,7 +160,12 @@ func (j *job) admit(ctx context.Context, archive, digest string, legacyArchive b
 		}
 		archive = filepath.Join(parent, leaf)
 	}
-	if !physicalAbsolute(archive) || !config.QualifiedDirectory(filepath.Dir(archive)) {
+	archiveSpelling := archive
+	if legacyArchive {
+		// Only validate the spelling without colons; qualify and read the actual path below.
+		archiveSpelling = strings.ReplaceAll(archive, ":", "_")
+	}
+	if !physicalAbsolute(archiveSpelling) || !config.QualifiedDirectory(filepath.Dir(archive)) {
 		return errors.New("payload: unreadable archive or digest mismatch")
 	}
 	copy(j.pin[:], pin)

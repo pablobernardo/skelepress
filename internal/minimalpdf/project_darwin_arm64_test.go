@@ -25,15 +25,30 @@ func TestLegacyArchivePath(t *testing.T) {
 	checkJob(t, os.WriteFile(archive, j.archive, 0600))
 	checkJob(t, os.Symlink(dir, filepath.Join(root, "alias")))
 	checkJob(t, os.Symlink(archive, filepath.Join(dir, "leaf")))
+	checkJob(t, os.Mkdir(filepath.Join(root, "archive:parent"), 0700))
+	for _, name := range []string{"archives/payload:release", "archive:parent/payload", `archives/payload:\release`} {
+		checkJob(t, os.WriteFile(filepath.Join(root, name), j.archive, 0600))
+	}
+	checkJob(t, os.Symlink(archive, filepath.Join(dir, "leaf:alias")))
 	// A real preflight exit proves the archive passed the qualified read and
 	// digest check without requiring an installed toolchain.
 	checkJob(t, os.WriteFile(j.engine, []byte("#!/bin/sh\nexit 7\n"), 0700))
-	for _, tc := range []struct{ path, diagnostic string }{
-		{root + "//archives/payload", "preflight: xelatex exit 7\nprocess: unsuccessful exit"},
-		{root + "/alias/payload", "preflight: xelatex exit 7\nprocess: unsuccessful exit"},
-		{root + "/alias/leaf", "payload: unreadable archive or digest mismatch"},
+	const admitted = "preflight: xelatex exit 7\nprocess: unsuccessful exit"
+	const rejected = "payload: unreadable archive or digest mismatch"
+	for _, tc := range []struct {
+		path, diagnostic string
+		wrongDigest      bool
+	}{
+		{"//archives/payload", admitted, false},
+		{"/alias/payload", admitted, false},
+		{"/alias/leaf", rejected, false},
+		{"/archives/payload:release", admitted, false},
+		{"/archive:parent/payload", admitted, false},
+		{"/archives/payload:release", rejected, true},
+		{"/archives/leaf:alias", rejected, false},
+		{`/archives/payload:\release`, rejected, false},
 	} {
-		t.Run(tc.path[len(root):], func(t *testing.T) {
+		t.Run(tc.path, func(t *testing.T) {
 			base, err := filepath.EvalSymlinks(t.TempDir())
 			checkJob(t, err)
 			checkJob(t, os.Chmod(base, 0700))
@@ -43,14 +58,18 @@ func TestLegacyArchivePath(t *testing.T) {
 				checkJob(t, err)
 				checkJob(t, os.WriteFile(filepath.Join(base, name), data, 0600))
 			}
-			warning, err := Qualify(context.Background(), base, tc.path, fmt.Sprintf("%x", j.pin), j.pandoc, j.engine)
+			pin := j.pin
+			if tc.wrongDigest {
+				pin[0] ^= 1
+			}
+			warning, err := Qualify(context.Background(), base, root+tc.path, fmt.Sprintf("%x", pin), j.pandoc, j.engine)
 			if warning || err == nil || err.Error() != tc.diagnostic {
 				t.Errorf("warning %v, error %v; want %q", warning, err, tc.diagnostic)
 			}
 			if _, err := os.Lstat(filepath.Join(base, "output")); !os.IsNotExist(err) {
 				t.Fatalf("unexpected publication: %v", err)
 			}
-			if tc.path == root+"/alias/leaf" {
+			if tc.diagnostic == rejected {
 				entries, err := os.ReadDir(base)
 				if err != nil || len(entries) != 2 {
 					t.Fatalf("rejected archive changed workspace: %v %v", entries, err)
