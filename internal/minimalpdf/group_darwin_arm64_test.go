@@ -42,6 +42,30 @@ func TestGroupPreservesRunnerResult(t *testing.T) {
 	}
 }
 
+func TestGroupDrainsInheritedStreams(t *testing.T) {
+	for _, mode := range []string{"idle", "active"} {
+		t.Run(mode, func(t *testing.T) {
+			spec := groupToolSpec(t, "inherit", mode, "")
+			asset := filepath.Join(spec.Dir, "borrowed-resource")
+			spec.Args[len(spec.Args)-1] = asset
+			r, safe, err := supervised(context.Background(), spec)
+			if err != processrunner.ErrIO || !safe || !r.Waited || r.ExitCode != 0 {
+				t.Fatalf("inherited pipes: safe=%v err=%v waited=%v exit=%d", safe, err, r.Waited, r.ExitCode)
+			}
+			wantOut, wantErr := []byte("tool-out"), []byte("tool-err")
+			active := mode == "active"
+			if active {
+				wantOut = append(wantOut, bytes.Repeat([]byte("x"), processrunner.OutputLimit-len(wantOut))...)
+				wantErr = append(wantErr, bytes.Repeat([]byte("y"), processrunner.OutputLimit-len(wantErr))...)
+			}
+			if !bytes.Equal(r.Stdout, wantOut) || !bytes.Equal(r.Stderr, wantErr) || r.StdoutTruncated != active || r.StderrTruncated != active {
+				t.Fatalf("stream capture: lengths=%d/%d truncated=%v/%v", len(r.Stdout), len(r.Stderr), r.StdoutTruncated, r.StderrTruncated)
+			}
+			assertGroupResourceReleased(t, asset, "ready\nterm\ngraceful-exit\n")
+		})
+	}
+}
+
 func TestGroupTerminatesDescendants(t *testing.T) {
 	for _, tc := range []struct {
 		name, mode string
@@ -83,23 +107,28 @@ func TestGroupTerminatesDescendants(t *testing.T) {
 			if tc.want == processrunner.ErrExit && (!r.Waited || r.ExitCode != 7 || string(r.Stdout) != "tool-out" || string(r.Stderr) != "tool-err") {
 				t.Fatalf("normal exit lost direct-child result: %+v", r)
 			}
-			f, err := os.Open(asset)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-				t.Fatalf("descendant still holds the resource at release: %v", err)
-			}
 			want := "ready\nterm\n"
 			if tc.mode == "graceful" {
 				want += "graceful-exit\n"
 			}
-			data, err := os.ReadFile(asset)
-			if err != nil || string(data) != want {
-				t.Fatalf("descendant did not receive graceful termination before release: %q, %v", data, err)
-			}
+			assertGroupResourceReleased(t, asset, want)
 		})
+	}
+}
+
+func assertGroupResourceReleased(t *testing.T, asset, want string) {
+	t.Helper()
+	f, err := os.Open(asset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		t.Fatalf("descendant still holds the resource at release: %v", err)
+	}
+	data, err := os.ReadFile(asset)
+	if err != nil || string(data) != want {
+		t.Fatalf("descendant termination markers: got %q, %v; want %q", data, err, want)
 	}
 }
 
@@ -156,32 +185,55 @@ func TestPDFGroupTool(t *testing.T) {
 		if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
 			t.Fatal(err)
 		}
+		var writes <-chan time.Time
+		if mode == "active" {
+			// The runner closes its readers at the drain deadline. Stay alive
+			// with the resource held until group supervision sends TERM.
+			signal.Ignore(unix.SIGPIPE)
+			_, _ = os.Stdout.Write(bytes.Repeat([]byte("x"), processrunner.OutputLimit+1))
+			_, _ = os.Stderr.Write(bytes.Repeat([]byte("y"), processrunner.OutputLimit+1))
+			tick := time.NewTicker(5 * time.Millisecond)
+			defer tick.Stop()
+			writes = tick.C
+		}
 		if _, err := f.WriteString("ready\n"); err != nil {
 			t.Fatal(err)
 		}
 		guard := time.NewTimer(8 * time.Second)
-		select {
-		case <-term:
-			if _, err := f.WriteString("term\n"); err != nil {
-				t.Fatal(err)
-			}
-			if mode == "stubborn" {
-				<-guard.C
+		for {
+			select {
+			case <-writes:
+				_, _ = os.Stdout.WriteString("x")
+				_, _ = os.Stderr.WriteString("y")
+			case <-term:
+				if _, err := f.WriteString("term\n"); err != nil {
+					t.Fatal(err)
+				}
+				if mode == "stubborn" {
+					<-guard.C
+					_, _ = f.WriteString("expired\n")
+				} else if _, err := f.WriteString("graceful-exit\n"); err != nil {
+					t.Fatal(err)
+				}
+				os.Exit(0)
+			case <-guard.C:
 				_, _ = f.WriteString("expired\n")
-			} else if _, err := f.WriteString("graceful-exit\n"); err != nil {
-				t.Fatal(err)
+				os.Exit(0)
 			}
-		case <-guard.C:
-			_, _ = f.WriteString("expired\n")
 		}
-		os.Exit(0)
-	case "exit", "hold":
+	case "exit", "hold", "inherit":
 		null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
+		stdout, stderr := null, null
+		if action == "inherit" {
+			stdout, stderr = os.Stdout, os.Stderr
+			fmt.Fprint(stdout, "tool-out")
+			fmt.Fprint(stderr, "tool-err")
+		}
 		p, err := os.StartProcess(os.Args[0], []string{os.Args[0], os.Args[1], "--", "descendant", mode, asset},
-			&os.ProcAttr{Env: []string{"GORACE=atexit_sleep_ms=0"}, Files: []*os.File{null, null, null}})
+			&os.ProcAttr{Env: []string{"GORACE=atexit_sleep_ms=0"}, Files: []*os.File{null, stdout, stderr}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,6 +247,9 @@ func TestPDFGroupTool(t *testing.T) {
 			fmt.Fprint(os.Stdout, "tool-out")
 			fmt.Fprint(os.Stderr, "tool-err")
 			os.Exit(7)
+		}
+		if action == "inherit" {
+			os.Exit(0)
 		}
 		// Self-expire if a failed test leaves this helper alive.
 		time.Sleep(8 * time.Second)

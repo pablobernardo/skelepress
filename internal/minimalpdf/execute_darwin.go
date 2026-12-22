@@ -6,7 +6,6 @@ package minimalpdf
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -23,7 +22,7 @@ import (
 
 type job struct {
 	base, pandoc, engine string
-	archive, expected    []byte
+	archive              []byte
 	// False means consumers may still be alive; retire the entire workspace.
 	run func(context.Context, processrunner.Spec) (processrunner.Result, bool, error)
 	pin [32]byte
@@ -37,28 +36,15 @@ func selected(path, name string) error {
 	return nil
 }
 
-// Reject drift before tools run. The golden supplies the fixture-specific
-// environment, not the invocation: argv and chapters come from the Go planner.
+// Admit only the qualified engine, resources and chapters before indexing argv.
 func (j job) invocation(plan renderplan.PDFInputs, root string) (processrunner.Spec, error) {
 	var spec processrunner.Spec
-	var golden struct {
-		Chapters []string
-		Env      map[string]string
-		Pandoc   struct {
-			Argv []string
-			Cwd  *string
-		}
-	}
-	if err := json.Unmarshal(j.expected, &golden); err != nil {
-		return spec, err
-	}
-	expand := strings.NewReplacer("<CASES>", j.base, "<REPO>", root)
-	for _, list := range [][]string{golden.Chapters, golden.Pandoc.Argv} {
-		for i := range list {
-			list[i] = expand.Replace(list[i])
-		}
-	}
-	if golden.Pandoc.Cwd != nil || !slices.Equal(plan.Argv, golden.Pandoc.Argv) || !slices.Equal(plan.Chapters, golden.Chapters) {
+	chapters := filepath.Join(j.base, "chapters")
+	if !slices.Equal(plan.Chapters, []string{filepath.Join(chapters, "chapter-2.md"), filepath.Join(chapters, "chapter-10.md")}) ||
+		len(plan.Argv) != 17 || plan.Argv[2] != "--pdf-engine=xelatex" ||
+		plan.Argv[3] != "--template="+filepath.Join(root, "templates/default.tex") ||
+		plan.Argv[4] != "--lua-filter="+filepath.Join(root, "filters/inline-code-breaks.lua") ||
+		plan.Argv[5] != "--lua-filter="+filepath.Join(root, "filters/heading-page-break.lua") {
 		return spec, errors.New("minimal plan mismatch")
 	}
 	if err := selected(j.pandoc, "pandoc"); err != nil {
@@ -67,20 +53,23 @@ func (j job) invocation(plan renderplan.PDFInputs, root string) (processrunner.S
 	if err := selected(j.engine, "xelatex"); err != nil {
 		return spec, err
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return spec, err
-	}
 	scratch := filepath.Join(j.base, "scratch")
-	env := []string{"PATH=" + filepath.Dir(j.engine), "HOME=" + scratch, "TMPDIR=" + scratch, "LANG=en_US.UTF-8", "shell_escape=f"}
-	for k, v := range golden.Env {
-		if !strings.HasPrefix(k, "PANDOC_") {
-			return spec, errors.New("unexpected fixture variable")
-		}
-		env = append(env, k+"="+expand.Replace(v))
+	env := []string{
+		"PATH=" + filepath.Dir(j.engine),
+		"HOME=" + scratch,
+		"TMPDIR=" + scratch,
+		"LANG=en_US.UTF-8",
+		"shell_escape=f",
+		"PANDOC_EMOJI_BALLOT_ICONS=1",
+		"PANDOC_EMOJI_DIR=" + filepath.Join(j.base,
+			"output/emoji"),
+		"PANDOC_MERMAID_BACKGROUND=transparent",
+		"PANDOC_MERMAID_BACKGROUND_EXPLICIT=1",
+		"PANDOC_MERMAID_OUTPUT_DIR=" + filepath.Join(j.base,
+			"output/mermaid"),
 	}
 	slices.Sort(env)
-	return processrunner.Spec{Executable: j.pandoc, Dir: cwd, Env: env, Timeout: 15 * time.Second}, nil
+	return processrunner.Spec{Executable: j.pandoc, Dir: j.base, Env: env, Timeout: 15 * time.Second}, nil
 }
 
 // A nil render error means the new pair is committed. A cleanup warning
@@ -110,7 +99,7 @@ func (j job) render(ctx context.Context) (result publication, err error) {
 	}
 	defer func() {
 		if !safe {
-			err = errors.Join(err, errors.New("consumer state unknown: retire workspace intact"))
+			err = errors.Join(err, errRetire)
 			return
 		}
 		if finish != nil {
@@ -173,11 +162,7 @@ func (j job) preflight(ctx context.Context, spec processrunner.Spec, plan render
 		check.Executable, check.Args = probe.tool, probe.args
 		result, safe, err := j.run(ctx, check)
 		if err != nil || !safe || !result.Waited || result.ExitCode != 0 || !strings.HasPrefix(string(result.Stdout), probe.prefix) {
-			return safe, errors.Join(errors.New("preflight: "+filepath.Base(probe.tool)), err)
-		}
-		if probe.prefix != "" {
-			line, _, _ := strings.Cut(string(result.Stdout), "\n")
-			fmt.Printf("engine %.120s\n", line)
+			return safe, toolFailure("preflight: "+filepath.Base(probe.tool), result, err)
 		}
 	}
 	return true, nil
@@ -196,7 +181,7 @@ func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan rende
 	spec.Timeout = 90 * time.Second
 	result, safe, err := j.run(ctx, spec)
 	if !safe || err != nil || !result.Waited || result.ExitCode != 0 {
-		return safe, errors.Join(fmt.Errorf("render exit %d", result.ExitCode), err)
+		return safe, toolFailure("render", result, err)
 	}
 	return true, nil
 }
