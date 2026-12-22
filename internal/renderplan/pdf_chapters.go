@@ -3,13 +3,14 @@ package renderplan
 import (
 	"cmp"
 	"errors"
+	"io"
 	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
 )
 
-func discoverPDFChapters(dir string, natural bool) ([]string, error) {
+func discoverPDFChapters(dir string, natural bool, maxEntries int) ([]string, error) {
 	// Keep the directory requirement at open even if the earlier stat races
 	// with a replacement by a file or FIFO.
 	handle, err := os.Open(strings.TrimRight(dir, "/") + "/")
@@ -17,9 +18,16 @@ func discoverPDFChapters(dir string, natural bool) ([]string, error) {
 		return nil, errors.New("pdf_chapters_directory_unavailable")
 	}
 	// File.ReadDir retains directory order; os.ReadDir would pre-sort ties.
-	entries, readErr := handle.ReadDir(-1)
-	if closeErr := handle.Close(); readErr != nil || closeErr != nil {
+	count := -1
+	if maxEntries > 0 {
+		count = maxEntries + 1
+	}
+	entries, readErr := handle.ReadDir(count)
+	if closeErr := handle.Close(); (readErr != nil && readErr != io.EOF) || closeErr != nil {
 		return nil, errors.New("pdf_chapters_directory_unavailable")
+	}
+	if maxEntries > 0 && len(entries) > maxEntries {
+		return nil, errors.New("pdf_chapters_directory_limit")
 	}
 	type match struct {
 		path string

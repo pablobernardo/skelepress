@@ -18,8 +18,8 @@ type PlanningInput struct {
 
 // LoadForPlanning uses the same admission and validation as ValidateFile.
 // It returns a zero PlanningInput and a redacted diagnostic on failure.
-func LoadForPlanning(explicit string) (PlanningInput, ValidationMessage) {
-	file, failure := loadPublicConfigFile(explicit)
+func LoadForPlanning(explicit string, profile ...func(map[string]any) ValidationMessage) (PlanningInput, ValidationMessage) {
+	file, failure := loadPublicConfigFile(explicit, profile...)
 	if failure.Key != "" {
 		return PlanningInput{}, failure
 	}

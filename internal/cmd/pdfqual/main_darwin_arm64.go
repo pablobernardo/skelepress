@@ -19,7 +19,8 @@ func main() {
 	minimalpdf.RunWorkerIfRequested()
 	flags := flag.NewFlagSet("pdfqual", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	names := []string{"workspace", "archive", "sha256", "pandoc", "xelatex"}
+	required := []string{"workspace", "archive", "sha256", "pandoc", "xelatex"}
+	names := append(required, "config", "publish-dir")
 	values := make(map[string]string)
 	var duplicate error
 	for _, name := range names {
@@ -32,15 +33,37 @@ func main() {
 			return nil
 		})
 	}
-	if flags.Parse(os.Args[1:]) != nil || flags.NArg() != 0 || len(values) != len(names) {
+	parseErr := flags.Parse(os.Args[1:])
+	_, hasConfig := values["config"]
+	_, hasDestination := values["publish-dir"]
+	missing := false
+	for _, name := range required {
+		if _, present := values[name]; !present {
+			missing = true
+		}
+	}
+	if parseErr != nil || flags.NArg() != 0 || missing || hasConfig != hasDestination {
 		if duplicate != nil {
 			fmt.Fprintln(os.Stderr, duplicate)
 			os.Exit(2)
 		}
 		fmt.Fprintln(os.Stderr, "usage: pdfqual -workspace DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths)")
+		if hasConfig || hasDestination {
+			fmt.Fprintln(os.Stderr, "project: pdfqual -config FILE -workspace EMPTY_PRIVATE_DIR -publish-dir NEW_DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths; private publication parent)")
+		}
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	if hasConfig {
+		pdf, markdown, err := minimalpdf.QualifyProject(ctx, values["config"], values["workspace"], values["publish-dir"], values["archive"], values["sha256"], values["pandoc"], values["xelatex"])
+		stop()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Printf("published: %s and %s\n", pdf, markdown)
+		return
+	}
 	warning, err := minimalpdf.Qualify(ctx, values["workspace"], values["archive"], values["sha256"], values["pandoc"], values["xelatex"])
 	stop()
 	if err != nil {

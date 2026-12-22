@@ -33,7 +33,7 @@ var babelLanguage = map[string]string{
 // pdfInputs projects the default-template PDF subset of the 3.x plan.
 // The selected filename is the original config name, not a resolved file
 // target. The date's location is the caller's local planning location.
-func pdfInputs(value map[string]any, metadataKeys []config.MetadataKey, selected, toolkitRoot string, date time.Time) (PDFInputs, error) {
+func pdfInputs(value map[string]any, metadataKeys []config.MetadataKey, selected, toolkitRoot string, date time.Time, directoryLimit ...int) (PDFInputs, error) {
 	if filepath.Separator != '/' {
 		return PDFInputs{}, errors.New("pdf_posix_paths_required")
 	}
@@ -80,7 +80,11 @@ func pdfInputs(value map[string]any, metadataKeys []config.MetadataKey, selected
 	if err != nil {
 		return PDFInputs{}, err
 	}
-	chapters, err := pdfChapters(base, input)
+	maxEntries := 0
+	if len(directoryLimit) != 0 {
+		maxEntries = directoryLimit[0]
+	}
+	chapters, err := pdfChapters(base, input, maxEntries)
 	if err != nil {
 		return PDFInputs{}, err
 	}
@@ -206,7 +210,7 @@ func portablePlainMetadataKey(key string) bool {
 	return plainMetadataName.MatchString(key)
 }
 
-func pdfChapters(base string, input map[string]any) ([]string, error) {
+func pdfChapters(base string, input map[string]any, maxEntries int) ([]string, error) {
 	explicit := input["explicit_files"].([]any)
 	if len(explicit) == 0 && input["glob"] != "*.md" {
 		return nil, errors.New("pdf_unsupported_chapter_glob")
@@ -219,7 +223,7 @@ func pdfChapters(base string, input map[string]any) ([]string, error) {
 		return nil, errors.New("pdf_chapters_directory_unavailable")
 	}
 	if len(explicit) == 0 {
-		return discoverPDFChapters(dir, input["order"] == "natural")
+		return discoverPDFChapters(dir, input["order"] == "natural", maxEntries)
 	}
 	chapters := make([]string, 0, len(explicit))
 	for _, entry := range explicit {

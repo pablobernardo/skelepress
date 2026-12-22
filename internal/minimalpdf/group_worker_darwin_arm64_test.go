@@ -14,8 +14,6 @@ import (
 
 func TestMain(m *testing.M) {
 	RunWorkerIfRequested()
-	// Race-instrumented workers must exit before the grace period expires.
-	workerEnv = []string{"GORACE=atexit_sleep_ms=0"}
 	os.Exit(m.Run())
 }
 

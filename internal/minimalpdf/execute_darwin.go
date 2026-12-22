@@ -1,6 +1,6 @@
 //go:build arm64 && !ios
 
-// This qualification job only consumes a freshly provisioned copy of minimal.yaml.
+// PDF qualification accepts the pinned M1.5 fixture and controlled M2 projects.
 // It is not a general configuration or tool selection interface.
 package minimalpdf
 
@@ -22,6 +22,7 @@ import (
 
 type job struct {
 	base, pandoc, engine string
+	destination          string // empty for legacy fixture publication
 	archive              []byte
 	// False means consumers may still be alive; retire the entire workspace.
 	run func(context.Context, processrunner.Spec) (processrunner.Result, bool, error)
@@ -29,8 +30,11 @@ type job struct {
 }
 
 func selected(path, name string) error {
+	if !filepath.IsAbs(path) || filepath.Base(path) != name || strings.ContainsAny(path, ":\x00\r\n") {
+		return fmt.Errorf("unavailable: %s", name)
+	}
 	info, err := os.Stat(path)
-	if !filepath.IsAbs(path) || filepath.Base(path) != name || strings.ContainsAny(path, ":\n") || err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 		return fmt.Errorf("unavailable: %s", name)
 	}
 	return nil
@@ -47,6 +51,11 @@ func (j job) invocation(plan renderplan.PDFInputs, root string) (processrunner.S
 		plan.Argv[5] != "--lua-filter="+filepath.Join(root, "filters/heading-page-break.lua") {
 		return spec, errors.New("minimal plan mismatch")
 	}
+	return j.toolSpec()
+}
+
+func (j job) toolSpec() (processrunner.Spec, error) {
+	var spec processrunner.Spec
 	if err := selected(j.pandoc, "pandoc"); err != nil {
 		return spec, err
 	}
@@ -88,6 +97,11 @@ func (j job) render(ctx context.Context) (result publication, err error) {
 	if err != nil {
 		return result, err
 	}
+	return j.execute(ctx, plan, markdown, nil)
+}
+
+func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []byte, project *plannedPandoc) (result publication, err error) {
+	borrowed := filepath.Join(j.base, "toolkit")
 	resources, release, err := payloadidentity.QualifyToolkitResources(borrowed, j.archive, j.pin)
 	if err != nil {
 		return result, err
@@ -118,19 +132,32 @@ func (j job) render(ctx context.Context) (result publication, err error) {
 	if err != nil {
 		return result, err
 	}
-	spec, err := j.invocation(plan, root)
+	var spec processrunner.Spec
+	var probe []string
+	reader, destination, names := "markdown", filepath.Join(j.base, "output"), fixturePair
+	if project == nil {
+		spec, err = j.invocation(plan, root)
+		if err == nil {
+			probe = plan.Argv[3:6]
+		}
+	} else {
+		spec, err = j.toolSpec()
+		reader, destination = projectReader, j.destination
+		probe = project.probe
+		names = pairNames{markdown: project.stem + ".md", pdf: project.stem + ".pdf"}
+	}
 	if err != nil {
 		return result, err
 	}
-	safe, err = j.preflight(ctx, spec, plan)
+	safe, err = j.preflight(ctx, spec, reader, probe)
 	if err != nil {
 		return result, err
 	}
-	stage, err = os.MkdirTemp(j.base, ".stage-")
+	stage, err = os.MkdirTemp(filepath.Dir(destination), ".stage-")
 	if err != nil {
 		return result, err
 	}
-	safe, err = j.compilePDF(ctx, spec, plan, stage, markdown)
+	safe, err = j.compilePDF(ctx, spec, plan, project, names, stage, markdown)
 	if err != nil {
 		return result, err
 	}
@@ -139,15 +166,16 @@ func (j job) render(ctx context.Context) (result publication, err error) {
 	if err != nil {
 		return result, err
 	}
-	if err = ctx.Err(); err != nil {
-		return result, err
+	// The atomic rename is the commit point. Only legacy publication may
+	// displace files to stage, whose cleanup cannot turn success into failure.
+	err = publishPair(ctx, stage, destination, markdown, names, project == nil)
+	if err == nil && project != nil {
+		stage = ""
 	}
-	// The atomic rename in publish is the commit point. Only removal of
-	// displaced files remains; it cannot turn publication into failure.
-	return result, publish(stage, filepath.Join(j.base, "output"), markdown)
+	return result, err
 }
 
-func (j job) preflight(ctx context.Context, spec processrunner.Spec, plan renderplan.PDFInputs) (bool, error) {
+func (j job) preflight(ctx context.Context, spec processrunner.Spec, reader string, toolkitArgs []string) (bool, error) {
 	// Empty stdin exercises the actual Lua filters and LaTeX writer offline.
 	for _, probe := range []struct {
 		tool   string
@@ -156,7 +184,7 @@ func (j job) preflight(ctx context.Context, spec processrunner.Spec, plan render
 	}{
 		{j.engine, []string{"--version"}, "XeTeX"},
 		{j.pandoc, []string{"--version"}, "pandoc "},
-		{j.pandoc, []string{"-f", "markdown", "-t", "latex", plan.Argv[3], plan.Argv[4], plan.Argv[5]}, ""},
+		{j.pandoc, append([]string{"-f", reader, "-t", "latex"}, toolkitArgs...), ""},
 	} {
 		check := spec
 		check.Executable, check.Args = probe.tool, probe.args
@@ -168,16 +196,20 @@ func (j job) preflight(ctx context.Context, spec processrunner.Spec, plan render
 	return true, nil
 }
 
-func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan renderplan.PDFInputs, stage string, markdown []byte) (bool, error) {
-	md := filepath.Join(stage, "report-recorded.md")
+func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan renderplan.PDFInputs, project *plannedPandoc, names pairNames, stage string, markdown []byte) (bool, error) {
+	md, pdf := filepath.Join(stage, names.markdown), filepath.Join(stage, names.pdf)
 	if err := os.WriteFile(md, markdown, 0600); err != nil {
 		return true, err
 	}
-	spec.Args = slices.Clone(plan.Argv[1:])
-	spec.Args[0] = md
-	spec.Args[1] = "--pdf-engine=" + j.engine
-	spec.Args[len(spec.Args)-1] = filepath.Join(stage, "report-recorded.pdf")
-	spec.Args = append(spec.Args, "--pdf-engine-opt=-no-shell-escape")
+	if project == nil {
+		spec.Args = slices.Clone(plan.Argv[1:])
+		spec.Args[0] = md
+		spec.Args[1] = "--pdf-engine=" + j.engine
+		spec.Args[len(spec.Args)-1] = pdf
+		spec.Args = append(spec.Args, "--pdf-engine-opt=-no-shell-escape")
+	} else {
+		spec.Args = append([]string{md, "--from=" + projectReader, "-o", pdf}, project.args...)
+	}
 	spec.Timeout = 90 * time.Second
 	result, safe, err := j.run(ctx, spec)
 	if !safe || err != nil || !result.Waited || result.ExitCode != 0 {

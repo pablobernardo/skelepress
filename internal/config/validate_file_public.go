@@ -26,7 +26,7 @@ func ValidateFile(explicit string) ValidationMessage {
 	return failure
 }
 
-func loadPublicConfigFile(explicit string) (validatedConfigFile, ValidationMessage) {
+func loadPublicConfigFile(explicit string, profile ...func(map[string]any) ValidationMessage) (validatedConfigFile, ValidationMessage) {
 	var cwd string
 	if explicit != "" && !filepath.IsAbs(explicit) {
 		var err error
@@ -36,7 +36,11 @@ func loadPublicConfigFile(explicit string) (validatedConfigFile, ValidationMessa
 		}
 	}
 	var public ValidationMessage
-	file, err := loadValidatedConfigFile(cwd, explicit, executableToolkitRoot, &public)
+	var check func(map[string]any) ValidationMessage
+	if len(profile) > 0 {
+		check = profile[0]
+	}
+	file, err := loadCheckedConfigFile(cwd, explicit, executableToolkitRoot, check, &public)
 	if err == nil || public.Key != "" {
 		return file, public
 	}

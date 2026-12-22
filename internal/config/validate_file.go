@@ -27,6 +27,12 @@ type validatedConfigFile struct {
 }
 
 func loadValidatedConfigFile(invocationDir, explicit string, toolkitRoot func() string, public ...*ValidationMessage) (validatedConfigFile, error) {
+	return loadCheckedConfigFile(invocationDir, explicit, toolkitRoot, nil, public...)
+}
+
+// A planning profile may reject unsupported settings before resource checks
+// can follow their configured paths.
+func loadCheckedConfigFile(invocationDir, explicit string, toolkitRoot func() string, check func(map[string]any) ValidationMessage, public ...*ValidationMessage) (validatedConfigFile, error) {
 	selected, err := selectConfigPath(explicit, true)
 	if err != nil {
 		return validatedConfigFile{}, err
@@ -47,6 +53,12 @@ func loadValidatedConfigFile(invocationDir, explicit string, toolkitRoot func() 
 	origins, err := validatePOSIXPathOrigins(invocationDir, selected, value, public...)
 	if err != nil {
 		return validatedConfigFile{}, err
+	}
+	if check != nil {
+		if failure := check(value); failure.Key != "" {
+			*public[0] = failure
+			return validatedConfigFile{}, &schemaDiagnostic{Category: "planning_profile"}
+		}
 	}
 	if err := validateConfigResources(value, origins, toolkitRoot, len(public) != 0); err != nil {
 		return validatedConfigFile{}, err
