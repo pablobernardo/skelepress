@@ -4,6 +4,7 @@ package minimalpdf
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -26,6 +27,14 @@ const (
 // against concurrent changes by the caller or another process with its UID.
 // On exchange, the caller owns cleanup of the previous pair now at stage.
 func publish(stage, output string, markdown []byte) error {
+	return publishPair(context.Background(), stage, output, markdown, fixturePair, true)
+}
+
+type pairNames struct{ markdown, pdf string }
+
+var fixturePair = pairNames{markdown: publishMarkdown, pdf: publishPDF}
+
+func publishPair(ctx context.Context, stage, output string, markdown []byte, names pairNames, replace bool) error {
 	parent := filepath.Dir(stage)
 	if !filepath.IsAbs(stage) || filepath.Clean(stage) != stage || !filepath.IsAbs(output) ||
 		filepath.Clean(output) != output || stage == output || stage == "/" || output == "/" || filepath.Dir(output) != parent {
@@ -54,15 +63,15 @@ func publish(stage, output string, markdown []byte) error {
 	}
 	staged := os.NewFile(uintptr(stageFD), stage)
 	defer staged.Close()
-	if err := checkPublishPair(staged, stage, root.Dev, uid); err != nil {
+	if err := checkPublishPair(staged, stage, root.Dev, uid, names); err != nil {
 		return fmt.Errorf("verify staged publication: %w", err)
 	}
 
-	md, err := unix.Openat(stageFD, publishMarkdown, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	md, err := unix.Openat(stageFD, names.markdown, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return fmt.Errorf("open staged Markdown: %w", err)
 	}
-	file := os.NewFile(uintptr(md), publishMarkdown)
+	file := os.NewFile(uintptr(md), names.markdown)
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, int64(len(markdown))+1))
 	if err != nil {
@@ -72,32 +81,36 @@ func publish(stage, output string, markdown []byte) error {
 		return fmt.Errorf("staged Markdown does not match the assembled document")
 	}
 
-	if err := verifyPDF(stageFD); err != nil {
+	if err := verifyPDF(stageFD, names.pdf); err != nil {
 		return err
 	}
 	flag := uint32(unix.RENAME_EXCL)
-	outputFD, err := unix.Openat(fd, outputName, publishDirFlags, 0)
-	switch err {
-	case nil:
-		previous := os.NewFile(uintptr(outputFD), output)
-		defer previous.Close()
-		if err := checkPublishPair(previous, output, root.Dev, uid); err != nil {
-			return fmt.Errorf("verify previous publication: %w", err)
+	if replace {
+		outputFD, err := unix.Openat(fd, outputName, publishDirFlags, 0)
+		switch err {
+		case nil:
+			previous := os.NewFile(uintptr(outputFD), output)
+			defer previous.Close()
+			if err := checkPublishPair(previous, output, root.Dev, uid, names); err != nil {
+				return fmt.Errorf("verify previous publication: %w", err)
+			}
+			flag = unix.RENAME_SWAP
+		case unix.ENOENT:
+			// RENAME_EXCL refuses publication if an output has appeared.
+		default:
+			return fmt.Errorf("open previous publication: %w", err)
 		}
-		flag = unix.RENAME_SWAP
-	case unix.ENOENT:
-		// RENAME_EXCL refuses publication if an output has appeared.
-	default:
-		return fmt.Errorf("open previous publication: %w", err)
 	}
-
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := unix.RenameatxNp(fd, stageName, fd, outputName, flag|unix.RENAME_NOFOLLOW_ANY); err != nil {
 		return fmt.Errorf("commit publication: %w", err)
 	}
 	return nil
 }
 
-func checkPublishPair(dir *os.File, path string, dev int32, uid uint32) error {
+func checkPublishPair(dir *os.File, path string, dev int32, uid uint32, pair pairNames) error {
 	fd := int(dir.Fd())
 	var id unix.Stat_t
 	if err := unix.Fstat(fd, &id); err != nil {
@@ -112,7 +125,7 @@ func checkPublishPair(dir *os.File, path string, dev int32, uid uint32) error {
 		return err
 	}
 	slices.Sort(names)
-	if len(names) != 2 || names[0] != publishMarkdown || names[1] != publishPDF {
+	if len(names) != 2 || names[0] != pair.markdown || names[1] != pair.pdf {
 		return fmt.Errorf("publication directory must contain exactly the Markdown and PDF pair")
 	}
 	for _, name := range names {
@@ -123,7 +136,7 @@ func checkPublishPair(dir *os.File, path string, dev int32, uid uint32) error {
 		if leaf.Dev != dev || leaf.Uid != uid || leaf.Mode&unix.S_IFMT != unix.S_IFREG || leaf.Nlink != 1 {
 			return fmt.Errorf("publication artifact %s must be a caller-owned regular file without aliases", name)
 		}
-		if name == publishPDF && leaf.Size == 0 {
+		if name == pair.pdf && leaf.Size == 0 {
 			return fmt.Errorf("publication PDF is empty")
 		}
 	}
@@ -131,12 +144,12 @@ func checkPublishPair(dir *os.File, path string, dev int32, uid uint32) error {
 }
 
 // Check framing from our trusted renderer without loading the PDF into memory.
-func verifyPDF(dir int) error {
-	fd, err := unix.Openat(dir, publishPDF, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+func verifyPDF(dir int, pdf string) error {
+	fd, err := unix.Openat(dir, pdf, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return err
 	}
-	f := os.NewFile(uintptr(fd), publishPDF)
+	f := os.NewFile(uintptr(fd), pdf)
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {

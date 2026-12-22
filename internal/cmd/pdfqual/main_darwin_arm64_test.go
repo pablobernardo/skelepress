@@ -7,9 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"testing"
+
+	"github.com/pablobernardo/skelepress/internal/minimalpdf"
 )
 
 func TestMain(m *testing.M) {
+	minimalpdf.RunWorkerIfRequested()
 	if os.Getenv("PDFQUAL_TEST_ENTRY") == "1" {
 		main()
 		return
@@ -49,6 +52,9 @@ func TestArguments(t *testing.T) {
 			check(append(args, "-"+name+"=\x1b[31mprivate"), 2, want)
 		})
 	}
+	check([]string{"-h"}, 2, usage)
+	check([]string{"--help"}, 2, usage)
+	check([]string{"-config", first, "--help"}, 2, usage+"project: pdfqual -config FILE -workspace EMPTY_PRIVATE_DIR -publish-dir NEW_DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths; private publication parent)\n")
 	check(args[:8], 2, usage)
 	check(append(args, "--unknown"), 2, usage)
 	// Valid syntax reaches workspace admission, not a usage error.
