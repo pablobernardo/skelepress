@@ -45,4 +45,4 @@ Track public fixtures from [V4-002](tasks/v4-002-compatibility-baseline.md) and 
 | V4-033 | [Pandoc removal gate](tasks/v4-033-pandoc-removal-gate.md) | V4-029, V4-030, V4-032 | Proposed |
 | V4-034 | [Performance benchmarks](tasks/v4-034-performance-benchmarks.md) | V4-018 | Proposed |
 | V4-035 | [Native release gate](tasks/v4-035-native-release-gate.md) | V4-024, V4-026, V4-033, V4-034 | Proposed |
-| V4-036 | [Release channel isolation](tasks/v4-036-release-channel-isolation.md) | V4-001 | Proposed |
+| V4-036 | [Release channel isolation](tasks/v4-036-release-channel-isolation.md) | V4-001 | In progress |
