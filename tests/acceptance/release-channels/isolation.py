@@ -27,6 +27,7 @@ echo "$url" >> requests
 case "$url" in
   "$stable/latest") file=latest ;;
   "$stable/tags/$patch") file=stable ;;
+  "$stable/tags/$preview_tag") file= ;;
   "$experimental") file=next ;;
   "https://assets.invalid/$patch.tar.gz"|"https://assets.invalid/$patch.txt")
     cp "assets/${url##*/}" "$4"; exit ;;
@@ -54,14 +55,14 @@ def admitted(origin, metadata, data, checksums, approved):
     return (metadata["tag_name"] == tag
             and metadata["assets"][0]["name"] == name
             and digest(data) == build_digest
-            and checksums == f"{build_digest}  {name}\n")
+            and checksums == f"{build_digest}  {name}\n".encode("ascii"))
 
 
 def snapshot(root):
     return {p.relative_to(root): (p.lstat().st_mode,
                                  os.readlink(p) if p.is_symlink() else
                                  p.read_bytes() if p.is_file() else None)
-            for p in root.rglob("*")}
+            for p in (root, *root.rglob("*")) if os.path.lexists(p)}
 
 
 def exercise(root, source):
@@ -71,17 +72,7 @@ def exercise(root, source):
            "PATH": f"{root}/bin:{Path(sys.executable).parent}:/usr/bin:/bin",
            "SKELEPRESS_INSTALL_HOME": str(root / "stable-home"),
            "SKELEPRESS_INSTALL_DIR": str(root / "bin"),
-           "stable": API, "patch": STABLE, "experimental": NEXT_URL}
-    history = root / "requests"
-
-    def run(args, urls, status=0):
-        history.write_text("")
-        r = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True)
-        assert history.read_text().splitlines() == urls, (args, history.read_text())
-        assert r.returncode == status, (args, r)
-        return r
-
+           "stable": API, "patch": STABLE, "preview_tag": NEXT, "experimental": NEXT_URL}
     stable = json.loads(release(root, STABLE, DATE, "stable"))
     next_meta = json.loads(release(root, NEXT, DATE, "layout"))
     next_meta["assets"][0]["name"] = NEXT_ASSET
@@ -94,11 +85,19 @@ def exercise(root, source):
     for origin, meta, own, foreign in ((API, stable, patch, preview),
                                        (NEXT_API, next_meta, preview, patch)):
         name = meta["assets"][0]["name"]
-        assert admitted(origin, meta, own, f"{digest(own)}  {name}\n", approved)
+        checksum_url = meta["assets"][1]["browser_download_url"]
+        checksum = root / "assets" / checksum_url.rsplit("/", 1)[-1]
+        if origin == NEXT_API:
+            # The shared fixture uses the stable filename even for preview bytes.
+            assert not admitted(origin, meta, own, checksum.read_bytes(), approved)
+            checksum.write_bytes(f"{digest(own)}  {name}\n".encode("ascii"))
+        advertised = checksum.read_bytes()
+        assert admitted(origin, meta, own, advertised, approved), (origin, name, advertised)
         # Even a renamed foreign archive with a matching checksum must fail.
-        assert not admitted(origin, meta, foreign, f"{digest(foreign)}  {name}\n", approved)
+        foreign_checksum = f"{digest(foreign)}  {name}\n".encode("ascii")
+        assert not admitted(origin, meta, foreign, foreign_checksum, approved)
         other = NEXT_API if origin == API else API
-        assert not admitted(other, meta, own, f"{digest(own)}  {name}\n", approved)
+        assert not admitted(other, meta, own, advertised, approved)
 
     latest = root / "latest"
     experimental = root / "next"
@@ -123,10 +122,26 @@ def exercise(root, source):
         base.mkdir(parents=True, exist_ok=True)
         (base / "config.env").write_text("# retained preference\n")
 
-    def state():
-        return [snapshot(p) for p in (managed, root / "bin", root / ".skele", root / ".config")]
+    history = root / "requests"
+    executions = root / "executions"
 
-    before = state()
+    def state():
+        preserved = [snapshot(p) for p in (root / ".skele", root / ".config", root / "bin")]
+        return preserved, snapshot(managed), snapshot(executions)
+
+    def run(args, urls, status=0, *, activates_stable=False):
+        history.write_text("")
+        before = state()
+        r = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True)
+        after = state()
+        assert after[0] == before[0], (args, "channel, preferences or launcher changed")
+        if not activates_stable:
+            assert after == before, (args, "installed state or execution markers changed")
+        assert history.read_text().splitlines() == urls, (args, history.read_text())
+        assert r.returncode == status, (args, r)
+        return r
+
     check = [cli, "update", "--check"]
     update = [cli, "update", "--yes"]
     discover = ["curl", "-fsSL", NEXT_URL]
@@ -135,7 +150,9 @@ def exercise(root, source):
     result = run(check, [stable_url])
     assert STABLE[1:] in result.stdout and NEXT[1:] not in result.stdout
     # Stable tag lookup cannot see an experimental tag on the other origin.
-    run(update + ["--to", NEXT], [API + "/tags/" + NEXT], 1)
+    missing_tag = API + "/tags/" + NEXT
+    result = run(update + ["--to", NEXT], [missing_tag], 1)
+    assert result.stdout == "" and result.stderr == f"❌ no release published at {missing_tag} yet\n", result
     latest.unlink()
     run(update, [stable_url], 1)
     run(["bash", source / "scripts/delivery/install.sh"], [stable_url], 22)
@@ -144,16 +161,13 @@ def exercise(root, source):
     experimental.unlink()
     run(discover, [NEXT_URL], 22)
     assert STABLE[1:] in run(check, [stable_url]).stdout
-    assert state() == before and not (root / "executions").exists()
 
     # With both online the legacy updater may activate only its stable patch.
     experimental.write_text(json.dumps(next_meta))
     downloads = [a["browser_download_url"] for a in stable["assets"]]
-    run(update, [stable_url, API + "/tags/" + STABLE, *downloads])
-    assert (root / "executions").read_text() == STABLE + "\n"
+    run(update, [stable_url, API + "/tags/" + STABLE, *downloads], activates_stable=True)
+    assert executions.read_text() == STABLE + "\n"
     assert (managed / "current").resolve() == managed / "versions" / STABLE
-    assert state()[1:] == before[1:]
-    after_update = state()
 
     # A fresh installation uses separate disposable paths, never the existing pair.
     fresh = root / "fresh"
@@ -161,7 +175,6 @@ def exercise(root, source):
     env["SKELEPRESS_INSTALL_DIR"] = str(fresh / "bin")
     run(["bash", source / "scripts/delivery/install.sh"], [stable_url, *downloads])
     assert (fresh / "bin/skelepress").resolve(strict=True) == fresh / "versions" / STABLE / "bin/skelepress"
-    assert state() == after_update and (root / "executions").read_text() == STABLE + "\n"
 
 
 if __name__ == "__main__":

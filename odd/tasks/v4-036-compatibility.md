@@ -1,4 +1,4 @@
-# V4-036 phases 1–2: release channel compatibility
+# V4-036 phases 1–2.1: release channel compatibility
 Local characterization only. Base 4.x-dev 6c79cf2ad31a9ef8729de4fbe1f7884dd058af30.
 No CLI, schema, installer, release or workflow changes. Keep RDD enabled and M3 frozen.
 ## Specs
@@ -8,13 +8,18 @@ S3. Report observed matrix, reproduction, risks, publisher guarantees, possible 
 S4. Simulate independent discovery, overlapping publication, outage, withdrawal, no fallback, cross-channel rejection and preservation with unchanged 3.x clients.
 S5. Record the approved distribution split and provisional skelepress-next identity. Propose ADR 007-compatible coexistence, authenticated artifact binding, least privilege, withdrawal and controlled cutover.
 S6. Stage only V4-036 tests and documentation, assess the complete local candidate, and distinguish simulation from deployment.
+S7. Phase 2.1: verify advertised checksum bytes and final archive names, explicit missing preview tag HTTP 404 on stable with no fallback, and immediate other-channel state preservation after every operation. Use only existing local synthetic fixtures.
+S8. Amend ADR 007 and align ADR 008: one product root with channels/next/; preserve precedence, exclusive ownership, reversible cutover and minimum future acceptance gates.
 ## Tasks
 T1 S1 inline done — inventory clients and release contracts; no commit
 T2 S2 inline done — offline fixtures and observations; no commit
 T3 S3 inline done — evidence and decisions; no commit
 T4 S4 inline done — offline two-origin policy probes; no commit
 T5 S5 inline done — architecture decision and limits; no commit
-T6 S6 inline — stage and assess local evidence; final identity and outcome recorded externally after freeze; no commit
+T6 S6 inline done — staged evidence approved; preserved in the phase 1–2 commit (L9)
+T7 S7 worker done — strengthen isolation probes only; no commit
+T8 S8 inline done — align channel ownership and acceptance; no commit
+T9 S7–S8 independent verification and staged RDD; record outcome externally after freeze; no commit
 ## Findings: keep experimental publication closed
 
 Neither shipped client enforces a 3.x channel. An unexpected numeric 4.x
@@ -91,7 +96,7 @@ installation without consent. Flags on /latest are adverse inputs, not an
 observation of GitHub exposing drafts. The simulator tests Python-backed
 parsing and POSIX links, not actual binaries, Windows or live publication.
 
-### Minimum proposed boundary, not implemented
+### Phase 1 options (superseded by ADR 008, not implemented)
 
 Keep development in one source repository. Reserve its Releases namespace
 for stable only. Prefer a separate experimental distribution repository
@@ -112,9 +117,8 @@ Never reuse the stable checksum set for experimental files.
   Preserve intentional stable pins. This cannot retrofit installed scripts.
 - [ADR 007](../migration/adr/007.md): keep skelepress, skelepress-dev,
   stable current, legacy overrides and existing locale behavior unchanged.
-  Propose skelepress-next with distinct archive names, versioned resources,
-  launcher and updater origin. Use explicit opt-in and a dedicated,
-  non-overlapping product root per invocation, never a global override.
+  The accepted layout gives skelepress-next a channels/next/ subtree
+  under the same product root but a separate launcher and release origin.
   Respect pins; reject collisions, manager-owned targets and ambiguous
   ownership before writes. Do not silently share configuration, migrate,
   search PATH for replacement authority or add a new default layout.
@@ -173,8 +177,9 @@ The expected digests are computed from the known fixture pair before
 substitution. No real trust anchor, release service, platform qualification,
 concurrency, path collision, Pages, permissions or rollback drill was tested.
 The unchanged legacy client still trusts any wrongly admitted stable asset.
-Next: decide the ADR 007 extension and build trust policy before testing
-publisher admission against immutable local build records and trigger inputs.
+Phase 2.1 accepts the [ADR 007 amendment](../migration/adr/007.md).
+[ADR 008](../migration/adr/008.md) defines future evidence requirements;
+no live distribution, trust configuration or migration is authorized.
 
 ## Log
 L1. Independent sibling branch test/v4-036-channel-compat. Only local tests with synthetic payloads and documentation. No real installs, delivery, remote writes, Actions or authority changes. Stop before isolation implementation.
@@ -184,3 +189,6 @@ L4. Documentation gate passed (168 files). No tracked edits. Only the characteri
 L5. Phase 2 limited to local simulation, documentation and scoped staging. Keep phase 1 tests unchanged. No production, delivery, installation, external settings or M3 operations.
 L6. Offline RED: checksum-only admission accepted renamed foreign bytes. GREEN: bound origin, tag, platform name and trusted expected digest; both 3.0.0 and 3.12.0 passed the two-origin simulation on Darwin ARM64.
 L7. ADR 008 records the accepted split and conditional layout amendment. Documentation check passed (169 files). Phase 1 probe unchanged. Hold all real delivery.
+L8. Workspace review approved; separate incremental follow-up on fixtures and layout only.
+L9. Phases 1–2 preserved in 01e7808b3bc6b33b6f806300d0fc14fb3cec9bd3, exact approved tree 8c33aba1f717a5589973422668f9f876626ec723. Range review approved. Phase 2.1 only local tests and documents, no delivery.
+L10. Phase 2.1: RED on the advertised preview checksum and on the wrong transport error. GREEN on both tagged clients (10 offline operations each). The probe reads the named checksum fixture, asserts the missing-tag HTTP 404 diagnostic and compares state immediately after each command. Synthetic evidence only.
