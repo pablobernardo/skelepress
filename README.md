@@ -22,13 +22,13 @@ go run ./cmd/skelepress info --json
 go run ./cmd/skelepress doctor -c skelepress.config.yaml # a validated project config
 ```
 
-`doctor -c` (also `--config`) checks only the configured
-`runtime.required_commands` on `PATH`, without running them. An empty list
-checks nothing; omitting it is invalid. With `runtime.strict: false`, missing
-commands warn unless the missing command is the listed `pandoc.pdf_engine`
-for PDF (including when formats are omitted). The report does not establish
-rendering readiness: it does not infer tools, check versions or packages, or
-run format or filter smoke tests. It uses the prototype's existing config-file
+`doctor -c` (also `--config`) checks `runtime.required_commands` on PATH
+without running tools. For PDF (including omitted formats and mixed selections),
+it also checks `pandoc` and the configured `pandoc.pdf_engine` even with
+`required_commands: []`. Omitting the list is invalid. With `runtime.strict: false`,
+other missing tools warn, but either missing PDF tool still fails the check.
+Availability does not establish engine support or render readiness: no version,
+package or smoke tests run. It uses the prototype's existing config-file
 admission rules; the tests exercise local APFS on macOS ARM64.
 
 See the [internal migration plan](odd/migration/README.md), [contributor guidance](CONTRIBUTING.md)

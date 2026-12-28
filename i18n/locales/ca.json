@@ -146,6 +146,7 @@
   "preflight.error.config_not_found": "Configuració no trobada per al preflight: {path}",
   "preflight.error.no_yaml_parser": "El preflight amb -c requereix PyYAML o Ruby YAML disponibles",
   "preflight.error.invalid_required_command": "Nom d'ordre invàlid a runtime.required_commands: {cmd}",
+  "preflight.error.invalid_pdf_engine": "Nom d'ordre invàlid a pandoc.pdf_engine: {cmd}",
   "render.error.yaml_parse": "No s'ha pogut analitzar el YAML: {error}",
   "render.error.no_yaml_parser": "No hi ha cap parser YAML disponible (instal·leu PyYAML o Ruby amb la YAML estàndard)",
   "render.error.yaml_root_object": "L'arrel de {path} ha de ser un objecte/mapa",

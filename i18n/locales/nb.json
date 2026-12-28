@@ -146,6 +146,7 @@
   "preflight.error.config_not_found": "Konfigurasjon ikke funnet for preflight: {path}",
   "preflight.error.no_yaml_parser": "Preflight med -c krever PyYAML eller Ruby-YAML tilgjengelig",
   "preflight.error.invalid_required_command": "Ugyldig kommandonavn i runtime.required_commands: {cmd}",
+  "preflight.error.invalid_pdf_engine": "Ugyldig kommandonavn i pandoc.pdf_engine: {cmd}",
   "render.error.yaml_parse": "Kunne ikke analysere YAML: {error}",
   "render.error.no_yaml_parser": "Ingen YAML-parser tilgjengelig (installer PyYAML eller Ruby med standardbiblioteket for YAML)",
   "render.error.yaml_root_object": "Roten til {path} må være et objekt",

@@ -146,6 +146,7 @@
   "preflight.error.config_not_found": "Configuratie niet gevonden voor preflight: {path}",
   "preflight.error.no_yaml_parser": "Preflight met -c vereist PyYAML of Ruby-YAML",
   "preflight.error.invalid_required_command": "Ongeldige commandonaam in runtime.required_commands: {cmd}",
+  "preflight.error.invalid_pdf_engine": "Ongeldige commandonaam in pandoc.pdf_engine: {cmd}",
   "render.error.yaml_parse": "Kon YAML niet parsen: {error}",
   "render.error.no_yaml_parser": "Geen YAML-parser beschikbaar (installeer PyYAML of Ruby met standaard-YAML)",
   "render.error.yaml_root_object": "Root van {path} moet een object/map zijn",
