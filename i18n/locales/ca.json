@@ -76,6 +76,8 @@
   "cli.locale.init.created": "Fitxer creat: {path}",
   "cli.locale.init.usage": "Carregueu-lo amb: source {path}",
   "doctor.ok": "Doctor OK: dependències disponibles",
+  "doctor.ok.listed_commands": "Només s’ha comprovat la disponibilitat al PATH de les ordres de la llista, no si es pot renderitzar.",
+  "doctor.missing.path_guidance": "Feu que les eines de la llista siguin executables i estiguin disponibles al PATH. Només se n’ha comprovat la disponibilitat al PATH, no si es pot renderitzar.",
   "doctor.missing": "Doctor ha detectat dependències que falten:",
   "doctor.warn.missing": "Avisos de Doctor: dependències que falten (runtime.strict=false):",
   "doctor.warn.continue": "Continuem perquè runtime.strict=false",

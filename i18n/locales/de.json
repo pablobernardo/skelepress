@@ -76,6 +76,8 @@
   "cli.locale.init.created": "Datei erstellt: {path}",
   "cli.locale.init.usage": "Laden Sie sie mit: source {path}",
   "doctor.ok": "Doctor OK: Abhängigkeiten verfügbar",
+  "doctor.ok.listed_commands": "Geprüft wurde nur, ob die aufgeführten Befehle im PATH verfügbar sind, nicht ob die Ausgabe erzeugt werden kann.",
+  "doctor.missing.path_guidance": "Machen Sie die aufgeführten Werkzeuge ausführbar und stellen Sie sie im PATH bereit. Geprüft wurde nur die Verfügbarkeit im PATH, nicht ob die Ausgabe erzeugt werden kann.",
   "doctor.missing": "Doctor erkannte fehlende Abhängigkeiten:",
   "doctor.warn.missing": "Doctor-Warnungen: fehlende Abhängigkeiten (runtime.strict=false):",
   "doctor.warn.continue": "Fortsetzung, da runtime.strict=false",

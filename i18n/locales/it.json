@@ -76,6 +76,8 @@
   "cli.locale.init.created": "File creato: {path}",
   "cli.locale.init.usage": "Caricarlo con: source {path}",
   "doctor.ok": "Doctor OK: dipendenze disponibili",
+  "doctor.ok.listed_commands": "È stata verificata solo la disponibilità nel PATH dei comandi elencati, non la possibilità di eseguire il rendering.",
+  "doctor.missing.path_guidance": "Rendi eseguibili gli strumenti elencati e assicurati che siano disponibili nel PATH. È stata verificata solo la disponibilità nel PATH, non la possibilità di eseguire il rendering.",
   "doctor.missing": "Doctor ha rilevato dipendenze mancanti:",
   "doctor.warn.missing": "Avvisi Doctor: dipendenze mancanti (runtime.strict=false):",
   "doctor.warn.continue": "Continua perché runtime.strict=false",

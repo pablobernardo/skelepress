@@ -76,6 +76,8 @@
   "cli.locale.init.created": "Bestand gemaakt: {path}",
   "cli.locale.init.usage": "Laad het met: source {path}",
   "doctor.ok": "Doctor OK: afhankelijkheden beschikbaar",
+  "doctor.ok.listed_commands": "Alleen gecontroleerd of de vermelde opdrachten beschikbaar zijn via PATH, niet of renderen mogelijk is.",
+  "doctor.missing.path_guidance": "Maak de vermelde hulpmiddelen uitvoerbaar en beschikbaar via PATH. Alleen de beschikbaarheid via PATH is gecontroleerd, niet of renderen mogelijk is.",
   "doctor.missing": "Doctor vond ontbrekende afhankelijkheden:",
   "doctor.warn.missing": "Doctor-waarschuwingen: ontbrekende afhankelijkheden (runtime.strict=false):",
   "doctor.warn.continue": "Er wordt doorgegaan omdat runtime.strict=false",
