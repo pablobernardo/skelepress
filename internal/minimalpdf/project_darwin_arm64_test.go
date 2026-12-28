@@ -97,6 +97,44 @@ func TestCanceledProjectAdmission(t *testing.T) {
 	}
 }
 
+func TestCanceledProjectAnalysis(t *testing.T) {
+	j := verifierFixture(t)
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	checkJob(t, err)
+	j.destination = filepath.Join(parent, "new")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	j.run = func(_ context.Context, spec processrunner.Spec) (processrunner.Result, bool, error) {
+		calls++
+		r := processrunner.Result{Waited: true}
+		switch calls {
+		case 1:
+			r.Stdout = []byte("XeTeX synthetic\n")
+		case 2:
+			r.Stdout = []byte("pandoc synthetic\n")
+		case 4:
+			if !slices.Contains(spec.Args, "--sandbox") || !slices.Contains(spec.Args, "json") {
+				t.Errorf("fourth call was not sandboxed analysis: %v", spec.Args)
+			}
+			cancel()
+			return r, true, context.Canceled
+		}
+		return r, true, nil
+	}
+	result, err := j.execute(ctx, renderplan.PDFInputs{}, []byte("![Caption](asset.png)\n"), &plannedPandoc{stem: "book-draft"})
+	if calls != 4 || result.cleanupWarning != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation after %d calls: %+v %v", calls, result, err)
+	}
+	if entries, err := os.ReadDir(parent); err != nil || len(entries) != 0 {
+		t.Fatalf("cancellation left sibling staging or publication: %v %v", entries, err)
+	}
+	checkReleased(t, j)
+	if _, err := os.Lstat(filepath.Join(j.base, "scratch")); !os.IsNotExist(err) {
+		t.Fatalf("scratch was not released: %v", err)
+	}
+}
+
 func TestCanceledProjectPublication(t *testing.T) {
 	j := verifierFixture(t)
 	parent, err := filepath.EvalSymlinks(t.TempDir())

@@ -1,6 +1,6 @@
 //go:build arm64 && !ios
 
-// PDF qualification accepts the pinned M1.5 fixture and controlled M2 projects.
+// PDF qualification accepts the pinned M1.5 fixture and controlled local projects.
 // It is not a general configuration or tool selection interface.
 package minimalpdf
 
@@ -153,11 +153,18 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 	if err != nil {
 		return result, err
 	}
+	var renderInput string
+	if project != nil {
+		renderInput, safe, err = j.prepareProjectInput(ctx, spec, project.chapters, markdown)
+		if err != nil {
+			return result, err
+		}
+	}
 	stage, err = os.MkdirTemp(filepath.Dir(destination), ".stage-")
 	if err != nil {
 		return result, err
 	}
-	safe, err = j.compilePDF(ctx, spec, plan, project, names, stage, markdown)
+	safe, err = j.compilePDF(ctx, spec, plan, project, names, stage, renderInput, markdown)
 	if err != nil {
 		return result, err
 	}
@@ -196,7 +203,7 @@ func (j job) preflight(ctx context.Context, spec processrunner.Spec, reader stri
 	return true, nil
 }
 
-func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan renderplan.PDFInputs, project *plannedPandoc, names pairNames, stage string, markdown []byte) (bool, error) {
+func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan renderplan.PDFInputs, project *plannedPandoc, names pairNames, stage, renderInput string, markdown []byte) (bool, error) {
 	md, pdf := filepath.Join(stage, names.markdown), filepath.Join(stage, names.pdf)
 	if err := os.WriteFile(md, markdown, 0600); err != nil {
 		return true, err
@@ -208,7 +215,11 @@ func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan rende
 		spec.Args[len(spec.Args)-1] = pdf
 		spec.Args = append(spec.Args, "--pdf-engine-opt=-no-shell-escape")
 	} else {
-		spec.Args = append([]string{md, "--from=" + projectReader, "-o", pdf}, project.args...)
+		input, reader := md, projectReader
+		if renderInput != "" {
+			input, reader = renderInput, "json"
+		}
+		spec.Args = append([]string{input, "--from=" + reader, "-o", pdf}, project.args...)
 	}
 	spec.Timeout = 90 * time.Second
 	result, safe, err := j.run(ctx, spec)

@@ -7,13 +7,21 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
 	"fmt"
+	"hash/crc32"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestProjectQualification(t *testing.T) {
@@ -32,7 +40,32 @@ func TestProjectQualification(t *testing.T) {
 		{"symlink", "", rejection, "", 1, 0},
 		{"chapter limit", "", rejection, "", 1, 0},
 		{"name", "", rejection, "", 1, 0},
-		{"image", "", rejection, "", 1, 0},
+		{"illustrated", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 5},
+		{"literal image code", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 5},
+		{"remote image", "", rejection, "", 1, 4},
+		{"data image", "", rejection, "", 1, 4},
+		{"missing image", "", rejection, "", 1, 4},
+		{"traversing image", "", rejection, "", 1, 4},
+		{"absolute image", "", rejection, "", 1, 4},
+		{"symlink image", "", rejection, "", 1, 4},
+		{"symlink image directory", "", rejection, "", 1, 4},
+		{"image outside chapters", "", rejection, "", 1, 4},
+		{"FIFO image", "", rejection, "", 1, 4},
+		{"corrupt image", "", rejection, "", 1, 4},
+		{"truncated image", "", rejection, "", 1, 4},
+		{"mismatched image", "", rejection, "", 1, 4},
+		{"unsupported image extension", "", rejection, "", 1, 4},
+		{"image file limit", "", rejection, "", 1, 4},
+		{"image pixel limit", "", rejection, "", 1, 4},
+		{"image count limit", "", rejection, "", 1, 4},
+		{"image total bytes limit", "", rejection, "", 1, 4},
+		{"image total pixel limit", "", rejection, "", 1, 4},
+		{"overwide image", "", rejection, "", 1, 4},
+		{"zero width image", "", rejection, "", 1, 4},
+		{"non-percent width", "", rejection, "", 1, 4},
+		{"image height", "", rejection, "", 1, 4},
+		{"invalid analysis", "", rejection, "", 1, 4},
+		{"analysis file limit", "", rejection, "", 1, 4},
 		{"case alias", "", "publication: expected a new destination in a private physical directory\n", "", 1, 0},
 		{"existing", "", "publication: expected a new destination in a private physical directory\n", "", 1, 0},
 		{"archive ancestor alias", "", "payload: unreadable archive or digest mismatch\n", "", 1, 0},
@@ -70,6 +103,11 @@ func TestProjectQualification(t *testing.T) {
 			must(err)
 			body := strings.NewReplacer("chapters_dir: chapters", "chapters_dir: text", "[chapters]", "[text]", "report", "thinking", "recorded", "first", "{title: Conformance}", "{title: Introducción al pensamiento computacional, language: es}").Replace(string(cfg))
 			code := "printf '%s' '" + pdf + "' > \"$out\""
+			analysis, checkRender, assets := configureProjectImages(t, tc.mode, base, project, chapters)
+			renderReader := "markdown-raw_tex-raw_html-raw_attribute-yaml_metadata_block-pandoc_title_block-mmd_title_block-tex_math_dollars-tex_math_single_backslash-tex_math_double_backslash"
+			if analysis != "" {
+				renderReader = "json"
+			}
 			switch tc.mode {
 			case "case alias":
 				alias := filepath.Join(base, "Execution")
@@ -96,8 +134,6 @@ func TestProjectQualification(t *testing.T) {
 				must(os.Symlink(outside, filepath.Join(project, "text/alias.md")))
 			case "name":
 				body = strings.Replace(body, "suffix: first", "suffix: 'unsafe:name'", 1)
-			case "image":
-				chapters["text/lesson-3.md"] += "![external][asset]\n\n[asset]: https://example.invalid/a.png\n"
 			case "chapter limit":
 				chapters["text/lesson-3.md"] = strings.Repeat("a", (1<<20)+1)
 			case "existing":
@@ -134,19 +170,31 @@ func TestProjectQualification(t *testing.T) {
 			mark := fmt.Sprintf("printf 'x' >> '%s'\n", log)
 			must(os.WriteFile(engine, []byte("#!/bin/sh\n"+mark+"printf 'XeTeX synthetic\\n'\n"), 0700))
 			must(os.WriteFile(pandoc, []byte("#!/bin/sh\n"+mark+`case "$1" in --version) printf 'pandoc synthetic\n'; exit 0;; esac
-out=; reader=; escape=; engine=
+out=; reader=; escape=; engine=; writer=; sandbox=; input=; resource=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) shift; out=$1;;
-    --from=markdown-raw_tex-raw_html-raw_attribute-yaml_metadata_block-pandoc_title_block-mmd_title_block-tex_math_dollars-tex_math_single_backslash-tex_math_double_backslash) reader=yes;;
+    -f) shift; reader=$1;;
+    -t) shift; writer=$1;;
+    --sandbox) sandbox=yes;;
+    --from=*) reader=${1#*=};;
+    --resource-path=*) resource=${1#*=};;
     --pdf-engine-opt=-no-shell-escape) escape=yes;;
     --pdf-engine=*) engine=${1#*=};;
+    /*) input=$1;;
   esac
   shift
 done
 [ -n "$out" ] || exit 0
-[ "$reader$escape" = yesyes ] && [ "$shell_escape" = f ] && [ "$engine" = '`+engine+`' ] || exit 9
-`+code+"\n"), 0700))
+if [ "$writer" = json ]; then
+  [ "$sandbox" = yes ] && [ "$reader" = markdown-raw_tex-raw_html-raw_attribute-yaml_metadata_block-pandoc_title_block-mmd_title_block-tex_math_dollars-tex_math_single_backslash-tex_math_double_backslash ] && [ -z "$engine" ] || exit 18
+  case "$out" in "$TMPDIR"/*.json) ;; *) exit 19;; esac
+  case "$input" in "$TMPDIR"/*.md) [ -f "$input" ] || exit 20;; *) exit 20;; esac
+  `+analysis+`
+  exit
+fi
+[ "$reader" = '`+renderReader+`' ] && [ "$escape" = yes ] && [ "$shell_escape" = f ] && [ "$engine" = '`+engine+`' ] || exit 9
+`+checkRender+code+"\n"), 0700))
 			args := []string{"-config", configPath, "-workspace", work, "-publish-dir", output, "-archive", archive, "-sha256", fmt.Sprintf("%x", sha256.Sum256(payload)), "-pandoc", pandoc, "-xelatex", engine}
 			if tc.mode == "duplicate config" {
 				args = append(args, "--config=elsewhere")
@@ -179,6 +227,13 @@ done
 			for p, chapter := range chapters {
 				if read(filepath.Join(project, p)) != chapter {
 					t.Fatal("chapter changed:", p)
+				}
+			}
+			for path, want := range assets {
+				got, err := os.ReadFile(path)
+				must(err)
+				if !bytes.Equal(got, want) {
+					t.Fatalf("image changed: %s", path)
 				}
 			}
 			entries, err := os.ReadDir(publications)
@@ -232,6 +287,219 @@ done
 			}
 		})
 	}
+}
+
+func configureProjectImages(t *testing.T, mode, base, project string, chapters map[string]string) (analysis, checkRender string, assets map[string][]byte) {
+	t.Helper()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, body string) {
+		t.Helper()
+		must(os.WriteFile(path, []byte(body), 0600))
+	}
+	assets = make(map[string][]byte)
+	illustration := func(target, source string, nodes ...map[string]any) {
+		if source == "" {
+			source = "![Caption](" + target + ")\n"
+		}
+		chapters["text/lesson-3.md"] += "\n" + source
+		if len(nodes) == 0 {
+			nodes = []map[string]any{imageAST(target, "", "", "")}
+		}
+		data, err := json.Marshal(map[string]any{
+			"pandoc-api-version": []int{1, 23, 1},
+			"meta":               map[string]any{},
+			"blocks":             nodes,
+		})
+		must(err)
+		write(filepath.Join(base, "analysis-fixture"), string(data))
+		analysis = fmt.Sprintf("/bin/cp '%s' \"$out\"", filepath.Join(base, "analysis-fixture"))
+	}
+	storeImage := func(name string, data []byte) {
+		t.Helper()
+		path := filepath.Join(project, name)
+		write(path, string(data))
+		assets[path] = data
+	}
+	switch mode {
+	case "illustrated":
+		must(os.Mkdir(filepath.Join(project, "text/figures"), 0700))
+		storeImage("text/figures/gráfico azul.PNG", qualificationImage(t, false, 8, 3))
+		storeImage("text/portrait.jpeg", qualificationImage(t, true, 3, 8))
+		storeImage("text/landscape.jpg", qualificationImage(t, true, 8, 3))
+		illustration("", "![Caption](<figures/gráfico azul.PNG>){width=37.5%}\n\n![Caption][portrait]\n\n![Caption](figures/gráfico%20azul.PNG)\n\n![Caption](landscape.jpg){width=100%}\n\n![Caption](portrait.jpeg){width=100%}\n\n[portrait]: portrait.jpeg\n",
+			imageAST("figures/gráfico%20azul.PNG", "width", "37.5%", "fig:"),
+			imageAST("portrait.jpeg", "", "", "fig:"),
+			imageAST("figures/gráfico%20azul.PNG", "", "", "fig:"),
+			imageAST("landscape.jpg", "width", "100%", "fig:"),
+			imageAST("portrait.jpeg", "width", "100%", "fig:"))
+		checkRender = fmt.Sprintf(`
+[ "$resource" = "$TMPDIR" ] || exit 10
+set -- "$TMPDIR"/image-*
+[ "$#" = 3 ] || exit 11
+/bin/test -f "$TMPDIR/image-1.png" && /usr/bin/cmp -s "$TMPDIR/image-1.png" '%s' || exit 12
+/usr/bin/cmp -s "$TMPDIR/image-2.jpeg" '%s' || exit 13
+/usr/bin/cmp -s "$TMPDIR/image-3.jpg" '%s' || exit 14
+ast=$(/bin/cat "$input")
+caption='[{"c":"Caption","t":"Str"}]'
+case "$ast" in
+  *'["",[],[["width","37.5%%"],["height","75%%"]]],'"$caption"',["image-1.png","fig:"]'*\
+'["",[],[]],'"$caption"',["image-2.jpeg","fig:"]'*\
+'["",[],[]],'"$caption"',["image-1.png","fig:"]'*\
+'["",[],[["width","100%%"],["height","75%%"]]],'"$caption"',["image-3.jpg","fig:"]'*\
+'["",[],[["width","100%%"],["height","75%%"]]],'"$caption"',["image-2.jpeg","fig:"]'*) ;;
+  *) exit 16;;
+esac
+`, filepath.Join(project, "text/figures/gráfico azul.PNG"), filepath.Join(project, "text/portrait.jpeg"), filepath.Join(project, "text/landscape.jpg"))
+	case "literal image code":
+		literal := "![not a resource](https://example.invalid/a.png)"
+		illustration("", "```markdown\n"+literal+"\n```\n\n`"+literal+"`\n",
+			map[string]any{"t": "CodeBlock", "c": []any{[]any{"", []string{"markdown"}, []string{}}, literal}},
+			map[string]any{"t": "Para", "c": []any{map[string]any{"t": "Code", "c": []any{[]any{"", []string{}, []string{}}, literal}}}})
+		checkRender = fmt.Sprintf(`
+ast=$(/bin/cat "$input")
+case "$ast" in *'"%s"'*'"CodeBlock"'*'"%s"'*'"Code"'*) ;; *) exit 17;; esac
+`, literal, literal)
+	case "remote image":
+		illustration("https://example.invalid/a.png", "![Caption][asset]\n\n[asset]: https://example.invalid/a.png\n")
+	case "data image":
+		illustration("data:image/png;base64,AAAA", "")
+	case "missing image":
+		illustration("missing.png", "")
+	case "traversing image":
+		storeImage("escape.png", qualificationImage(t, false, 1, 1))
+		illustration("%2e%2e/escape.png", "")
+	case "absolute image":
+		storeImage("escape.png", qualificationImage(t, false, 1, 1))
+		illustration(filepath.Join(project, "escape.png"), "")
+	case "image outside chapters":
+		storeImage("root-only.png", qualificationImage(t, false, 1, 1))
+		illustration("root-only.png", "")
+	case "symlink image":
+		storeImage("escape.png", qualificationImage(t, false, 1, 1))
+		must(os.Symlink("../escape.png", filepath.Join(project, "text/alias.png")))
+		illustration("alias.png", "")
+	case "symlink image directory":
+		must(os.Mkdir(filepath.Join(project, "external"), 0700))
+		storeImage("external/escape.png", qualificationImage(t, false, 1, 1))
+		must(os.Symlink("../external", filepath.Join(project, "text/alias")))
+		illustration("alias/escape.png", "")
+	case "FIFO image":
+		must(unix.Mkfifo(filepath.Join(project, "text/pipe.png"), 0600))
+		illustration("pipe.png", "")
+	case "corrupt image", "truncated image", "mismatched image", "unsupported image extension":
+		data, name := qualificationImage(t, false, 1, 1), "asset.png"
+		switch mode {
+		case "corrupt image":
+			data = []byte("not an image")
+		case "truncated image":
+			data = data[:len(data)-12]
+		case "mismatched image":
+			name = "asset.jpeg"
+		case "unsupported image extension":
+			name = "asset.gif"
+		}
+		storeImage("text/"+name, data)
+		illustration(name, "")
+	case "image file limit", "image pixel limit":
+		w, h := 1, 1
+		if mode == "image pixel limit" {
+			w, h = 6000, 4001
+		}
+		path := filepath.Join(project, "text/large.png")
+		storeImage("text/large.png", qualificationImage(t, false, w, h))
+		if mode == "image file limit" {
+			must(os.Truncate(path, 20<<20+1))
+			data, err := os.ReadFile(path)
+			must(err)
+			assets[path] = data
+		}
+		illustration("large.png", "")
+	case "image total bytes limit", "image total pixel limit", "image count limit":
+		w, h, count := 1, 1, 129
+		if mode == "image total bytes limit" {
+			count = 7
+		} else if mode == "image total pixel limit" {
+			w, h, count = 6000, 4000, 5
+		}
+		data := qualificationImage(t, false, w, h)
+		if mode == "image total bytes limit" {
+			// A valid ancillary PNG chunk makes seven distinct files
+			// each fit the 20 MiB ceiling but exceed 128 MiB together.
+			chunk := make([]byte, (19<<20)+12)
+			binary.BigEndian.PutUint32(chunk, 19<<20)
+			copy(chunk[4:], "ruSt")
+			binary.BigEndian.PutUint32(chunk[len(chunk)-4:], crc32.ChecksumIEEE(chunk[4:len(chunk)-4]))
+			end := bytes.Clone(data[len(data)-12:])
+			data = append(append(data[:len(data)-12], chunk...), end...)
+		}
+		var source strings.Builder
+		var nodes []map[string]any
+		for i := range count {
+			name := fmt.Sprintf("asset-%d.png", i)
+			storeImage("text/"+name, data)
+			fmt.Fprintf(&source, "![Caption](%s)\n\n", name)
+			nodes = append(nodes, imageAST(name, "", "", ""))
+		}
+		illustration("", source.String(), nodes...)
+	case "overwide image", "zero width image", "non-percent width", "image height":
+		key, value := "width", "100.01%"
+		switch mode {
+		case "zero width image":
+			value = "0%"
+		case "non-percent width":
+			value = "50px"
+		case "image height":
+			key, value = "height", "50%"
+		}
+		storeImage("text/asset.png", qualificationImage(t, false, 1, 1))
+		illustration("asset.png", "![Caption](asset.png){"+key+"="+value+"}\n", imageAST("asset.png", key, value, ""))
+	case "invalid analysis", "analysis file limit":
+		illustration("asset.png", "")
+		file := filepath.Join(base, "analysis-fixture")
+		if mode == "analysis file limit" {
+			analysis = `/bin/dd if=/dev/zero of="$out" bs=1048576 count=33 2>/dev/null
+[ "$(/usr/bin/stat -f %z "$out")" -le 33554432 ] || exit 21
+`
+		} else {
+			write(file, `{"blocks":[`)
+		}
+	}
+	return analysis, checkRender, assets
+}
+
+func qualificationImage(t *testing.T, isJPEG bool, w, h int) []byte {
+	t.Helper()
+	pixels := image.NewGray(image.Rect(0, 0, w, h))
+	var data bytes.Buffer
+	var err error
+	if isJPEG {
+		err = jpeg.Encode(&data, pixels, nil)
+	} else {
+		err = png.Encode(&data, pixels)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data.Bytes()
+}
+
+func imageAST(target, key, value, title string) map[string]any {
+	options := [][]string{}
+	if key != "" {
+		options = append(options, []string{key, value})
+	}
+	return map[string]any{"t": "Para", "c": []any{map[string]any{
+		"t": "Image", "c": []any{
+			[]any{"", []string{}, options},
+			[]any{map[string]any{"t": "Str", "c": "Caption"}},
+			[]string{target, title},
+		},
+	}}}
 }
 
 func projectArchive(t *testing.T) []byte {
