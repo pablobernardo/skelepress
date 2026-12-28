@@ -10,9 +10,11 @@ Start with the branch that owns the change and follow the scope in
 | 4.x migration slice | `4.x-dev`, the integration branch; use the [internal plan](odd/migration/README.md) and [ODD index](odd/v4-index.md) |
 
 The setup and command examples below exercise the current legacy toolkit, even
-on `4.x-dev`. The Go foundation only reports its identity; it is not a replacement
-for the legacy CLI or its gate. Keep internal migration notes out of `docs/` so
-the published sidebar and documentation example keep the same scope and order.
+on `4.x-dev`. The partial Go CLI and internal PDF qualification tool do not
+replace the legacy CLI or its gate. Use the [roadmap](odd/migration/roadmap.md)
+for functional outcomes and the [V4 index](odd/v4-index.md) for integrated scope.
+Keep internal migration notes out of `docs/` so the published sidebar and
+documentation example keep the same scope and order.
 
 ## Legacy setup
 

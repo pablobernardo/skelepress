@@ -1,21 +1,61 @@
 # Roadmap
 
-Follow the [ODD task index](../v4-index.md). Dependencies reflect required capabilities or evidence, not the order tasks were listed. Own fixtures and differential tests beside the slices they verify; aggregate cross-format evidence in the [differential tests task](../tasks/v4-018-differential-tests.md) rather than waiting until the end to define it.
+Use the [V4 index](../v4-index.md) for task status and dependencies. Choose work
+by the next usable outcome, not by task number. One increment may span several
+PRs. Each should deliver a result that can be verified, reviewed and integrated
+independently, with its tests and documentation. Splitting work does not change
+review obligations.
 
-- **4.0.0-beta.1:** complete Go runtime using existing engines, with compatibility and platform evidence. The prior 56–97 effective-hour estimate includes preparation and is provisional.
-- **4.0.0 stable:** hardening, real platform and format acceptance, packaging, and compatibility. Re-estimate after baseline evidence. [V4-022](../tasks/v4-022-stable-release-readiness.md) records readiness only. [Release channel and Pages isolation](../tasks/v4-036-release-channel-isolation.md) blocks experimental tags or publication.
-- **Later 4.x:** evaluate native WebP, Mermaid, a document model, and native HTML, EPUB, and LaTeX writers as deferred capability work. After stable, independent spikes need not wait for unrelated native engines. Converge only where capabilities actually share a prerequisite. The prior full native estimate (148–293 hours) is provisional and excludes unknown Windows regressions. No release dates are promised.
+## 1. Everyday editorial use
 
-## Pending decisions
+An editor can run `skelepress render` from a compatible local project, or select
+a file with `--config proyecto.yaml` or `-c proyecto.yaml`. These are acceptance
+targets for the Go CLI, not instructions for the current prototype.
 
-| Decision | Responsible work |
-| --- | --- |
-| CLI parsing strategy | [Native CLI](../tasks/v4-006-native-cli.md) |
-| YAML parser and schema validation libraries | [Native configuration](../tasks/v4-007-native-configuration.md) |
-| Minimum supported OS versions | [Go foundation](../tasks/v4-005-go-foundation.md) and [stable platform hardening](../tasks/v4-021-stable-hardening.md) |
-| Windows installation and update mechanics | [Updater](../tasks/v4-016-updater.md) and [distribution](../tasks/v4-017-distribution.md) |
-| Artifact signing and provenance mechanisms | [Distribution](../tasks/v4-017-distribution.md), subject to the [release isolation barrier](../tasks/v4-036-release-channel-isolation.md) |
-| PDF toolchain optimization | [Performance benchmarks](../tasks/v4-034-performance-benchmarks.md) |
-| Native engines and libraries | [Deferred ADR 006](adr/006.md); capability spikes in the [ODD task index](../v4-index.md) |
+Demonstrate the workflow on macOS ARM64 with two real project layouts, including
+an illustrated book. With prerequisites available locally, the editor needs no
+Go toolchain, qualification script, manual runtime setup or network access.
+Validate the configuration and run mandatory preflight before rendering. Report
+missing requirements without installing anything. Verify the PDF and consolidated
+Markdown, regenerate only recognized publications and preserve previous output
+on failure. Internal qualification alone does not meet this goal.
 
-These decisions are deferred, not approved for implementation or adoption here.
+## 2. First experimental distribution
+
+An opted-in user can obtain a verified build for a qualified target and return
+to a working installation without changing stable 3.x, its discovery endpoints
+or Pages. Prove artifact identity, installation ownership, activation and
+rollback under [ADR 007](adr/007.md) and [ADR 008](adr/008.md).
+Verify [channel isolation](../tasks/v4-036-release-channel-isolation.md) before
+any experimental tag or publication. A local compatibility model is not proof
+of live isolation.
+
+Evaluate SkeleUpdate before implementing equivalent installation or update
+mechanisms. Check what it actually supports against the toolchain, dependency
+policy and ownership requirements. This is not a dependency decision. Local
+rendering must not require SkeleFoo, SkeleUpdate or SkeleHub to be installed.
+
+## 3. Beta.1
+
+Demonstrate the complete Go command set without Bash, Python or Ruby at runtime.
+Use validated adapters for the existing engines. Combine the differential
+evidence collected with each increment across PDF, EPUB and HTML. The
+[beta assessment](../tasks/v4-020-beta1-gate.md) also requires platform results,
+reproducible packages, installation and update rollback, and verified isolation.
+
+## 4. Stable 4.0.0
+
+Prove real publishing across macOS, Linux and Windows on AMD64 and ARM64.
+Cross-builds do not establish native acceptance. Verify compatibility and
+approved exceptions, security, migration guidance, reproducible packaging
+and rollback against the [release criteria](release-strategy.md). Readiness
+does not authorize cutover, tagging or publication at any stage.
+
+## 5. Later evolution
+
+After separately approved stable cutover, consider replacing an external engine
+only for a demonstrated benefit. A spike does not commit the project to a writer
+or adapter. Require parity and explicit cutover approval before retiring an
+existing adapter. [ADR 006](adr/006.md) defers native engine choices;
+4.0.0 does not require replacing the existing engines. Use [targeted measurements](../tasks/v4-034-performance-benchmarks.md)
+at any stage when a concrete performance question warrants them.
