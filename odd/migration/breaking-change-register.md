@@ -1,7 +1,7 @@
 # Breaking-change register
 
 **Approved for 4.0:** CFG-01 decisions C1–C5, rejected-argument diagnostic representation, tag-free YAML configuration, qualified local configuration-file admission, and bounded public stylesheet
-admission, plus the natural-order PDF discovery exception below. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
+admission, plus the natural-order PDF discovery and native doctor PDF requirements below. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
 
 Use this register as the single index for individually approved breaking changes. Each entry must record:
 
@@ -9,6 +9,24 @@ Use this register as the single index for individually approved breaking changes
 - The affected contracts, old and new behavior, and consumer impact.
 - Migration instructions, updated examples, the changelog entry, and toolkit and configuration contract version impacts.
 - Verification commands and results, including compatibility and security coverage where relevant.
+
+## PDF tools in native doctor
+
+**Approval:** Maintainer-approved [V4-011 PDF requirements](../tasks/v4-011-pdf-requirements.md)
+under [ADR V4-002](adr/002.md), DOC-01. Toolkit 4.0 only; YAML v1 unchanged.
+
+**Impact:** In 3.x a configured list could omit Pandoc or make its absence
+a warning; PDF engine handling could group listed TeX names. Native #330
+checked only listed commands. Both could miss a prerequisite of the qualified
+PDF path. Native doctor now fails for missing Pandoc or the configured PDF
+engine, even in lax mode. It neither substitutes engines nor drops explicit
+requirements. No legacy Python or curl defaults are added.
+
+**Migration:** For example, with `formats: [pdf]`, `pdf_engine: xelatex` and
+`required_commands: []`, put both `pandoc` and `xelatex` on PATH before CI
+runs doctor. See [Unreleased](../../CHANGELOG.md#unreleased) and the
+[prototype usage](../../README.md). Run `go test ./internal/cli ./internal/preflight`
+for availability, exit status and non-execution checks.
 
 ## Native PDF discovery: ASCII filenames for natural order
 

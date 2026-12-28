@@ -41,6 +41,15 @@ The fixture snapshot compares relative entry names and types, regular-file conte
 
 Only the permission-mutation negative control is skipped on non-POSIX hosts or when toggling the fixture file's owner-execute bit leaves its reported mode unchanged. The latter includes `chmod` returning `EACCES`, `EPERM`, `ENOSYS`, `ENOTSUP` or `EOPNOTSUPP` and leaving the mode unchanged. Unexpected errors fail the test. When the mode changes, the control must observe different snapshots; normal fixture comparisons are never relaxed.
 
+## Native doctor — PDF availability
+
+`doctor -c <yaml>` (or `--config`) validates before PATH lookup. Check declared
+names first, then any additional PDF requirements in Pandoc, engine order.
+A shared name is checked once at the strongest severity. Without PDF, no
+implicit tools are added. Reports go to stdout; missing mandatory tools
+return 1, warnings alone return 0. No automatic discovery, format overrides,
+tool execution or authorization for render. See the [DOC-01 decision](breaking-change-register.md#pdf-tools-in-native-doctor).
+
 ## Native prototype — initial LANG-01 subset
 
 Go embeds the same 14 catalogs as Bash. For compact help and top-level and `info` rejections, it tries `SKELEPRESS_LANG`, `LC_ALL`, then `LANG`, using the first nonempty value even if unsupported. It strips encoding and modifier suffixes, omits trailing LF as the Bash normalization does, and normalizes ASCII case and underscores. It tries the exact catalog and then the base language, and defaults to English. It does not interpret `LC_MESSAGES`, trim spaces or other whitespace, or read project/global preferences. Absent or empty translations use the embedded English string for the same key. Command syntax, exit status, streams, machine identities, and safe argument display do not change with locale.

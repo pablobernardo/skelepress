@@ -38,8 +38,8 @@ func runDoctor(args []string, out io.Writer) int {
 		return 1
 	}
 	report := preflight.CheckCommands(input.Value)
-	if report.InvalidName {
-		fmt.Fprintln(out, "❌", messages.Format("preflight.error.invalid_required_command", "cmd", "…"))
+	if report.InvalidNameKey != "" {
+		fmt.Fprintln(out, "❌", messages.Format(report.InvalidNameKey, "cmd", "…"))
 		return 1
 	}
 

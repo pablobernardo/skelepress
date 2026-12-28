@@ -146,6 +146,7 @@
   "preflight.error.config_not_found": "Configuration introuvable pour le préfligt : {path}",
   "preflight.error.no_yaml_parser": "Le préfligt avec -c exige PyYAML ou le YAML de Ruby disponibles",
   "preflight.error.invalid_required_command": "Nom de commande invalide dans runtime.required_commands : {cmd}",
+  "preflight.error.invalid_pdf_engine": "Nom de commande invalide dans pandoc.pdf_engine : {cmd}",
   "render.error.yaml_parse": "Impossible d'analyser le YAML : {error}",
   "render.error.no_yaml_parser": "Aucun parseur YAML disponible (installez PyYAML ou Ruby avec le YAML standard)",
   "render.error.yaml_root_object": "La racine de {path} doit être un objet/dictionnaire",

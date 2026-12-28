@@ -145,6 +145,7 @@
   "preflight.error.config_not_found": "Configuração não encontrada para a verificação prévia: {path}",
   "preflight.error.no_yaml_parser": "A verificação prévia com -c requer PyYAML ou Ruby com suporte a YAML",
   "preflight.error.invalid_required_command": "Nome de comando inválido em runtime.required_commands: {cmd}",
+  "preflight.error.invalid_pdf_engine": "Nome de comando inválido em pandoc.pdf_engine: {cmd}",
   "render.error.yaml_parse": "Não foi possível interpretar o YAML: {error}",
   "render.error.no_yaml_parser": "Nenhum analisador YAML disponível (instale PyYAML ou Ruby com suporte a YAML na biblioteca padrão)",
   "render.error.yaml_root_object": "A raiz de {path} deve ser um objeto (mapa)",

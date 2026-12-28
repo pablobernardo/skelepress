@@ -11,6 +11,10 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ### Changed
 
+- Native 4.0 `doctor -c` now requires Pandoc and the configured PDF engine
+  on PATH for PDF even in lax mode with an empty command list. See the
+  [migration note](odd/migration/breaking-change-register.md#pdf-tools-in-native-doctor).
+
 - The native 4.0 PDF planner candidate restricts natural `*.md` discovery to
   ASCII filenames. Use alphabetical order for valid UTF-8 names or an explicit
   list to preserve reading order. See [Native PDF chapter discovery](docs/user/migration.md#native-pdf-chapter-discovery).

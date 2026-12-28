@@ -42,7 +42,7 @@ and record approved exceptions in the [breaking-change register](migration/break
 | V4-008 | [Native i18n](tasks/v4-008-native-i18n.md) | V4-002, V4-005 | Partial · Public localized diagnostics and environment-only `locale show`; persistence pending |
 | V4-009 | [Process runner](tasks/v4-009-process-runner.md) | V4-005 | Partial · Internal bounded runner (#319); native AMD64 and full acceptance pending |
 | V4-010 | [Capability adapters](tasks/v4-010-capability-adapters.md) | V4-003, V4-009 | Partial · Internal Pandoc and XeLaTeX execution; adapter coverage across formats pending |
-| V4-011 | [Doctor and preflight](tasks/v4-011-doctor-and-preflight.md) | V4-006, V4-007, V4-008, V4-010 | Pending · No public Go `doctor`; internal PDF checks do not establish preflight parity |
+| V4-011 | [Doctor and preflight](tasks/v4-011-doctor-and-preflight.md) | V4-006, V4-007, V4-008, V4-010 | Partial · [Explicit-config doctor](migration/compatibility-contract.md#native-doctor--pdf-availability) checks declared commands and PDF tools, not render readiness |
 | V4-012 | [Render planner](tasks/v4-012-render-planner.md) | V4-007 | Partial · Internal PDF inputs, discovery and chapter selection (#307–311); full plan contract open |
 | V4-013 | [Render executor](tasks/v4-013-render-executor.md) | V4-011, V4-014 | Partial · Internal PDF execution through M4; public rendering not integrated |
 | V4-014 | [Resource management](tasks/v4-014-resource-management.md) | V4-010, V4-012 | Partial · Controlled local PNG/JPEG handling (#328); broader resource parity pending |

@@ -146,6 +146,7 @@
   "preflight.error.config_not_found": "Konfiguration für Preflight nicht gefunden: {path}",
   "preflight.error.no_yaml_parser": "Preflight mit -c erfordert PyYAML oder Ruby-YAML",
   "preflight.error.invalid_required_command": "Ungültiger Befehlsname in runtime.required_commands: {cmd}",
+  "preflight.error.invalid_pdf_engine": "Ungültiger Befehlsname in pandoc.pdf_engine: {cmd}",
   "render.error.yaml_parse": "YAML konnte nicht geparst werden: {error}",
   "render.error.no_yaml_parser": "Kein YAML-Parser verfügbar (installieren Sie PyYAML oder Ruby mit Standard-YAML)",
   "render.error.yaml_root_object": "Wurzel von {path} muss ein Objekt/Map sein",
