@@ -7,6 +7,7 @@ import (
 	"encoding/gob"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -199,6 +200,18 @@ func workerExitCode() int {
 	request.Close()
 	if err != nil {
 		return 1
+	}
+	if len(spec.Args) >= len(projectAnalysisArgs) && slices.Equal(spec.Args[:len(projectAnalysisArgs)], projectAnalysisArgs) {
+		// Cap the analysis file during generation, not just at admission.
+		// This worker is disposable and only its analysis child inherits the limit.
+		var limit unix.Rlimit
+		if unix.Getrlimit(unix.RLIMIT_FSIZE, &limit) != nil {
+			return 1
+		}
+		limit.Cur = min(limit.Cur, maxProjectASTBytes)
+		if unix.Setrlimit(unix.RLIMIT_FSIZE, &limit) != nil {
+			return 1
+		}
 	}
 	result, err := processrunner.Run(context.Background(), spec)
 	for class, known := range workerErrors {

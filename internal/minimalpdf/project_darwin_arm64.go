@@ -3,7 +3,6 @@
 package minimalpdf
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -84,12 +83,6 @@ func (p *projectPDF) load(ctx context.Context, toolkit string) (renderplan.PDFIn
 		remaining -= int64(len(data))
 		return data, nil
 	})
-	// The reader disables raw HTML, raw TeX, metadata and TeX math. Reject
-	// image introducers after assembly/UTF-8 normalization (including in code)
-	// rather than allowing Pandoc to fetch resources in the PDF pipeline.
-	if err == nil && bytes.Contains(markdown, []byte("![")) {
-		err = errProjectProfile
-	}
 	return plan, markdown, err
 }
 
@@ -153,8 +146,8 @@ func qualifiedProjectOutput(base, relative string) bool {
 }
 
 type plannedPandoc struct {
-	args, probe []string
-	stem        string
+	args, probe    []string
+	stem, chapters string
 }
 
 // Interpret the admitted plan by role: a Markdown input, a PDF output, the
@@ -236,7 +229,7 @@ func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit, scratch, engine 
 		render.probe = append(render.probe, "--lua-filter="+filter)
 	}
 	render.args = append(render.args, render.probe...)
-	render.stem = stem
+	render.stem, render.chapters = stem, p.chapters
 	return render, nil
 }
 
