@@ -76,6 +76,8 @@
   "cli.locale.init.created": "Arquivo creado: {path}",
   "cli.locale.init.usage": "Cárgao con: source {path}",
   "doctor.ok": "Doctor OK: dependencias dispoñibles",
+  "doctor.ok.listed_commands": "Só se comprobou a dispoñibilidade no PATH das ordes da lista, non se se pode renderizar.",
+  "doctor.missing.path_guidance": "Fai que as ferramentas da lista sexan executables e estean dispoñibles no PATH. Só se comprobou a súa dispoñibilidade no PATH, non se se pode renderizar.",
   "doctor.missing": "Doctor detectou dependencias que faltan:",
   "doctor.warn.missing": "Avisos de doctor: faltan dependencias (runtime.strict=false):",
   "doctor.warn.continue": "Continúase porque runtime.strict=false",

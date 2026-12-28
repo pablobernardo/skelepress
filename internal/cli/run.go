@@ -25,6 +25,7 @@ const (
 	localeShow
 	validateConfig
 	renderConfig
+	doctor
 	unavailable
 	unknownCommand
 	unknownArgument
@@ -63,7 +64,9 @@ func parse(args []string) (action, string) {
 			return renderConfig, ""
 		}
 		return unavailable, ""
-	case "update", "doctor", "draft", "book":
+	case "doctor":
+		return doctor, ""
+	case "update", "draft", "book":
 		return unavailable, ""
 	default:
 		return unknownCommand, args[0]
@@ -89,6 +92,8 @@ func Run(args []string, out io.Writer) int {
 		}
 	case validateConfig, renderConfig:
 		return runConfigCheck(cmd, args[1:], out)
+	case doctor:
+		return runDoctor(args[1:], out)
 	case unavailable:
 		return 2
 	default:
@@ -141,6 +146,9 @@ func writeUsage(out io.Writer, cmd action, token string) error {
 	}
 	if cmd == help || cmd == unknownValidateConfigArgument {
 		text.WriteString("  skelepress validate-config -c <skelepress.config.yaml>\n")
+	}
+	if cmd == help {
+		text.WriteString(doctorUsageLines)
 	}
 	_, err = io.WriteString(out, text.String())
 	return err

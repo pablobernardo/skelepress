@@ -76,6 +76,8 @@
   "cli.locale.init.created": "File created: {path}",
   "cli.locale.init.usage": "Load it with: source {path}",
   "doctor.ok": "Doctor OK: dependencies available",
+  "doctor.ok.listed_commands": "Checked only PATH availability for listed commands, not render readiness.",
+  "doctor.missing.path_guidance": "Make the listed tools executable and available on PATH. Only PATH availability was checked, not render readiness.",
   "doctor.missing": "Doctor detected missing dependencies:",
   "doctor.warn.missing": "Doctor warnings: missing dependencies (runtime.strict=false):",
   "doctor.warn.continue": "Continuing because runtime.strict=false",

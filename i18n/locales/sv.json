@@ -76,6 +76,8 @@
   "cli.locale.init.created": "Fil skapad: {path}",
   "cli.locale.init.usage": "Ladda den med: source {path}",
   "doctor.ok": "Doctor OK: beroenden tillgängliga",
+  "doctor.ok.listed_commands": "Bara tillgängligheten för de angivna kommandona i PATH kontrollerades, inte om rendering är möjlig.",
+  "doctor.missing.path_guidance": "Gör de angivna verktygen körbara och tillgängliga i PATH. Bara tillgängligheten i PATH kontrollerades, inte om rendering är möjlig.",
   "doctor.missing": "Doctor upptäckte saknade beroenden:",
   "doctor.warn.missing": "Doctor-varningar: saknade beroenden (runtime.strict=false):",
   "doctor.warn.continue": "Fortsätter eftersom runtime.strict=false",

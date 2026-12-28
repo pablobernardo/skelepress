@@ -8,18 +8,28 @@
 
 Skelepress is a standalone, local-first publishing CLI for PDF, EPUB and HTML with declarative configuration. `4.x-dev` integrates the migration to a complete Go runtime with validated interchangeable adapters at 4.0.0. Replacing external engines is not required for 4.0.0. The prototype is not a release; [release-channel isolation](odd/tasks/v4-036-release-channel-isolation.md) blocks all experimental tags and publication.
 
-The Go CLI exposes help, version, `info --json`, environment-based `locale show`
-and configuration validation. Its `render` command can reject invalid explicit
-configurations but does not produce a PDF. An internal qualification tool can
-render controlled local projects with illustrations on macOS ARM64. The Go CLI
-does not install or update the toolkit. Bash/Python remains the compatibility
-reference.
+The Go CLI exposes help, version, `info --json`, environment-based `locale show`,
+configuration validation, and an explicit command-availability check. Its
+`render` command can reject invalid explicit configurations but does not produce
+a PDF. An internal qualification tool can render controlled local projects with
+illustrations on macOS ARM64. The Go CLI does not install or update the toolkit.
+Bash/Python remains the compatibility reference.
 
 ```sh
 go test ./...
 go run ./cmd/skelepress version
 go run ./cmd/skelepress info --json
+go run ./cmd/skelepress doctor -c skelepress.config.yaml # a validated project config
 ```
+
+`doctor -c` (also `--config`) checks only the configured
+`runtime.required_commands` on `PATH`, without running them. An empty list
+checks nothing; omitting it is invalid. With `runtime.strict: false`, missing
+commands warn unless the missing command is the listed `pandoc.pdf_engine`
+for PDF (including when formats are omitted). The report does not establish
+rendering readiness: it does not infer tools, check versions or packages, or
+run format or filter smoke tests. It uses the prototype's existing config-file
+admission rules; the tests exercise local APFS on macOS ARM64.
 
 See the [internal migration plan](odd/migration/README.md), [contributor guidance](CONTRIBUTING.md)
 and [V4 status index](odd/v4-index.md). The module and foundation CI pin Go 1.27.4.

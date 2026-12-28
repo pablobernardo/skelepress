@@ -76,6 +76,8 @@
   "cli.locale.init.created": "Fil opprettet: {path}",
   "cli.locale.init.usage": "Last den med: source {path}",
   "doctor.ok": "Doctor OK: avhengigheter tilgjengelige",
+  "doctor.ok.listed_commands": "Bare tilgjengeligheten til de oppførte kommandoene i PATH ble sjekket, ikke om gjengivelse er mulig.",
+  "doctor.missing.path_guidance": "Gjør de oppførte verktøyene kjørbare og tilgjengelige i PATH. Bare tilgjengeligheten i PATH ble sjekket, ikke om gjengivelse er mulig.",
   "doctor.missing": "Doctor oppdaget manglende avhengigheter:",
   "doctor.warn.missing": "Doctor-advarsler: manglende avhengigheter (runtime.strict=false):",
   "doctor.warn.continue": "Fortsetter fordi runtime.strict=false",
