@@ -1,6 +1,7 @@
 # V4-036 — Release channel isolation
 
-Status: Proposed
+Status: In progress, publication blocked. See [ADR 008](../migration/adr/008.md)
+and [local evidence](v4-036-compatibility.md). No live isolation is proven.
 
 Priority: High — blocks every experimental 4.x tag and any experimental publication.
 
