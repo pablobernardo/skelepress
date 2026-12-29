@@ -206,6 +206,14 @@ func TestNativeRenderPublishes(t *testing.T) {
 			if !reflect.DeepEqual(before, validationInventory(t, destination)) {
 				t.Error("repeat changed the publication")
 			}
+			if name == "default" {
+				writeValidationFile(t, filepath.Join(destination, ".skelepress"), []byte("{broken"), 0600)
+				before = validationInventory(t, project)
+				assertValidationCommand(t, "", cwd, 1, "❌ "+renderMessage(t, "destination")+"\n", "render")
+				if !reflect.DeepEqual(before, validationInventory(t, project)) {
+					t.Error("refusal changed the malformed publication or project")
+				}
+			}
 		})
 	}
 }
