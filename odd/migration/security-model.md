@@ -18,9 +18,12 @@ See the [dependency inventory](dependency-inventory.md) for call-site anchors. N
 
 In the private stage, public render creates `.skelepress` exclusively relative
 to the open directory. It checks the exact entries, validates the marker's
-file metadata and canonical bytes, and recomputes both content hashes before
-an exclusive rename. Existing destinations are refused without reading their
-contents. The marker is content identification, not authentication or a
+file metadata and canonical v2 bytes, and recomputes both content hashes before
+an exclusive rename. Hashing is cancellable. Internal recognition uses the
+existing directory entries, not the current planned names, and requires the
+same logical project binding and intact artifacts. Public render refuses
+existing destinations without reading their contents. The marker is content
+identification, not authentication or a
 capability to replace a directory. The private, quiescent workspace assumption
 still applies; this does not protect against a concurrent same-user process.
 

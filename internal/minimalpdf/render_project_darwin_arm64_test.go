@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestRenderProject(t *testing.T) {
@@ -124,8 +126,7 @@ out=$2
 				if newPDF != "" || newMD != "" || !errors.Is(err, ErrDestination) {
 					t.Fatalf("repeat: (%q, %q, %v)", newPDF, newMD, err)
 				}
-				want := fmt.Sprintf("{\"version\":1,\"files\":{\"report-recorded.md\":\"%x\",\"report-recorded.pdf\":\"%x\"}}\n", sha256.Sum256([]byte(merged)), sha256.Sum256([]byte(verifierPDF)))
-				assertProjectFiles(t, dest, map[string]string{publishPDF: verifierPDF, publishMarkdown: merged, ".skelepress": want})
+				t.Run("relative identity", func(t *testing.T) { testRelativeIdentity(t, dest, text, merged) })
 			default:
 				if pdf != "" || md != "" || strings.Contains(err.Error(), "DO-NOT-LEAK") || strings.Contains(err.Error(), root) {
 					t.Fatalf("failed render leaked paths or tool text: (%q, %q, %v)", pdf, md, err)
@@ -157,6 +158,59 @@ out=$2
 				t.Fatalf("retained stages: %v", stages)
 			}
 		})
+	}
+}
+
+func testRelativeIdentity(t *testing.T, previous, configuration, merged string) {
+	t.Helper()
+	binding := sha256.Sum256([]byte(`["conformance","mi-libro.yaml",".","chapters","editions/output"]`))
+	assertPair := func(t *testing.T, dir, md, pdf, markdown string) {
+		t.Helper()
+		want := fmt.Sprintf("{\"version\":2,\"project\":\"%x\",\"files\":{%q:\"%x\",%q:\"%x\"}}\n", binding, md, sha256.Sum256([]byte(markdown)), pdf, sha256.Sum256([]byte(verifierPDF)))
+		assertProjectFiles(t, dir, map[string]string{pdf: verifierPDF, md: markdown, ".skelepress": want})
+	}
+	t.Run("original", func(t *testing.T) { assertPair(t, previous, publishMarkdown, publishPDF, merged) })
+	copy := physicalPublishTemp(t)
+	original := filepath.Dir(filepath.Dir(previous))
+	for _, name := range []string{"chapters", "editions"} {
+		checkJob(t, os.Mkdir(filepath.Join(copy, name), 0700))
+	}
+	edited := strings.NewReplacer("title: Conformance", "title: New Edition", "toc: false", "toc: true", "suffix: recorded", "suffix: '${date:YYYYMMDD}'").Replace(configuration)
+	selected := filepath.Join(copy, "mi-libro.yaml")
+	writePublishFile(t, copy, "mi-libro.yaml", edited)
+	first, err := os.ReadFile(filepath.Join(original, "chapters/chapter-2.md"))
+	checkJob(t, err)
+	second, err := os.ReadFile(filepath.Join(original, "chapters/chapter-10.md"))
+	checkJob(t, err)
+	writePublishFile(t, copy, "chapters/chapter-2.md", "# Edited\n")
+	writePublishFile(t, copy, "chapters/chapter-10.md", string(second))
+	markdown := strings.Replace(merged, string(first), "# Edited\n", 1)
+	pdf, md, err := RenderProject(context.Background(), selected)
+	checkJob(t, err)
+	if filepath.Base(md) == publishMarkdown || filepath.Base(pdf) == publishPDF {
+		t.Fatal("date suffix did not change planned filenames")
+	}
+	t.Run("relocated and edited", func(t *testing.T) {
+		assertPair(t, filepath.Join(copy, "editions/output"), filepath.Base(md), filepath.Base(pdf), markdown)
+	})
+
+	fd, err := unix.Open(previous, publishDirFlags, 0)
+	checkJob(t, err)
+	dir := os.NewFile(uintptr(fd), previous)
+	defer dir.Close()
+	var id unix.Stat_t
+	checkJob(t, unix.Fstat(fd, &id))
+	for _, foreign := range []bool{false, true} {
+		if foreign {
+			writePublishFile(t, copy, "mi-libro.yaml", strings.Replace(edited, "name: conformance", "name: another-project", 1))
+		}
+		ctx := context.Background()
+		p := projectPDF{selected: selected}
+		_, _, err := p.load(ctx, filepath.Join(original, "toolkit"))
+		checkJob(t, err)
+		if err := verifyPublicationIdentity(ctx, dir, id.Dev, id.Uid, pairNames{}, p.binding, nil); (err != nil) != foreign {
+			t.Fatalf("recognize previous results (foreign=%t): %v", foreign, err)
+		}
 	}
 }
 

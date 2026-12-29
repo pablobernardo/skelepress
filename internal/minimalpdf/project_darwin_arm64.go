@@ -4,6 +4,8 @@ package minimalpdf
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -36,6 +38,7 @@ type projectPDF struct {
 	selected               string
 	base, chapters, output string
 	publish                bool
+	binding                [sha256.Size]byte
 }
 
 func physicalAbsolute(path string) bool {
@@ -170,6 +173,8 @@ func (p *projectPDF) admitConfig(v map[string]any) error {
 			return ErrResources
 		}
 	}
+	logical, _ := json.Marshal([5]string{project["name"].(string), filepath.Base(p.selected), base, chapters, out})
+	p.binding = sha256.Sum256(logical)
 	return nil
 }
 
@@ -190,6 +195,7 @@ func qualifiedProjectOutput(base, relative string) bool {
 type plannedPandoc struct {
 	args, probe    []string
 	stem, chapters string
+	binding        [sha256.Size]byte
 }
 
 // Interpret the admitted plan by role: a Markdown input, a PDF output, the
@@ -272,7 +278,7 @@ func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit string, j job) (p
 		render.probe = append(render.probe, "--lua-filter="+filepath.Join(actualToolkit, "filters", filepath.Base(filter)))
 	}
 	render.args = append(render.args, render.probe...)
-	render.stem, render.chapters = stem, p.chapters
+	render.stem, render.chapters, render.binding = stem, p.chapters, p.binding
 	return render, nil
 }
 

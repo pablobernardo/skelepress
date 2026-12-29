@@ -25,7 +25,7 @@ Limit execution to the qualified PDF profile (D4) and private physical parent
 [`.skelepress` marker](compatibility-contract.md#first-pdf-publication) for
 public native render only. The YAML schema and the two reported paths are unchanged.
 
-**Migration:** As a one-time manual step for an older output without a marker,
+**Migration:** As a one-time manual step for an older output (unmarked or v1),
 leave it intact and choose an unused destination under the private project
 (for example, change `output.dir` from `output` to `output-v4`), or archive
 the entire old directory elsewhere before reusing its name. Run

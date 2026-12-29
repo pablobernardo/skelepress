@@ -54,10 +54,20 @@ unavailable forms. See [D1–D6](breaking-change-register.md#first-publication).
 
 Commit the verified PDF, merged Markdown, and `.skelepress` marker together
 or publish nothing. The private marker is compact JSON with one trailing LF:
-`version` is the integer `1`, then `files` maps the two portable result
-basenames in lexical order to lowercase hexadecimal SHA-256 digests of their
-exact bytes. It records no paths beyond those basenames and no personal metadata
-or timestamps. The marker is a file, not an extended attribute.
+`version` is the integer `2`, `project` is a lowercase hexadecimal SHA-256
+binding, then `files` maps the two portable result basenames in lexical order
+to lowercase hexadecimal SHA-256 digests of their exact bytes. The binding
+hashes the compact JSON array of validated `project.name`, selected config
+basename, `project.base_dir`, `input.chapters_dir`, and `output.dir`, in that
+order, without an LF (Go JSON string escaping, including HTML-sensitive
+characters). The marker stores no absolute origin or personal metadata and
+is a file, not an extended attribute.
+
+Relocation with the same relative layout preserves identity. Chapter and image
+edits, editorial settings, and result names (including date suffixes) do not
+change the binding. Changing any of the five binding fields requires a fresh
+publication. Internal recognition independently verifies the recorded pair;
+public render still refuses every existing destination.
 
 Report only the PDF and Markdown paths on stdout (0). Failure to report
 an already committed publication

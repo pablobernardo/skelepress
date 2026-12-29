@@ -3,6 +3,7 @@
 package minimalpdf
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -202,17 +203,24 @@ func TestPublishRejectsPathAmbiguity(t *testing.T) {
 
 func TestPublicationIdentityVerification(t *testing.T) {
 	const md, pdf, marker = "# chapter\n", testPublishFramedPDF, ".skelepress"
-	want := fmt.Sprintf("{\"version\":1,\"files\":{\"report-recorded.md\":\"%x\",\"report-recorded.pdf\":\"%x\"}}\n", sha256.Sum256([]byte(md)), sha256.Sum256([]byte(pdf)))
+	binding := sha256.Sum256([]byte("project"))
+	project := fmt.Sprintf("%x", binding)
+	v1 := fmt.Sprintf("{\"version\":1,\"files\":{\"report-20000101.md\":\"%x\",\"report-20000101.pdf\":\"%x\"}}\n", sha256.Sum256([]byte(md)), sha256.Sum256([]byte(pdf)))
+	want := strings.Replace(v1, `"version":1`, `"version":2,"project":"`+project+`"`, 1)
+	names := pairNames{"report-20000101.md", "report-20000101.pdf"}
 	for _, tc := range []struct {
 		name, leaf, body string
 	}{
 		{"exact", "", ""},
-		{"PDF bytes", testPublishPDF, strings.Replace(pdf, "new", "old", 1)},
-		{"Markdown bytes", testPublishMD, "# Chapter\n"},
+		{"PDF bytes", names.pdf, strings.Replace(pdf, "new", "old", 1)},
+		{"Markdown bytes", names.markdown, "# Chapter\n"},
 		{"digest", marker, strings.Replace(want, fmt.Sprintf("%x", sha256.Sum256([]byte(md))), strings.Repeat("0", 64), 1)},
-		{"version", marker, strings.Replace(want, "version\":1", "version\":2", 1)},
+		{"v1", marker, v1},
+		{"missing", "", ""},
+		{"malformed", marker, "{"},
+		{"foreign project", marker, strings.Replace(want, project, strings.Repeat("b", 64), 1)},
 		{"foreign metadata", marker, `{"author":"private",` + want[1:]},
-		{"absolute name", marker, strings.Replace(want, testPublishMD, "/private/"+testPublishMD, 1)},
+		{"absolute name", marker, strings.Replace(want, names.markdown, "/private/"+names.markdown, 1)},
 		{"noncanonical bytes", marker, " " + want},
 		{"extra entry", "unexpected", "keep"},
 		{"mode", "", ""}, {"symlink", "", ""},
@@ -221,12 +229,12 @@ func TestPublicationIdentityVerification(t *testing.T) {
 			root := physicalPublishTemp(t)
 			stage := filepath.Join(root, "stage")
 			mustPublish(t, os.Mkdir(stage, 0700))
-			writePublishFile(t, stage, testPublishMD, md)
-			writePublishFile(t, stage, testPublishPDF, pdf)
+			writePublishFile(t, stage, names.markdown, md)
+			writePublishFile(t, stage, names.pdf, pdf)
 			if tc.name == "symlink" {
 				writePublishFile(t, root, "outside", want)
 				mustPublish(t, os.Symlink("../outside", filepath.Join(stage, marker)))
-			} else {
+			} else if tc.name != "missing" {
 				writePublishFile(t, stage, marker, want)
 			}
 			if tc.leaf != "" {
@@ -243,10 +251,64 @@ func TestPublicationIdentityVerification(t *testing.T) {
 			defer dir.Close()
 			var id unix.Stat_t
 			mustPublish(t, unix.Fstat(fd, &id))
-			if err := verifyPublicationIdentity(dir, id.Dev, id.Uid, fixturePair, []byte(want)); (err == nil) != (tc.name == "exact") {
+			if err := verifyPublicationIdentity(context.Background(), dir, id.Dev, id.Uid, pairNames{}, binding, nil); (err == nil) != (tc.name == "exact") {
 				t.Errorf("unexpected verification result: %v", err)
 			}
 			assertPublishSnapshot(t, root, before)
+		})
+	}
+}
+
+type publicationTestContext struct {
+	context.Context
+	check func()
+}
+
+func (ctx publicationTestContext) Err() error {
+	ctx.check()
+	return ctx.Context.Err()
+}
+
+func TestPublicationCommitVerification(t *testing.T) {
+	for _, tc := range []string{"marker changed before verification", "canceled during hashing"} {
+		t.Run(tc, func(t *testing.T) {
+			root := physicalPublishTemp(t)
+			stage, output := filepath.Join(root, "stage"), filepath.Join(root, "output")
+			mustPublish(t, os.Mkdir(stage, 0700))
+			md := strings.Repeat("chapter\n", 32768)
+			writePublishFile(t, stage, testPublishMD, md)
+			writePublishFile(t, stage, testPublishPDF, testPublishFramedPDF)
+			before := snapshotPublish(t, root)
+			base, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			calls, corrupted := 0, false
+			marker := filepath.Join(stage, publicationMarker)
+			ctx := publicationTestContext{base, func() {
+				calls++
+				if tc == "canceled during hashing" && calls == 2 {
+					cancel()
+				}
+				if tc == "marker changed before verification" && !corrupted {
+					if data, err := os.ReadFile(marker); err == nil {
+						data[0] = ' '
+						mustPublish(t, os.WriteFile(marker, data, 0600))
+						corrupted = true
+					}
+				}
+			}}
+			binding := sha256.Sum256([]byte("project"))
+			err := publishPair(ctx, stage, output, []byte(md), fixturePair, false, &binding)
+			if tc == "canceled during hashing" {
+				if !errors.Is(err, context.Canceled) {
+					t.Fatalf("publish: %v, want cancellation", err)
+				}
+				assertPublishSnapshot(t, root, before) // No marker written, no rename.
+			} else if !corrupted || err == nil || !strings.Contains(err.Error(), "publication marker does not match") {
+				t.Fatalf("publish: %v, corrupted = %t; want marker mismatch", err, corrupted)
+			}
+			if _, err := os.Lstat(output); !os.IsNotExist(err) {
+				t.Fatalf("verification failure published output: %v", err)
+			}
 		})
 	}
 }
