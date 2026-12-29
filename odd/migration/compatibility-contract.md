@@ -26,7 +26,7 @@ The Go executable advertises only help, version and `info --json`. The existing 
 
 The [approved 4.0 diagnostic contract](breaking-change-register.md#rejected-argument-diagnostics) treats ampersands and interpolation-like text as data. Bash versions may differ, but native diagnostics do not substitute the argument text again. Embedded controls display as printable escape sequences, for example `first\nsecond\rthird` or `\x1b[31m`. Printable Unicode and spaces stay literal. Existing trailing LF omission, message wording, exit status, and stream routing are unchanged.
 
-The prototype prints compact usage and keeps the foundation's `4.0.0-dev` version line and four-key JSON identity (`version`, `stage`, `os`, `arch`). These identity and usage differences remain prototype-only; the approved diagnostic difference does not extend to them. Bare `info`, `update`, `doctor`, `draft` and `book` remain unavailable (status 2, empty streams, no fallback). `locale show` and public `validate-config` have their own slices. For `render -c <yaml>` (or `--config`), the prototype checks the explicit configuration using the same admission policy and redacted diagnostics as `validate-config`. Rejection returns 1 on stdout with empty stderr, before any engine or output. A valid configuration still returns 2 with empty streams; other render forms are unavailable. This is not a preflight or a PDF executor. The [initial LANG-01 subset](#native-prototype--initial-lang-01-subset) localizes compact help and current rejections; full help remains open. Legacy installation and configuration-backed `info` fields depend on V4-007; command-specific parity remains with the owning slices.
+The prototype prints compact usage and keeps the foundation's `4.0.0-dev` version line and four-key JSON identity (`version`, `stage`, `os`, `arch`). These identity and usage differences remain prototype-only; the approved diagnostic difference does not extend to them. Bare `info`, `update`, `doctor`, `draft` and `book` remain unavailable (status 2, empty streams, no fallback). `locale show` and public `validate-config` have their own slices. See [first PDF publication](#first-pdf-publication) for the qualified render path. The [initial LANG-01 subset](#native-prototype--initial-lang-01-subset) localizes compact help and current rejections; full help remains open. Legacy installation and configuration-backed `info` fields depend on V4-007; command-specific parity remains with the owning slices.
 
 Run the differential check with the separately prepared, pinned legacy source CLI and an executable that can run on the test host. Pass the executable's build target, not the architecture of Python (the example uses a Go build for `darwin/arm64`):
 
@@ -40,6 +40,24 @@ The checker compares exact expected exit and streams, including known Bash subst
 The fixture snapshot compares relative entry names and types, regular-file content hashes, POSIX permission bits for non-symlinks, and symbolic-link targets without traversing links. On non-POSIX systems it does not compare permission modes; link tests are skipped if link creation is unsupported. Other reparse points are not traversed. The snapshot does not test ownership, ACLs, timestamps, extended attributes, writes outside the fixture, or transient changes restored before the second snapshot.
 
 Only the permission-mutation negative control is skipped on non-POSIX hosts or when toggling the fixture file's owner-execute bit leaves its reported mode unchanged. The latter includes `chmod` returning `EACCES`, `EPERM`, `ENOSYS`, `ENOTSUP` or `EOPNOTSUPP` and leaving the mode unchanged. Unexpected errors fail the test. When the mode changes, the control must observe different snapshots; normal fixture comparisons are never relaxed.
+
+## First PDF publication
+
+On macOS ARM64, `render` uses only the current directory's
+`skelepress.config.yaml`. Either `-c FILE` or `--config FILE` selects a file
+relative to the caller or by absolute path, without discovery or fallback.
+Apply the [physical selector rules](breaking-change-register.md#physical-render-configuration-selection)
+before execution. Resolve `project.base_dir` from its directory, then `output.dir` from that base.
+Validate the project and preflight local execution before composition.
+Only the bounded M2/M4 PDF profile is supported. Preserve CLI-01 help and
+unavailable forms. See [D1–D6](breaking-change-register.md#first-publication).
+
+Publish the verified PDF and merged Markdown together or neither. Report
+both paths on stdout (0). Failure to report an already committed pair
+does not undo publication or change success; warn on stderr if possible.
+Report ordinary rejections on stdout (1) without exposing raw tool errors.
+Like the project engine, treat SIGINT and SIGTERM before commit as cancellation
+(1). A broken stdout pipe after commit is a reporting failure, not cancellation.
 
 ## Native doctor — PDF availability
 

@@ -9,10 +9,9 @@
 Skelepress is a standalone, local-first publishing CLI for PDF, EPUB and HTML with declarative configuration. `4.x-dev` integrates the migration to a complete Go runtime with validated interchangeable adapters at 4.0.0. Replacing external engines is not required for 4.0.0. The prototype is not a release; [release-channel isolation](odd/tasks/v4-036-release-channel-isolation.md) blocks all experimental tags and publication.
 
 The Go CLI exposes help, version, `info --json`, environment-based `locale show`,
-configuration validation, and an explicit command-availability check. Its
-`render` command can reject invalid explicit configurations but does not produce
-a PDF. An internal qualification tool can render controlled local projects with
-illustrations on macOS ARM64. The Go CLI does not install or update the toolkit.
+configuration validation, and an explicit command-availability check. On macOS
+ARM64 it can publish a controlled local PDF project once, including supported
+PNG and JPEG illustrations. The Go CLI does not install or update the toolkit.
 Bash/Python remains the compatibility reference.
 
 ```sh
@@ -21,6 +20,23 @@ go run ./cmd/skelepress version
 go run ./cmd/skelepress info --json
 go run ./cmd/skelepress doctor -c skelepress.config.yaml # a validated project config
 ```
+
+For a first publication, run **one** of these with the development binary:
+
+```sh
+cd mi-libro
+skelepress render                         # ./skelepress.config.yaml only
+skelepress render -c mi-libro.yaml         # explicit file instead
+skelepress render --config mi-libro.yaml   # same selection
+```
+
+Use a private, quiescent local APFS project with Pandoc and XeLaTeX on PATH.
+The default template and filters are embedded. The bounded M2/M4 profile
+requires PDF with consolidated Markdown, not custom templates or other formats.
+The configured output directory must **not exist**, even empty. Its physical
+parent must already be private (0700), owned by you and pass security checks.
+To publish again, select a new `output.dir`; never delete an existing result
+to retry. See the [native contract](odd/migration/compatibility-contract.md#first-pdf-publication).
 
 `doctor -c` (also `--config`) checks `runtime.required_commands` on PATH
 without running tools. For PDF (including omitted formats and mixed selections),

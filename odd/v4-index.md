@@ -44,7 +44,7 @@ and record approved exceptions in the [breaking-change register](migration/break
 | V4-010 | [Capability adapters](tasks/v4-010-capability-adapters.md) | V4-003, V4-009 | Partial · Internal Pandoc and XeLaTeX execution; adapter coverage across formats pending |
 | V4-011 | [Doctor and preflight](tasks/v4-011-doctor-and-preflight.md) | V4-006, V4-007, V4-008, V4-010 | Partial · [Explicit-config doctor](migration/compatibility-contract.md#native-doctor--pdf-availability) checks declared commands and PDF tools, not render readiness |
 | V4-012 | [Render planner](tasks/v4-012-render-planner.md) | V4-007 | Partial · Internal PDF inputs, discovery and chapter selection (#307–311); full plan contract open |
-| V4-013 | [Render executor](tasks/v4-013-render-executor.md) | V4-011, V4-014 | Partial · Internal PDF execution through M4; public rendering not integrated |
+| V4-013 | [Render executor](tasks/v4-013-render-executor.md) | V4-011, V4-014 | Partial · [First public PDF publication](tasks/native-first-publication.md) on macOS ARM64; no regeneration |
 | V4-014 | [Resource management](tasks/v4-014-resource-management.md) | V4-010, V4-012 | Partial · Controlled local PNG/JPEG handling (#328); broader resource parity pending |
 | V4-015 | [Bookkit](tasks/v4-015-bookkit.md) | V4-013 | Pending · No Go Bookkit command |
 | V4-016 | [Updater](tasks/v4-016-updater.md) | V4-006, V4-008 | Pending · No Go updater |

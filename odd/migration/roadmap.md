@@ -9,8 +9,8 @@ review obligations.
 ## 1. Everyday editorial use
 
 An editor can run `skelepress render` from a compatible local project, or select
-a file with `--config proyecto.yaml` or `-c proyecto.yaml`. These are acceptance
-targets for the Go CLI, not instructions for the current prototype.
+a file with `--config proyecto.yaml` or `-c proyecto.yaml`. See the [first publication contract](compatibility-contract.md#first-pdf-publication)
+for the supported subset.
 
 Demonstrate the workflow on macOS ARM64 with two real project layouts, including
 an illustrated book. With prerequisites available locally, the editor needs no

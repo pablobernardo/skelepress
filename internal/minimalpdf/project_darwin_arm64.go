@@ -35,6 +35,7 @@ var (
 type projectPDF struct {
 	selected               string
 	base, chapters, output string
+	publish                bool
 }
 
 func physicalAbsolute(path string) bool {
@@ -49,23 +50,38 @@ func localRelative(path string) bool {
 // The config and project paths are relative to the selected config, never the
 // invocation directory. Admission assumes a stable, controlled local tree.
 func (p *projectPDF) load(ctx context.Context, toolkit string) (renderplan.PDFInputs, []byte, error) {
-	if !physicalAbsolute(p.selected) || !config.QualifiedDirectory(filepath.Dir(p.selected)) {
-		return renderplan.PDFInputs{}, nil, errProjectProfile
+	parent := filepath.Dir(p.selected)
+	checked := p.selected
+	if p.publish {
+		// RenderProject checks the selector and its traversal. Only its parent
+		// anchors tool and resource paths; the leaf is a Darwin filename.
+		checked = parent
+	}
+	if !physicalAbsolute(checked) || !config.QualifiedDirectory(parent) {
+		return renderplan.PDFInputs{}, nil, invalidSelectedPath()
 	}
 	if info, err := os.Lstat(p.selected); err != nil || !info.Mode().IsRegular() {
-		return renderplan.PDFInputs{}, nil, errProjectProfile
+		return renderplan.PDFInputs{}, nil, invalidSelectedPath()
 	}
+	var rejected error
 	plan, err := renderplan.LoadPDF(p.selected, toolkit, time.Now(), renderplan.PDFConstraints{
 		DirectoryEntries: maxDiscoveryEntries,
 		CheckConfig: func(value map[string]any) config.ValidationMessage {
-			if ctx.Err() != nil || !p.admitConfig(value) {
+			rejected = ctx.Err()
+			if rejected == nil {
+				rejected = p.admitConfig(value)
+			}
+			if rejected != nil {
 				return config.ValidationMessage{Key: "pdf_unsupported_qualification_profile"}
 			}
 			return config.ValidationMessage{}
 		},
 	})
 	if err != nil {
-		return renderplan.PDFInputs{}, nil, err
+		if rejected == nil {
+			rejected = publicPlanError(err)
+		}
+		return renderplan.PDFInputs{}, nil, rejected
 	}
 	if len(plan.Chapters) > maxProjectChapters {
 		return renderplan.PDFInputs{}, nil, errProjectProfile
@@ -83,10 +99,13 @@ func (p *projectPDF) load(ctx context.Context, toolkit string) (renderplan.PDFIn
 		remaining -= int64(len(data))
 		return data, nil
 	})
+	if err != nil {
+		err = ErrResources
+	}
 	return plan, markdown, err
 }
 
-func (p *projectPDF) admitConfig(v map[string]any) bool {
+func (p *projectPDF) admitConfig(v map[string]any) error {
 	project := v["project"].(map[string]any)
 	document := v["document"].(map[string]any)
 	input := v["input"].(map[string]any)
@@ -98,37 +117,60 @@ func (p *projectPDF) admitConfig(v map[string]any) bool {
 	metadata, _ := document["metadata"].(map[string]any)
 	formats, _ := output["formats"].([]any)
 	metaFile, _ := pandoc["metadata_file"].(string)
+	base, chapters, out := project["base_dir"].(string), input["chapters_dir"].(string), output["dir"].(string)
+	if !localRelative(base) || !localRelative(chapters) {
+		return errProjectProfile
+	}
+	p.base = filepath.Join(filepath.Dir(p.selected), base)
+	p.chapters, p.output = filepath.Join(p.base, chapters), filepath.Join(p.base, out)
+	if !config.QualifiedDirectory(p.base) {
+		return ErrResources
+	}
+	if !config.QualifiedDirectory(p.chapters) {
+		failure := config.InvalidChaptersDir()
+		return errors.Join(ErrConfig, &failure)
+	}
 	if len(metadata) != 0 || output["html"] != nil || len(formats) != 0 && !slices.Equal(formats, []any{"pdf"}) ||
 		output["keep_merged_markdown"] != true || pandoc["pdf_engine"] != "xelatex" || pandoc["template"] != nil || metaFile != "" ||
 		filters["emoji"].(map[string]any)["enabled"] != false || filters["mermaid"].(map[string]any)["enabled"] != false || len(filters["extra_lua_filters"].([]any)) != 0 ||
 		runtime["strict"] != false || len(runtime["required_commands"].([]any)) != 0 || compat["legacy_clearpage_between_h1"] == true || compat["clearpage_between_heading_level"] != nil {
-		return false
+		return errProjectProfile
 	}
-	base, chapters, out := project["base_dir"].(string), input["chapters_dir"].(string), output["dir"].(string)
-	if !localRelative(base) || !localRelative(chapters) || !localRelative(out) || input["glob"] != "*.md" ||
+	if !localRelative(out) || input["glob"] != "*.md" ||
 		!slices.Equal(pandoc["resource_path"].([]any), []any{chapters}) ||
 		!projectSuffix.MatchString(strings.ReplaceAll(output["suffix"].(string), "${date:YYYYMMDD}", "20060102")) {
-		return false
+		return errProjectProfile
 	}
 	explicit := input["explicit_files"].([]any)
 	if len(explicit) > maxProjectChapters {
-		return false
+		return errProjectProfile
 	}
-	p.base = filepath.Join(filepath.Dir(p.selected), base)
-	p.chapters, p.output = filepath.Join(p.base, chapters), filepath.Join(p.base, out)
-	if !config.QualifiedDirectory(p.base) || !config.QualifiedDirectory(p.chapters) || !qualifiedProjectOutput(p.base, out) {
-		return false
+	if p.publish {
+		// Check before the planner can resolve an existing output alias.
+		if !privateDirectory(filepath.Dir(p.output)) {
+			return ErrParent
+		}
+		if _, err := os.Lstat(p.output); err == nil {
+			return ErrDestination
+		} else if !os.IsNotExist(err) {
+			return ErrParent
+		}
+	} else if !qualifiedProjectOutput(p.base, out) {
+		return errProjectProfile
 	}
 	for _, entry := range explicit {
 		name, ok := entry.(string)
-		if !ok || !localRelative(name) || !strings.HasSuffix(name, ".md") || !config.QualifiedDirectory(filepath.Dir(filepath.Join(p.chapters, name))) {
-			return false
+		if !ok || !localRelative(name) || !strings.HasSuffix(name, ".md") {
+			return errProjectProfile
+		}
+		if !config.QualifiedDirectory(filepath.Dir(filepath.Join(p.chapters, name))) {
+			return ErrResources
 		}
 		if info, err := os.Lstat(filepath.Join(p.chapters, name)); err != nil || !info.Mode().IsRegular() {
-			return false
+			return ErrResources
 		}
 	}
-	return true
+	return nil
 }
 
 // The plan's logical output is not written, but its resolution must stay
@@ -152,7 +194,8 @@ type plannedPandoc struct {
 
 // Interpret the admitted plan by role: a Markdown input, a PDF output, the
 // pinned template/filters, and only the switches that reach this profile.
-func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit, scratch, engine string) (plannedPandoc, error) {
+func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit string, j job) (plannedPandoc, error) {
+	actualToolkit := filepath.Join(j.base, "toolkit")
 	var render plannedPandoc
 	var md, pdf string
 	var filters []string
@@ -193,12 +236,12 @@ func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit, scratch, engine 
 			if value != "xelatex" {
 				return render, errProjectProfile
 			}
-			render.args = append(render.args, "--pdf-engine="+engine, "--pdf-engine-opt=-no-shell-escape")
+			render.args = append(render.args, "--pdf-engine="+j.engine, "--pdf-engine-opt=-no-shell-escape")
 		case "--template":
 			if value != filepath.Join(toolkit, "templates/default.tex") {
 				return render, errProjectProfile
 			}
-			render.probe = append(render.probe, arg)
+			render.probe = append(render.probe, "--template="+filepath.Join(actualToolkit, "templates/default.tex"))
 		case "--resource-path":
 			expected := p.chapters
 			if p.chapters != p.base {
@@ -207,7 +250,7 @@ func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit, scratch, engine 
 			if value != expected {
 				return render, errProjectProfile
 			}
-			render.args = append(render.args, "--resource-path="+scratch)
+			render.args = append(render.args, "--resource-path="+filepath.Join(j.base, "scratch"))
 		default:
 			if !projectPandocOption(key, arg, value) {
 				return render, errProjectProfile
@@ -226,7 +269,7 @@ func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit, scratch, engine 
 		return plannedPandoc{}, errProjectProfile
 	}
 	for _, filter := range filters {
-		render.probe = append(render.probe, "--lua-filter="+filter)
+		render.probe = append(render.probe, "--lua-filter="+filepath.Join(actualToolkit, "filters", filepath.Base(filter)))
 	}
 	render.args = append(render.args, render.probe...)
 	render.stem, render.chapters = stem, p.chapters

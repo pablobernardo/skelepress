@@ -1,7 +1,6 @@
 package renderplan
 
 import (
-	"errors"
 	"time"
 
 	"github.com/pablobernardo/skelepress/internal/config"
@@ -24,7 +23,7 @@ func LoadPDF(explicit, toolkitRoot string, date time.Time, constraints ...PDFCon
 	}
 	input, failure := config.LoadForPlanning(explicit, limits.CheckConfig)
 	if failure.Key != "" {
-		return PDFInputs{}, errors.New(failure.Key)
+		return PDFInputs{}, &failure
 	}
 	return pdfInputs(input.Value, input.MetadataKeys, input.SelectedPath, toolkitRoot, date, limits.DirectoryEntries)
 }

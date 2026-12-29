@@ -26,6 +26,7 @@ type job struct {
 	ownedWorkspace       os.FileInfo // non-nil only for managed project execution
 	archive              []byte
 	embeddedToolkit      bool // only for project mode with no external pair
+	publicRender         bool
 	// False means consumers may still be alive; retire the entire workspace.
 	run func(context.Context, processrunner.Spec) (processrunner.Result, bool, error)
 	pin [32]byte
@@ -59,10 +60,10 @@ func (j job) invocation(plan renderplan.PDFInputs, root string) (processrunner.S
 func (j job) toolSpec() (processrunner.Spec, error) {
 	var spec processrunner.Spec
 	if err := selected(j.pandoc, "pandoc"); err != nil {
-		return spec, err
+		return spec, j.renderPhaseError(ErrTools, err)
 	}
 	if err := selected(j.engine, "xelatex"); err != nil {
-		return spec, err
+		return spec, j.renderPhaseError(ErrTools, err)
 	}
 	scratch := filepath.Join(j.base, "scratch")
 	env := []string{
@@ -115,7 +116,7 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 		if j.ownedWorkspace != nil {
 			err = errors.Join(err, j.finishWorkspace(nil))
 		}
-		return result, err
+		return result, j.renderPhaseError(ErrResources, err)
 	}
 	safe := true
 	var stage string
@@ -139,7 +140,7 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 	}()
 	root, err := resources.Root()
 	if err != nil {
-		return result, err
+		return result, j.renderPhaseError(ErrResources, err)
 	}
 	var spec processrunner.Spec
 	var probe []string
@@ -166,12 +167,20 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 	if project != nil {
 		renderInput, safe, err = j.prepareProjectInput(ctx, spec, project.chapters, markdown)
 		if err != nil {
+			var failure *ToolError
+			if !errors.As(err, &failure) {
+				err = j.renderPhaseError(ErrResources, err)
+			}
 			return result, err
 		}
 	}
-	stage, err = os.MkdirTemp(filepath.Dir(destination), ".stage-")
+	parent := filepath.Dir(destination)
+	if j.publicRender && !privateDirectory(parent) {
+		return result, ErrParent
+	}
+	stage, err = os.MkdirTemp(parent, ".stage-")
 	if err != nil {
-		return result, err
+		return result, j.renderPhaseError(ErrParent, err)
 	}
 	safe, err = j.compilePDF(ctx, spec, plan, project, names, stage, renderInput, markdown)
 	if err != nil {
@@ -185,6 +194,9 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 	// The atomic rename is the commit point. Only legacy publication may
 	// displace files to stage, whose cleanup cannot turn success into failure.
 	err = publishPair(ctx, stage, destination, markdown, names, project == nil)
+	if j.publicRender && errors.Is(err, os.ErrExist) {
+		err = ErrDestination
+	}
 	if err == nil && project != nil {
 		stage = ""
 	}
@@ -206,10 +218,21 @@ func (j job) preflight(ctx context.Context, spec processrunner.Spec, reader stri
 		check.Executable, check.Args = probe.tool, probe.args
 		result, safe, err := j.run(ctx, check)
 		if err != nil || !safe || !result.Waited || result.ExitCode != 0 || !strings.HasPrefix(string(result.Stdout), probe.prefix) {
-			return safe, toolFailure("preflight: "+filepath.Base(probe.tool), result, err)
+			kind := ErrTools
+			if probe.prefix == "" {
+				kind = ErrResources
+			}
+			return safe, j.renderPhaseError(kind, toolFailure("preflight: "+filepath.Base(probe.tool), result, err))
 		}
 	}
 	return true, nil
+}
+
+func (j job) renderPhaseError(kind, cause error) error {
+	if j.publicRender {
+		return kind
+	}
+	return cause
 }
 
 func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan renderplan.PDFInputs, project *plannedPandoc, names pairNames, stage, renderInput string, markdown []byte) (bool, error) {
