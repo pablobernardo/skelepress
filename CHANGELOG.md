@@ -11,6 +11,12 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ### Changed
 
+- Native render accepts equivalent physical configuration paths but not
+  symlink traversal or CR/LF in the selector. See [migration](odd/migration/breaking-change-register.md#physical-render-configuration-selection).
+- Native 4.0 on macOS ARM64 can publish one PDF and merged Markdown into
+  a new configured directory. Unlike 3.x, it never reuses a directory.
+  See [migration](odd/migration/breaking-change-register.md#first-publication).
+
 - Native 4.0 `doctor -c` now requires Pandoc and the configured PDF engine
   on PATH for PDF even in lax mode with an empty command list. See the
   [migration note](odd/migration/breaking-change-register.md#pdf-tools-in-native-doctor).

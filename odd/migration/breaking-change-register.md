@@ -1,7 +1,7 @@
 # Breaking-change register
 
 **Approved for 4.0:** CFG-01 decisions C1–C5, rejected-argument diagnostic representation, tag-free YAML configuration, qualified local configuration-file admission, and bounded public stylesheet
-admission, plus the natural-order PDF discovery and native doctor PDF requirements below. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
+admission, plus the natural-order PDF discovery and native doctor PDF requirements and first publication below. Proposed changes are not exceptions to the [compatibility contract](compatibility-contract.md).
 
 Use this register as the single index for individually approved breaking changes. Each entry must record:
 
@@ -9,6 +9,42 @@ Use this register as the single index for individually approved breaking changes
 - The affected contracts, old and new behavior, and consumer impact.
 - Migration instructions, updated examples, the changelog entry, and toolkit and configuration contract version impacts.
 - Verification commands and results, including compatibility and security coverage where relevant.
+
+## First publication
+
+**Approval:** [D1–D6](../tasks/native-first-publication.md) under
+[ADR 002](adr/002.md), development toolkit 4.0 only, YAML v1 unchanged.
+
+**Impact:** Unlike 3.x, bare render discovers a conventional file (D1).
+Keep configured paths (D2) but reject every existing output directory (D3):
+per-file updates cannot guarantee exclusive publication of a verified pair.
+Limit execution to the qualified PDF profile (D4) and private physical parent
+(D5). A broken output stream after commit must not invite a second write (D6).
+
+**Migration:** Use [one invocation](../../README.md) per new destination,
+for example `output.dir: output` under a compatible private project. Keep
+shared directories and existing publications untouched. Use 3.x for other
+profiles. See [Unreleased](../../CHANGELOG.md#unreleased); verify with
+`go test ./...` and external M2/M4 publication and refusal checks.
+
+### Physical render configuration selection
+
+**Approval (ADR 002, toolkit 4.0, YAML v1 unchanged):** The maintainer
+approved two render-only exceptions to D.4 for first publication. Reading
+a configuration for validation does not authorize executing its project.
+Require physical traversal and a regular selected file without intermediate
+or final symlinks to keep project ownership and relative origins unambiguous.
+Reject CR and LF in the selector to keep execution paths single-line.
+On Darwin ARM64 the final filename can contain `:` or `\` (for example,
+`-c 'Edición: invierno.yaml'`). Directory and tool path restrictions still apply.
+
+**Migration:** Pass the physical configuration path, for example
+`skelepress render -c ./book.yaml`. Rename files containing line breaks
+and check relative project paths when migrating from a link. Safe dot
+components and repeated separators are accepted; missing or linked directories
+cannot be erased by traversal. See [Unreleased](../../CHANGELOG.md#unreleased)
+and `TestNativeRenderPhysicalSelection`. Neither exception changes validation,
+other resources or Homebrew and MacTeX executable resolution.
 
 ## PDF tools in native doctor
 

@@ -22,7 +22,7 @@ func TestRenderConfigRejection(t *testing.T) {
 	}{
 		{"invalid-missing-version.yaml", "-c", 1, "❌ In 'root' required fields are missing: version\n"},
 		{"invalid-missing-chapters-dir.yaml", "--config", 1, "❌ Invalid path in 'input.chapters_dir': directory does not exist (…)\n"},
-		{"valid-missing-template.config.yaml", "-c", 2, ""},
+		{"valid-missing-template.config.yaml", "-c", 1, "❌ " + renderMessage(t, "profile") + "\n"},
 	} {
 		t.Run(tc.fixture, func(t *testing.T) {
 			project := qualifiedValidationProject(t)

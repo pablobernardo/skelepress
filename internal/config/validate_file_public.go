@@ -15,6 +15,12 @@ type ValidationMessage struct {
 	Replacements []string
 }
 
+func (m *ValidationMessage) Error() string { return m.Key }
+
+func InvalidChaptersDir() ValidationMessage {
+	return validationMessage("validate.error.invalid_chapters_dir", "{path}", omitted)
+}
+
 func validationMessage(key string, replacements ...string) ValidationMessage {
 	return ValidationMessage{Key: key, Replacements: replacements}
 }
@@ -32,7 +38,7 @@ func loadPublicConfigFile(explicit string, profile ...func(map[string]any) Valid
 		var err error
 		cwd, err = os.Getwd()
 		if err != nil {
-			return validatedConfigFile{}, invalidConfigPath()
+			return validatedConfigFile{}, InvalidConfigPath()
 		}
 	}
 	var public ValidationMessage
@@ -56,11 +62,12 @@ func loadPublicConfigFile(explicit string, profile ...func(map[string]any) Valid
 		if err == errConfigPathRequired {
 			return validatedConfigFile{}, validationMessage("cli.error.config_required")
 		}
-		return validatedConfigFile{}, invalidConfigPath()
+		return validatedConfigFile{}, InvalidConfigPath()
 	}
 }
 
-func invalidConfigPath() ValidationMessage {
+// InvalidConfigPath reports an admission failure without exposing the selected path.
+func InvalidConfigPath() ValidationMessage {
 	// The selected path did not meet the native command's admission/read
 	// requirements. Do not infer that it is absent or that a parser is missing.
 	return validationMessage("validate.error.invalid_path", "{field}", "-c", "{detail}", omitted)
@@ -96,7 +103,7 @@ func publicConfigRejection(diagnostic *schemaDiagnostic) ValidationMessage {
 	case "html_custom_css_file":
 		return validationMessage("validate.error.html_custom_css_file", "{index}", resourceIndex(diagnostic), "{path}", omitted)
 	case "invalid_chapters_dir":
-		return pathMessage("validate.error.invalid_chapters_dir")
+		return InvalidChaptersDir()
 	case "unknown_template_name":
 		return validationMessage("template.error.unknown_name", "{name}", omitted, "{allowed}", omitted)
 	case "invalid_template":

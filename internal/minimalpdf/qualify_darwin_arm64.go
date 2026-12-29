@@ -131,25 +131,47 @@ func (j job) qualifyProjectWithTools(ctx context.Context, selected string, works
 	if _, err := os.Lstat(j.destination); !os.IsNotExist(err) {
 		return "", "", errors.New("publication: expected a new destination in a private physical directory")
 	}
-	p := projectPDF{selected: selected}
+	return j.renderSelected(ctx, selected, archive, digest, pandoc, engine)
+}
+
+func (j *job) renderSelected(ctx context.Context, selected, archive, digest string, pandoc, engine *string) (string, string, error) {
+	p := projectPDF{selected: selected, publish: j.publicRender}
 	root := filepath.Join(j.base, "toolkit")
+	if j.publicRender {
+		// Planning only names assets. Bind the real private toolkit after admission.
+		root = filepath.Dir(selected)
+	}
 	plan, data, err := p.load(ctx, root)
 	if err != nil {
-		_, err = qualificationResult(ctx, publication{}, err)
+		if !j.publicRender {
+			_, err = qualificationResult(ctx, publication{}, err)
+		}
 		return "", "", err
 	}
 	if err := j.resolveProjectTools(ctx, &p, pandoc, engine); err != nil {
-		return "", "", err
+		return "", "", j.renderPhaseError(ErrTools, err)
 	}
-	args, err := p.pandoc(plan, root, filepath.Join(j.base, "scratch"), j.engine)
+	if j.publicRender {
+		j.destination = p.output
+		if err := j.allocateWorkspace(); err != nil {
+			return "", "", err
+		}
+	}
+	args, err := p.pandoc(plan, root, *j)
 	if err != nil {
-		return "", "", errQualification
+		return "", "", j.renderPhaseError(ErrProfile, errQualification)
 	}
 	if err := j.admit(ctx, archive, digest, false); err != nil {
 		return "", "", err
 	}
 	result, err := j.execute(ctx, plan, data, &args)
 	j.ownedWorkspace = nil // execute removed it or retained it deliberately.
+	if j.publicRender {
+		if err != nil {
+			return "", "", err
+		}
+		return filepath.Join(p.output, args.stem+".pdf"), filepath.Join(p.output, args.stem+".md"), nil
+	}
 	if errors.Is(err, errRetire) {
 		return "", "", errors.New("consumer state unknown: retire workspace and publication staging intact")
 	}

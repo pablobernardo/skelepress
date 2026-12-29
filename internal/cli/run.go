@@ -60,7 +60,8 @@ func parse(args []string) (action, string) {
 	case "validate-config":
 		return validateConfig, ""
 	case "render":
-		if len(args) == 3 && (args[1] == "-c" || args[1] == "--config") && args[2] != "" {
+		if len(args) == 1 && nativeRenderAvailable ||
+			len(args) == 3 && (args[1] == "-c" || args[1] == "--config") && args[2] != "" {
 			return renderConfig, ""
 		}
 		return unavailable, ""
@@ -73,8 +74,8 @@ func parse(args []string) (action, string) {
 	}
 }
 
-// Run writes command output to stdout. Validation may read local files; no
-// command uses the network, starts external processes or invokes the legacy CLI.
+// Run writes command output to out. On qualified platforms, render can run
+// local PDF tools and warn on stderr after a committed publication.
 func Run(args []string, out io.Writer) int {
 	cmd, token := parse(args)
 	switch cmd {
@@ -90,8 +91,10 @@ func Run(args []string, out io.Writer) int {
 		if err := writeLocale(out); err == nil {
 			return 0
 		}
-	case validateConfig, renderConfig:
+	case validateConfig:
 		return runConfigCheck(cmd, args[1:], out)
+	case renderConfig:
+		return runRender(args[1:], out)
 	case doctor:
 		return runDoctor(args[1:], out)
 	case unavailable:
