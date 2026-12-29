@@ -9,6 +9,18 @@ No public CLI, dependency, V4-009, V4-012, V4-013, distribution or installation 
 - S4. Obtain real pinned Semgrep SARIF for revised source before implementing recognition. Keep full raw SARIF. Permit only three unique warning findings for reviewed D01–D03 bound to exact scanner, rule, severity, source identity, operation and finding range. Fail closed on ambiguity or altered native boundary. No automatic refresh, suppressions, blanket exclusions, generic framework or weaker thresholds. Changes to enforcement and exception identities require explicit security review. Report raw, reviewed and remaining counts separately. Maintain Gitleaks enforcement.
 - S5. Positive and negative gate controls: exact findings, unrelated unsafe in another file or same file, modified approved source, duplicates, wrong rule or severity, absent or malformed evidence, Gitleaks. Verify Go suite, race, vet, format, modules, cross-compilation, actual security scans, make gate, independent security verification and mandatory native workspace review. Preserve any correction request without submitting a plan.
 
+## Scoped project-mode decision
+
+Internal `pdfqual` project mode may use only the directly embedded default
+PDF template and two always-on filters, with independent reviewed per-file
+SHA-256 pins, when both archive options are absent. Verify all embedded bytes
+before materialization; never fall back between sources. This extends the
+resource source, not S1–S2 workspace admission, lifetime or cleanup. Fixture
+mode and an explicit external pair retain full archive inspection. Embedded
+pins identify only three source files, not a V4-017 external archive or a
+V4-036 release; the legacy payload is unchanged. Redistributed copies or
+substantial portions must retain the [MIT copyright and permission notices](../../LICENSE).
+
 ## Tasks
 - T1 · S1–S3 · bounded writer · resource implementation and focused tests · passed
 - T2 · S4–S5 · parent and bounded writer · scanner evidence, enforcement and controls · passed locally

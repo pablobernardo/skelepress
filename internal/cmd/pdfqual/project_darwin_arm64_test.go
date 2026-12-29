@@ -27,12 +27,25 @@ import (
 func TestProjectQualification(t *testing.T) {
 	const pdf = "%PDF-1.7\nfake\nstartxref\n9\n%%EOF\n"
 	const rejection = "qualification: input, resource, cleanup or publication check failed; no publication\n"
+	const publicationRejection = "publication: expected a new destination in a private physical directory\n"
+	const payloadRejection = "payload: expected absolute archive and trusted SHA-256\n"
 	for _, tc := range []struct {
 		mode, stdout, stderr, order string
 		code, calls                 int
 	}{
 		{"natural", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
 		{"managed", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"embedded relative", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"embedded config traversal", "", rejection, "", 1, 0},
+		{"embedded publication normalization", "", publicationRejection, "", 1, 0},
+		{"embedded publication symlink", "", publicationRejection, "", 1, 0},
+		{"external relative config", "", rejection, "", 1, 0},
+		{"external relative publication", "", publicationRejection, "", 1, 0},
+		{"external archive only", "", usage + projectUsage, "", 2, 0},
+		{"external digest only", "", usage + projectUsage, "", 2, 0},
+		{"external empty pair", "", payloadRejection, "", 1, 0},
+		{"external duplicate archive", "", "duplicate option: -archive\n", "", 2, 0},
+		{"external duplicate digest", "", "duplicate option: -sha256\n", "", 2, 0},
 		{"managed auto both", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
 		{"auto pandoc through dot dot", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
 		{"auto xelatex link", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
@@ -121,18 +134,27 @@ func TestProjectQualification(t *testing.T) {
 			base, err := filepath.EvalSymlinks(t.TempDir())
 			must(err)
 			project, work, publications := filepath.Join(base, "project"), filepath.Join(base, "execution"), filepath.Join(base, "publications")
+			embedded := strings.HasPrefix(tc.mode, "embedded ")
+			if embedded {
+				publications = filepath.Join(project, "publicaciones")
+			}
 			if tc.mode == "auto project Unicode alias" {
 				project = filepath.Join(base, "café")
 			}
 			for _, dir := range []string{project, filepath.Join(project, "text"), work, publications} {
 				must(os.Mkdir(dir, 0700))
 			}
-			managed := strings.HasPrefix(tc.mode, "managed")
+			managed := embedded || strings.HasPrefix(tc.mode, "managed")
 			temp := filepath.Join(base, "temp")
 			must(os.Mkdir(temp, 0700))
 			tempAlias := filepath.Join(base, "temp alias")
 			must(os.Symlink(temp, tempAlias))
-			configPath, output := filepath.Join(project, "book.yaml"), filepath.Join(publications, "new")
+			leaf := "new"
+			configPath := filepath.Join(project, "book.yaml")
+			if embedded {
+				leaf, configPath = "edicion-01", filepath.Join(project, "skelepress.config.yaml")
+			}
+			output := filepath.Join(publications, leaf)
 			write := func(p, body string) {
 				t.Helper()
 				must(os.WriteFile(p, []byte(body), 0600))
@@ -144,6 +166,9 @@ func TestProjectQualification(t *testing.T) {
 			cfg, err := os.ReadFile("../../../tests/conformance/cases/minimal.yaml")
 			must(err)
 			body := strings.NewReplacer("chapters_dir: chapters", "chapters_dir: text", "[chapters]", "[text]", "report", "thinking", "recorded", "first", "{title: Conformance}", "{title: Introducción al pensamiento computacional, language: es}").Replace(string(cfg))
+			if embedded {
+				body = strings.Replace(body, "dir: output\n", "dir: publicaciones\n", 1)
+			}
 			code := "printf '%s' '" + pdf + "' > \"$out\""
 			analysis, checkRender, assets := configureProjectImages(t, tc.mode, base, project, chapters)
 			renderReader := "markdown-raw_tex-raw_html-raw_attribute-yaml_metadata_block-pandoc_title_block-mmd_title_block-tex_math_dollars-tex_math_single_backslash-tex_math_double_backslash"
@@ -204,7 +229,7 @@ func TestProjectQualification(t *testing.T) {
 			archive := filepath.Join(base, "toolkit.tar.gz")
 			if tc.mode == "bad archive" {
 				must(os.Mkdir(archive, 0700))
-			} else {
+			} else if !embedded {
 				write(archive, string(payload))
 			}
 			if tc.mode == "archive ancestor alias" {
@@ -219,6 +244,12 @@ func TestProjectQualification(t *testing.T) {
 				mark += fmt.Sprintf(`case "$PWD" in '%s'/*) ;; *) exit 21;; esac
 [ "$(/usr/bin/stat -f %%Lp "$PWD")" = 700 ] && [ "$HOME" = "$PWD/scratch" ] && [ "$TMPDIR" = "$HOME" ] || exit 22
 `, temp)
+			}
+			if embedded {
+				mark += `for item in templates/default.tex filters/inline-code-breaks.lua filters/heading-page-break.lua; do
+  [ -s "$PWD/toolkit/$item" ] || exit 24
+done
+`
 			}
 			must(os.WriteFile(engine, []byte("#!/bin/sh\n"+mark+`[ "${0##*/}" = xelatex ] || exit 23
 printf 'XeTeX synthetic\n'
@@ -256,6 +287,33 @@ fi
 			args := []string{"-config", configPath, "-publish-dir", output, "-archive", archive, "-sha256", fmt.Sprintf("%x", pin)}
 			cwd, path := work, ""
 			pandocFlag, engineFlag := "-pandoc="+pandoc, "-xelatex="+engine
+			if embedded {
+				args = []string{"-config", "skelepress.config.yaml", "-publish-dir", "publicaciones/edicion-01"}
+				cwd, path, pandocFlag, engineFlag = project, base, "", ""
+			}
+			switch tc.mode {
+			case "embedded config traversal":
+				args[1] = "../project/" + args[1]
+			case "embedded publication normalization":
+				args[3] = "./" + args[3]
+			case "embedded publication symlink":
+				must(os.Symlink(publications, filepath.Join(project, "alias")))
+				args[3] = "alias/edicion-01"
+			case "external relative config":
+				cwd, args[1] = project, filepath.Base(configPath)
+			case "external relative publication":
+				cwd, args[3] = publications, leaf
+			case "external archive only":
+				args = args[:6]
+			case "external digest only":
+				args = append(args[:4], args[6:]...)
+			case "external empty pair":
+				args[5], args[7] = "", ""
+			case "external duplicate archive":
+				args = append(args, "--archive=")
+			case "external duplicate digest":
+				args = append(args, "--sha256=")
+			}
 			if strings.Contains(tc.mode, "auto ") {
 				cwd = filepath.Join(base, "cwd")
 				must(os.Mkdir(cwd, 0700))
@@ -412,7 +470,7 @@ fi
 				args = append(args, "--xelatex=")
 			}
 			cmd := exec.Command(os.Args[0], args...)
-			cmd.Dir = cwd // a relative resolution against cwd cannot find any source chapter.
+			cmd.Dir = cwd
 			if tc.mode == "managed invalid temp" {
 				tempAlias = filepath.Join(temp, "missing")
 			}
@@ -452,7 +510,7 @@ fi
 			must(err)
 			switch {
 			case tc.code == 0:
-				if len(entries) != 1 || entries[0].Name() != "new" {
+				if len(entries) != 1 || entries[0].Name() != leaf {
 					t.Fatalf("publication entries: %v", entries)
 				}
 				pair, err := os.ReadDir(output)

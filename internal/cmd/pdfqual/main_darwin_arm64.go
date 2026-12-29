@@ -38,13 +38,15 @@ func main() {
 	_, hasConfig := values["config"]
 	_, hasDestination := values["publish-dir"]
 	workspace, hasWorkspace := values["workspace"]
-	missing := !hasConfig && !hasWorkspace
+	_, hasArchive := values["archive"]
+	_, hasDigest := values["sha256"]
+	missing := hasArchive != hasDigest
 	if !hasConfig {
-		required = append(required, tools...)
-	}
-	for _, name := range required {
-		if _, present := values[name]; !present {
-			missing = true
+		missing = !hasWorkspace || !hasArchive || !hasDigest
+		for _, name := range tools {
+			if _, present := values[name]; !present {
+				missing = true
+			}
 		}
 	}
 	if parseErr != nil || flags.NArg() != 0 || missing || hasConfig != hasDestination {
@@ -54,7 +56,7 @@ func main() {
 		}
 		fmt.Fprintln(os.Stderr, "usage: pdfqual -workspace DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths)")
 		if hasConfig || hasDestination {
-			fmt.Fprintln(os.Stderr, "project: pdfqual -config FILE [-workspace EMPTY_PRIVATE_DIR] -publish-dir NEW_DIR -archive FILE -sha256 PIN [-pandoc FILE] [-xelatex FILE] (absolute paths; private publication parent)")
+			fmt.Fprintln(os.Stderr, "project: pdfqual -config FILE [-workspace EMPTY_PRIVATE_DIR] -publish-dir NEW_DIR [-archive FILE -sha256 PIN] [-pandoc FILE] [-xelatex FILE] (embedded config/publication paths may be relative; private publication parent)")
 		}
 		os.Exit(2)
 	}
@@ -66,7 +68,13 @@ func main() {
 			}
 			return nil
 		}
-		pdf, markdown, err := minimalpdf.QualifyProjectWithTools(ctx, values["config"], option("workspace"), values["publish-dir"], values["archive"], values["sha256"], option("pandoc"), option("xelatex"))
+		var pdf, markdown string
+		var err error
+		if hasArchive {
+			pdf, markdown, err = minimalpdf.QualifyProjectWithTools(ctx, values["config"], option("workspace"), values["publish-dir"], values["archive"], values["sha256"], option("pandoc"), option("xelatex"))
+		} else {
+			pdf, markdown, err = minimalpdf.QualifyProjectWithEmbeddedResources(ctx, values["config"], option("workspace"), values["publish-dir"], option("pandoc"), option("xelatex"))
+		}
 		stop()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"errors"
 	"sync"
+
+	"github.com/pablobernardo/skelepress"
 )
 
 var (
@@ -64,6 +66,24 @@ func QualifyToolkitResources(borrowedRoot string, archive []byte, expected [sha2
 		}
 	}
 
+	return qualifyToolkit(borrowedRoot, contents)
+}
+
+// QualifyEmbeddedToolkitResources uses the same workspace and release contract
+// as QualifyToolkitResources, but verifies the embedded files before writing.
+func QualifyEmbeddedToolkitResources(borrowedRoot string) (ToolkitResources, func() error, error) {
+	var contents [len(pdfToolkitNames)][]byte
+	for i, name := range pdfToolkitNames {
+		data, err := skelepress.ReadPDFResource(name)
+		if err != nil {
+			return ToolkitResources{}, nil, err
+		}
+		contents[i] = data
+	}
+	return qualifyToolkit(borrowedRoot, contents)
+}
+
+func qualifyToolkit(borrowedRoot string, contents [len(pdfToolkitNames)][]byte) (ToolkitResources, func() error, error) {
 	root, cleanup, err := materializeToolkit(borrowedRoot, contents)
 	if err != nil {
 		return ToolkitResources{}, nil, err

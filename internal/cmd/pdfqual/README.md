@@ -1,18 +1,36 @@
 # Internal PDF qualification
 
-On macOS ARM64, project mode can allocate its own execution workspace:
+On macOS ARM64, run the internal project command from the project directory:
 
 ```sh
-TMPDIR="$private_temp_root" "$pdfqual" -config "$config" -publish-dir "$new_dir" \
-  -archive "$archive" -sha256 "$trusted_pin"
+pdfqual -config skelepress.config.yaml -publish-dir publicaciones/edicion-01
 ```
+
+`publicaciones` must already be a private physical directory, and `edicion-01`
+must not exist. With no `-archive` or `-sha256`, project mode uses the embedded
+`templates/default.tex`, `filters/inline-code-breaks.lua` and
+`filters/heading-page-break.lua`. Each file must match its own reviewed SHA-256
+pin. No archive, source toolkit directory or Go installation is needed to run
+this binary; Pandoc and XeLaTeX are still required.
+
+To use an external kit instead, supply both `-archive FILE` and `-sha256 PIN`
+with an independently trusted SHA-256. The whole archive must pass V4-017
+inspection. Missing, empty, duplicate or invalid members of the pair never
+select embedded mode. Fixture mode still requires the external pair.
+Neither the per-file pins nor the external archive digest establish publisher
+authenticity or V4-036 release identity (channel, ref, platform and binary).
+Include the repository [MIT license](../../../LICENSE), with its copyright and
+permission notices, with any redistributed binary or substantial portion.
+This internal command does not authorize distribution.
 
 Use a stable local APFS temp root (the system temp directory is the default).
 The tool resolves that root to a physical path before creating a private
 `pdfqual-*` directory. For isolated evidence, use a separate empty mode-0700
-`TMPDIR` for each run. Config, destination, archive and tool paths must still be
-absolute. The publication parent must be a separate private physical directory;
-`-publish-dir` must not exist, even if it would be empty.
+`TMPDIR` for each run. Only embedded project mode accepts clean config and
+destination paths relative to the invocation directory; dot components and
+traversal are rejected. External mode still requires absolute paths. Workspace
+and explicit tool paths must always be absolute. The publication parent must
+be separate from the workspace; an existing destination is never replaced.
 
 Project mode resolves each omitted tool (`-pandoc FILE`, `-xelatex FILE`) from
 absolute entries on the caller's `PATH`. Empty and relative entries are
