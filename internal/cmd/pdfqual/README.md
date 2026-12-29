@@ -4,7 +4,7 @@ On macOS ARM64, project mode can allocate its own execution workspace:
 
 ```sh
 TMPDIR="$private_temp_root" "$pdfqual" -config "$config" -publish-dir "$new_dir" \
-  -archive "$archive" -sha256 "$trusted_pin" -pandoc "$pandoc" -xelatex "$xelatex"
+  -archive "$archive" -sha256 "$trusted_pin"
 ```
 
 Use a stable local APFS temp root (the system temp directory is the default).
@@ -13,6 +13,16 @@ The tool resolves that root to a physical path before creating a private
 `TMPDIR` for each run. Config, destination, archive and tool paths must still be
 absolute. The publication parent must be a separate private physical directory;
 `-publish-dir` must not exist, even if it would be empty.
+
+Project mode resolves each omitted tool (`-pandoc FILE`, `-xelatex FILE`) from
+absolute entries on the caller's `PATH`. Empty and relative entries are
+ignored. An explicit path takes precedence; an empty or invalid explicit
+value is an error, not a request to search. If the first identified candidate
+is unusable or is reached through the configuration's directory tree or the
+invocation directory, qualification fails without trying later entries.
+Trusted installation symlinks are supported, and the engine is still invoked
+as `xelatex`. This is not a sandbox or protection against concurrent changes
+to installations or paths. Fixture mode still requires both tool paths.
 
 Managed workspaces are removed before successful publication and after failures
 when cleanup is safe. If consumers may still be alive, leave the workspace and

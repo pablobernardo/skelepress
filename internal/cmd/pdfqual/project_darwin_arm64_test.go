@@ -33,6 +33,32 @@ func TestProjectQualification(t *testing.T) {
 	}{
 		{"natural", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
 		{"managed", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"managed auto both", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"auto pandoc through dot dot", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"auto xelatex link", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"auto missing", "", "unavailable: pandoc\n", "", 1, 0},
+		{"managed auto project path", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto project case alias", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto project Unicode alias", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto project symlink directory", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto project symlink target", "", "unavailable: xelatex\n", "", 1, 0},
+		{"auto project symlink hop", "", "unavailable: xelatex\n", "", 1, 0},
+		{"auto cwd alias", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto cwd direct", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto cwd child", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto cwd deep", "", "unavailable: xelatex\n", "", 1, 0},
+		{"auto cwd alias child", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto cwd executable alias", "", "unavailable: xelatex\n", "", 1, 0},
+		{"auto cwd outward", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto cwd prefix sibling", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"auto dangling link", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto not executable", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto directory", "", "unavailable: pandoc\n", "", 1, 0},
+		{"auto unsupported config", "", rejection, "", 1, 0},
+		{"empty explicit xelatex", "", "unavailable: xelatex\n", "", 1, 0},
+		{"invalid explicit pandoc", "", "unavailable: pandoc\n", "", 1, 0},
+		{"duplicate pandoc", "", "duplicate option: -pandoc\n", "", 2, 0},
+		{"duplicate xelatex", "", "duplicate option: -xelatex\n", "", 2, 0},
 		{"managed invalid temp", "", "workspace: cannot provision managed private directory\n", "", 1, 0},
 		{"managed existing", "", "publication: expected a new destination in a private physical directory\n", "", 1, 0},
 		{"managed empty destination appears", "", rejection, "", 1, 4},
@@ -95,6 +121,9 @@ func TestProjectQualification(t *testing.T) {
 			base, err := filepath.EvalSymlinks(t.TempDir())
 			must(err)
 			project, work, publications := filepath.Join(base, "project"), filepath.Join(base, "execution"), filepath.Join(base, "publications")
+			if tc.mode == "auto project Unicode alias" {
+				project = filepath.Join(base, "café")
+			}
 			for _, dir := range []string{project, filepath.Join(project, "text"), work, publications} {
 				must(os.Mkdir(dir, 0700))
 			}
@@ -134,7 +163,7 @@ func TestProjectQualification(t *testing.T) {
 				body = strings.NewReplacer("explicit_files: []", "explicit_files: [lesson-10.md, lesson-2.md]", "thinking", "book", "first", "second", "toc: false", "toc: true", "number_sections: false", "number_sections: true\n  running_headers: true").Replace(body)
 			case "alphabetical":
 				body = strings.Replace(body, "order: natural", "order: alphabetical", 1)
-			case "unsupported":
+			case "unsupported", "auto unsupported config":
 				body = strings.Replace(body, "metadata_file: ''", "metadata_file: '../outside'", 1)
 			case "resource":
 				body = strings.Replace(body, "resource_path: [text]", "resource_path: ['../outside']", 1)
@@ -191,7 +220,9 @@ func TestProjectQualification(t *testing.T) {
 [ "$(/usr/bin/stat -f %%Lp "$PWD")" = 700 ] && [ "$HOME" = "$PWD/scratch" ] && [ "$TMPDIR" = "$HOME" ] || exit 22
 `, temp)
 			}
-			must(os.WriteFile(engine, []byte("#!/bin/sh\n"+mark+"printf 'XeTeX synthetic\\n'\n"), 0700))
+			must(os.WriteFile(engine, []byte("#!/bin/sh\n"+mark+`[ "${0##*/}" = xelatex ] || exit 23
+printf 'XeTeX synthetic\n'
+`), 0700))
 			must(os.WriteFile(pandoc, []byte("#!/bin/sh\n"+mark+`case "$1" in --version) printf 'pandoc synthetic\n'; exit 0;; esac
 out=; reader=; escape=; engine=; writer=; sandbox=; input=; resource=
 while [ "$#" -gt 0 ]; do
@@ -222,7 +253,145 @@ fi
 			if tc.mode == "managed bad digest" {
 				pin[0] ^= 1
 			}
-			args := []string{"-config", configPath, "-publish-dir", output, "-archive", archive, "-sha256", fmt.Sprintf("%x", pin), "-pandoc", pandoc, "-xelatex", engine}
+			args := []string{"-config", configPath, "-publish-dir", output, "-archive", archive, "-sha256", fmt.Sprintf("%x", pin)}
+			cwd, path := work, ""
+			pandocFlag, engineFlag := "-pandoc="+pandoc, "-xelatex="+engine
+			if strings.Contains(tc.mode, "auto ") {
+				cwd = filepath.Join(base, "cwd")
+				must(os.Mkdir(cwd, 0700))
+				shadow := func(path string) {
+					t.Helper()
+					must(os.WriteFile(path, []byte("#!/bin/sh\n"+mark+"exit 99\n"), 0700))
+				}
+				pandocFlag = ""
+				path = base
+				switch tc.mode {
+				case "managed auto both", "auto missing":
+					relative := filepath.Join(cwd, "relative")
+					must(os.Mkdir(relative, 0700))
+					shadow(filepath.Join(cwd, "pandoc"))
+					shadow(filepath.Join(relative, "pandoc"))
+					path = ":.:relative"
+					if tc.mode == "managed auto both" {
+						engineFlag = ""
+						path += ":" + base + ":" + project
+						shadow(filepath.Join(project, "pandoc"))
+					}
+				case "auto pandoc through dot dot":
+					install, links := filepath.Join(base, "install"), filepath.Join(base, "links")
+					must(os.MkdirAll(filepath.Join(install, "subdir"), 0700))
+					must(os.Mkdir(links, 0700))
+					must(os.Symlink(filepath.Join(install, "subdir"), filepath.Join(links, "bin")))
+					must(os.Symlink(pandoc, filepath.Join(install, "pandoc")))
+					shadow(filepath.Join(links, "pandoc"))
+					path = links + "/bin/.."
+				case "auto xelatex link":
+					pandocFlag, engineFlag = "-pandoc="+pandoc, ""
+					target := filepath.Join(base, "xetex")
+					must(os.Rename(engine, target))
+					must(os.Symlink("xetex", engine))
+					earlier := filepath.Join(base, "earlier")
+					must(os.Mkdir(earlier, 0700))
+					shadow(filepath.Join(earlier, "pandoc"))
+					path = earlier + ":" + base
+				case "managed auto project path":
+					must(os.Symlink(pandoc, filepath.Join(project, "pandoc")))
+					path = project + ":" + base
+				case "auto project case alias", "auto project Unicode alias", "auto project symlink directory":
+					dir := filepath.Join(project, "text")
+					shadow(filepath.Join(dir, "pandoc"))
+					alias := filepath.Join(base, "PROJECT", "text")
+					switch tc.mode {
+					case "auto project Unicode alias":
+						alias = filepath.Join(base, "cafe\u0301", "text")
+					case "auto project symlink directory":
+						alias = filepath.Join(base, "directory-link")
+						must(os.Symlink(dir, alias))
+					}
+					if _, err := os.Stat(alias); os.IsNotExist(err) && tc.mode != "auto project symlink directory" {
+						t.Skip("filesystem does not resolve this spelling alias")
+					} else {
+						must(err)
+					}
+					path = alias + ":" + base
+				case "auto project symlink target", "auto project symlink hop":
+					pandocFlag, engineFlag = "-pandoc="+pandoc, ""
+					target := filepath.Join(project, "text", "xetex")
+					if tc.mode == "auto project symlink hop" {
+						must(os.Symlink(engine, target))
+					} else {
+						shadow(target)
+					}
+					links := filepath.Join(base, "links")
+					must(os.Mkdir(links, 0700))
+					must(os.Symlink(target, filepath.Join(links, "xelatex")))
+					path = links + ":" + base
+				case "auto cwd direct", "auto cwd child", "auto cwd deep", "auto cwd alias child", "auto cwd executable alias", "auto cwd outward", "auto cwd prefix sibling":
+					dir, name := cwd, "pandoc"
+					switch tc.mode {
+					case "auto cwd child", "auto cwd alias child":
+						dir = filepath.Join(cwd, "bin")
+					case "auto cwd deep", "auto cwd executable alias":
+						dir, name = filepath.Join(cwd, "nested", "bin"), "xelatex"
+						pandocFlag, engineFlag = "-pandoc="+pandoc, ""
+					case "auto cwd outward", "auto cwd prefix sibling":
+						dir = cwd + "-tools"
+					}
+					must(os.MkdirAll(dir, 0700))
+					if tc.mode == "auto cwd prefix sibling" {
+						must(os.Symlink(pandoc, filepath.Join(dir, name)))
+						path = dir
+						break
+					}
+					shadow(filepath.Join(dir, name))
+					earlier := filepath.Join(base, "earlier")
+					switch tc.mode {
+					case "auto cwd alias child":
+						must(os.Symlink(cwd, earlier))
+						dir = filepath.Join(earlier, "bin")
+					case "auto cwd executable alias":
+						must(os.Mkdir(earlier, 0700))
+						must(os.Symlink(filepath.Join(dir, name), filepath.Join(earlier, name)))
+						dir = earlier
+					case "auto cwd outward":
+						link := filepath.Join(cwd, "outward")
+						must(os.Symlink(dir, link))
+						dir = link
+					}
+					path = dir + ":" + base
+				case "auto cwd alias", "auto dangling link", "auto not executable", "auto directory":
+					earlier := filepath.Join(base, "earlier")
+					if tc.mode == "auto cwd alias" {
+						shadow(filepath.Join(cwd, "pandoc"))
+						must(os.Symlink(cwd, earlier))
+					} else {
+						must(os.Mkdir(earlier, 0700))
+						candidate := filepath.Join(earlier, "pandoc")
+						switch tc.mode {
+						case "auto dangling link":
+							must(os.Symlink("missing", candidate))
+						case "auto not executable":
+							write(candidate, "not executable")
+						case "auto directory":
+							must(os.Mkdir(candidate, 0700))
+						}
+					}
+					path = earlier + ":" + base
+				case "auto unsupported config":
+					path = ""
+				}
+			}
+			switch tc.mode {
+			case "empty explicit xelatex":
+				pandocFlag, engineFlag, path = "", "-xelatex=", base
+			case "invalid explicit pandoc":
+				pandocFlag, path = "-pandoc=pandoc", base
+			}
+			for _, flag := range []string{pandocFlag, engineFlag} {
+				if flag != "" {
+					args = append(args, flag)
+				}
+			}
 			if !managed {
 				workspace := work
 				if tc.mode == "empty workspace" {
@@ -236,12 +405,18 @@ fi
 			if tc.mode == "duplicate destination" {
 				args = append(args, "--publish-dir=elsewhere")
 			}
+			if tc.mode == "duplicate pandoc" {
+				args = append(args, "--pandoc=")
+			}
+			if tc.mode == "duplicate xelatex" {
+				args = append(args, "--xelatex=")
+			}
 			cmd := exec.Command(os.Args[0], args...)
-			cmd.Dir = work // a relative resolution against cwd cannot find any source chapter.
+			cmd.Dir = cwd // a relative resolution against cwd cannot find any source chapter.
 			if tc.mode == "managed invalid temp" {
 				tempAlias = filepath.Join(temp, "missing")
 			}
-			cmd.Env = []string{"PDFQUAL_TEST_ENTRY=1", "GORACE=atexit_sleep_ms=0", "TMPDIR=" + tempAlias}
+			cmd.Env = []string{"PDFQUAL_TEST_ENTRY=1", "GORACE=atexit_sleep_ms=0", "TMPDIR=" + tempAlias, "PATH=" + path}
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			err = cmd.Run()
