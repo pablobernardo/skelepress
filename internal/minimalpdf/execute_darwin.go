@@ -193,10 +193,7 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 	}
 	// The atomic rename is the commit point. Only legacy publication may
 	// displace files to stage, whose cleanup cannot turn success into failure.
-	err = publishPair(ctx, stage, destination, markdown, names, project == nil)
-	if j.publicRender && errors.Is(err, os.ErrExist) {
-		err = ErrDestination
-	}
+	err = publishPair(ctx, stage, destination, markdown, names, project == nil, j.publicRender)
 	if err == nil && project != nil {
 		stage = ""
 	}

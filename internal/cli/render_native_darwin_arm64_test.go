@@ -198,7 +198,14 @@ func TestNativeRenderPublishes(t *testing.T) {
 					t.Errorf("lost publication %s: %v", path, err)
 				}
 			}
+			if info, err := os.Lstat(filepath.Join(destination, ".skelepress")); err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+				t.Errorf("missing private publication marker: %v, %v", info, err)
+			}
+			before := validationInventory(t, destination)
 			assertValidationCommand(t, "", cwd, 1, "❌ "+renderMessage(t, "destination")+"\n", append([]string{"render"}, args...)...)
+			if !reflect.DeepEqual(before, validationInventory(t, destination)) {
+				t.Error("repeat changed the publication")
+			}
 		})
 	}
 }

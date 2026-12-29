@@ -13,8 +13,9 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 - Native render accepts equivalent physical configuration paths but not
   symlink traversal or CR/LF in the selector. See [migration](odd/migration/breaking-change-register.md#physical-render-configuration-selection).
-- Native 4.0 on macOS ARM64 can publish one PDF and merged Markdown into
-  a new configured directory. Unlike 3.x, it never reuses a directory.
+- Native 4.0 on macOS ARM64 publishes a PDF and merged Markdown with a
+  `.skelepress` identity file containing their SHA-256 digests. It never reuses
+  a directory and still reports only the two result paths.
   See [migration](odd/migration/breaking-change-register.md#first-publication).
 
 - Native 4.0 `doctor -c` now requires Pandoc and the configured PDF engine
