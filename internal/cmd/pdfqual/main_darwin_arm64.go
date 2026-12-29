@@ -19,8 +19,9 @@ func main() {
 	minimalpdf.RunWorkerIfRequested()
 	flags := flag.NewFlagSet("pdfqual", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	required := []string{"archive", "sha256", "pandoc", "xelatex"}
-	names := append(required, "workspace", "config", "publish-dir")
+	required := []string{"archive", "sha256"}
+	tools := []string{"pandoc", "xelatex"}
+	names := append(append(required, tools...), "workspace", "config", "publish-dir")
 	values := make(map[string]string)
 	var duplicate error
 	for _, name := range names {
@@ -38,6 +39,9 @@ func main() {
 	_, hasDestination := values["publish-dir"]
 	workspace, hasWorkspace := values["workspace"]
 	missing := !hasConfig && !hasWorkspace
+	if !hasConfig {
+		required = append(required, tools...)
+	}
 	for _, name := range required {
 		if _, present := values[name]; !present {
 			missing = true
@@ -50,17 +54,19 @@ func main() {
 		}
 		fmt.Fprintln(os.Stderr, "usage: pdfqual -workspace DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths)")
 		if hasConfig || hasDestination {
-			fmt.Fprintln(os.Stderr, "project: pdfqual -config FILE [-workspace EMPTY_PRIVATE_DIR] -publish-dir NEW_DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths; private publication parent)")
+			fmt.Fprintln(os.Stderr, "project: pdfqual -config FILE [-workspace EMPTY_PRIVATE_DIR] -publish-dir NEW_DIR -archive FILE -sha256 PIN [-pandoc FILE] [-xelatex FILE] (absolute paths; private publication parent)")
 		}
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	if hasConfig {
-		var selectedWorkspace *string
-		if hasWorkspace {
-			selectedWorkspace = &workspace
+		option := func(name string) *string {
+			if value, present := values[name]; present {
+				return &value
+			}
+			return nil
 		}
-		pdf, markdown, err := minimalpdf.QualifyProject(ctx, values["config"], selectedWorkspace, values["publish-dir"], values["archive"], values["sha256"], values["pandoc"], values["xelatex"])
+		pdf, markdown, err := minimalpdf.QualifyProjectWithTools(ctx, values["config"], option("workspace"), values["publish-dir"], values["archive"], values["sha256"], option("pandoc"), option("xelatex"))
 		stop()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

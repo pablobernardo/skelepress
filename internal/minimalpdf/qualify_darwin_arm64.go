@@ -73,11 +73,21 @@ func Qualify(ctx context.Context, base, archive, digest, pandoc, engine string) 
 // must name an empty private directory the caller owns. A retirement error
 // applies to both workspace and any sibling staging.
 func QualifyProject(ctx context.Context, selected string, workspace *string, destination, archive, digest, pandoc, engine string) (string, string, error) {
-	j := job{pandoc: pandoc, engine: engine, destination: destination, run: supervised}
-	return j.qualifyProject(ctx, selected, workspace, archive, digest)
+	return QualifyProjectWithTools(ctx, selected, workspace, destination, archive, digest, &pandoc, &engine)
 }
 
-func (j job) qualifyProject(ctx context.Context, selected string, workspace *string, archive, digest string) (pdf, markdown string, err error) {
+// QualifyProjectWithTools resolves nil tool options from PATH after admitting
+// the project inputs. A non-nil option is explicit, even when empty.
+func QualifyProjectWithTools(ctx context.Context, selected string, workspace *string, destination, archive, digest string, pandoc, engine *string) (string, string, error) {
+	j := job{destination: destination, run: supervised}
+	return j.qualifyProjectWithTools(ctx, selected, workspace, archive, digest, pandoc, engine)
+}
+
+func (j job) qualifyProject(ctx context.Context, selected string, workspace *string, archive, digest string) (string, string, error) {
+	return j.qualifyProjectWithTools(ctx, selected, workspace, archive, digest, &j.pandoc, &j.engine)
+}
+
+func (j job) qualifyProjectWithTools(ctx context.Context, selected string, workspace *string, archive, digest string, pandoc, engine *string) (pdf, markdown string, err error) {
 	if err := ctx.Err(); err != nil {
 		return "", "", err
 	}
@@ -111,6 +121,9 @@ func (j job) qualifyProject(ctx context.Context, selected string, workspace *str
 	plan, data, err := p.load(ctx, root)
 	if err != nil {
 		_, err = qualificationResult(ctx, publication{}, err)
+		return "", "", err
+	}
+	if err := j.resolveProjectTools(ctx, &p, pandoc, engine); err != nil {
 		return "", "", err
 	}
 	args, err := p.pandoc(plan, root, filepath.Join(j.base, "scratch"), j.engine)
