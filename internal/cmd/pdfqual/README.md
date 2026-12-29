@@ -61,9 +61,10 @@ go test -count=1 -v -run '^TestIllustratedPDF$' ./internal/cmd/pdfqual
 ```
 
 The test skips only if a required executable is missing. A skip is not
-qualification evidence. It builds the real `pdfqual` binary and renders three
-projects in test temp directories: a short caption and a wrapping caption at
-`width=100%`, and an unsized control. No external kit is needed.
+qualification evidence. It builds the real `pdfqual` binary and a test kit
+from the checkout. The portrait controls render a short caption and a wrapping
+caption at `width=100%`, and an unsized image. No separately prepared kit is
+needed.
 
 At 72 dpi, a raster pixel is one PDF point. The test checks the four sides of a
 900 × 2400 PNG's frame for continuity and clipped edges, verifies the 3:8 aspect
@@ -74,3 +75,18 @@ from `pdftotext -bbox` allow 0.25 pt at the printable margin. Every caption word
 including the final marker, must be below the image on the same page. Word tops
 in the wrapped case must span at least 8 pt to distinguish multiple lines from
 minor glyph-box differences.
+
+To run only the editorial pagination regression:
+
+```sh
+go test -count=1 -v -run '^TestIllustratedPDF$/^editorial$' ./internal/cmd/pdfqual
+```
+
+A synthetic chapter places figures around a multipage table, with a heading
+and text before and after the table. Every body marker must be present once and
+in page order, so a line omitted from extraction cannot pass a bounds check
+silently. Extracted body words must stay within the same 2 cm margin (0.25 pt
+allowance). The test excludes the fixture's separate title page and recognizes
+only its running title and centered folios in the running regions. It does not
+assert an exact page count. Embedded and external runs must produce identical
+merged Markdown, positioned text, and 72 dpi page rasters.
