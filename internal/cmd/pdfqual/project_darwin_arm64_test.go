@@ -32,6 +32,14 @@ func TestProjectQualification(t *testing.T) {
 		code, calls                 int
 	}{
 		{"natural", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"managed", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
+		{"managed invalid temp", "", "workspace: cannot provision managed private directory\n", "", 1, 0},
+		{"managed existing", "", "publication: expected a new destination in a private physical directory\n", "", 1, 0},
+		{"managed empty destination appears", "", rejection, "", 1, 4},
+		{"managed bad digest", "", "payload: unreadable archive or digest mismatch\n", "", 1, 0},
+		{"managed invalid toolkit", "", rejection, "", 1, 0},
+		{"managed tool failure", "", "render exit 7\nprocess: unsuccessful exit\n", "", 1, 4},
+		{"empty workspace", "", "workspace: expected an empty private physical directory\n", "", 1, 0},
 		{"explicit", "published: book-second.pdf and book-second.md\n", "", "10,2", 0, 4},
 		{"alphabetical", "published: thinking-first.pdf and thinking-first.md\n", "", "10,2,3", 0, 4},
 		{"unsupported", "", rejection, "", 1, 0},
@@ -90,6 +98,11 @@ func TestProjectQualification(t *testing.T) {
 			for _, dir := range []string{project, filepath.Join(project, "text"), work, publications} {
 				must(os.Mkdir(dir, 0700))
 			}
+			managed := strings.HasPrefix(tc.mode, "managed")
+			temp := filepath.Join(base, "temp")
+			must(os.Mkdir(temp, 0700))
+			tempAlias := filepath.Join(base, "temp alias")
+			must(os.Symlink(temp, tempAlias))
 			configPath, output := filepath.Join(project, "book.yaml"), filepath.Join(publications, "new")
 			write := func(p, body string) {
 				t.Helper()
@@ -136,12 +149,14 @@ func TestProjectQualification(t *testing.T) {
 				body = strings.Replace(body, "suffix: first", "suffix: 'unsafe:name'", 1)
 			case "chapter limit":
 				chapters["text/lesson-3.md"] = strings.Repeat("a", (1<<20)+1)
-			case "existing":
+			case "existing", "managed existing":
 				must(os.Mkdir(output, 0700))
 				write(filepath.Join(output, "keep"), "untouched")
 			case "destination appears":
 				code = fmt.Sprintf("/bin/mkdir '%s'; printf previous-markdown > '%s/thinking-first.md'; printf previous-pdf > '%s/thinking-first.pdf'\n%s", output, output, output, code)
-			case "tool failure":
+			case "managed empty destination appears":
+				code = fmt.Sprintf("/bin/mkdir '%s' && %s", output, code)
+			case "tool failure", "managed tool failure":
 				code = "printf partial > \"$out\"; exit 7"
 			case "invalid PDF":
 				code = "printf partial > \"$out\""
@@ -153,6 +168,9 @@ func TestProjectQualification(t *testing.T) {
 			payload := projectArchive(t)
 			if tc.mode == "archive limit" {
 				payload = make([]byte, (2<<20)+1)
+			}
+			if tc.mode == "managed invalid toolkit" {
+				payload = []byte("not a toolkit archive")
 			}
 			archive := filepath.Join(base, "toolkit.tar.gz")
 			if tc.mode == "bad archive" {
@@ -168,6 +186,11 @@ func TestProjectQualification(t *testing.T) {
 			log := filepath.Join(base, "tool-log")
 			pandoc, engine := filepath.Join(base, "pandoc"), filepath.Join(base, "xelatex")
 			mark := fmt.Sprintf("printf 'x' >> '%s'\n", log)
+			if managed {
+				mark += fmt.Sprintf(`case "$PWD" in '%s'/*) ;; *) exit 21;; esac
+[ "$(/usr/bin/stat -f %%Lp "$PWD")" = 700 ] && [ "$HOME" = "$PWD/scratch" ] && [ "$TMPDIR" = "$HOME" ] || exit 22
+`, temp)
+			}
 			must(os.WriteFile(engine, []byte("#!/bin/sh\n"+mark+"printf 'XeTeX synthetic\\n'\n"), 0700))
 			must(os.WriteFile(pandoc, []byte("#!/bin/sh\n"+mark+`case "$1" in --version) printf 'pandoc synthetic\n'; exit 0;; esac
 out=; reader=; escape=; engine=; writer=; sandbox=; input=; resource=
@@ -195,7 +218,18 @@ if [ "$writer" = json ]; then
 fi
 [ "$reader" = '`+renderReader+`' ] && [ "$escape" = yes ] && [ "$shell_escape" = f ] && [ "$engine" = '`+engine+`' ] || exit 9
 `+checkRender+code+"\n"), 0700))
-			args := []string{"-config", configPath, "-workspace", work, "-publish-dir", output, "-archive", archive, "-sha256", fmt.Sprintf("%x", sha256.Sum256(payload)), "-pandoc", pandoc, "-xelatex", engine}
+			pin := sha256.Sum256(payload)
+			if tc.mode == "managed bad digest" {
+				pin[0] ^= 1
+			}
+			args := []string{"-config", configPath, "-publish-dir", output, "-archive", archive, "-sha256", fmt.Sprintf("%x", pin), "-pandoc", pandoc, "-xelatex", engine}
+			if !managed {
+				workspace := work
+				if tc.mode == "empty workspace" {
+					workspace = ""
+				}
+				args = append(args, "-workspace="+workspace)
+			}
 			if tc.mode == "duplicate config" {
 				args = append(args, "--config=elsewhere")
 			}
@@ -204,7 +238,10 @@ fi
 			}
 			cmd := exec.Command(os.Args[0], args...)
 			cmd.Dir = work // a relative resolution against cwd cannot find any source chapter.
-			cmd.Env = []string{"PDFQUAL_TEST_ENTRY=1", "GORACE=atexit_sleep_ms=0"}
+			if tc.mode == "managed invalid temp" {
+				tempAlias = filepath.Join(temp, "missing")
+			}
+			cmd.Env = []string{"PDFQUAL_TEST_ENTRY=1", "GORACE=atexit_sleep_ms=0", "TMPDIR=" + tempAlias}
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			err = cmd.Run()
@@ -259,7 +296,7 @@ fi
 				if got := read(filepath.Join(output, stem+".md")); got != want {
 					t.Errorf("Markdown %q, want %q", got, want)
 				}
-			case tc.mode == "existing":
+			case tc.mode == "existing" || tc.mode == "managed existing":
 				pair, err := os.ReadDir(output)
 				must(err)
 				if len(entries) != 1 || len(pair) != 1 || read(filepath.Join(output, "keep")) != "untouched" {
@@ -271,10 +308,21 @@ fi
 				if len(entries) != 1 || len(pair) != 2 || read(filepath.Join(output, "thinking-first.md")) != "previous-markdown" || read(filepath.Join(output, "thinking-first.pdf")) != "previous-pdf" {
 					t.Fatal("replaced destination or retained stage")
 				}
+			case tc.mode == "managed empty destination appears":
+				pair, err := os.ReadDir(output)
+				must(err)
+				if len(entries) != 1 || len(pair) != 0 {
+					t.Fatal("replaced the empty destination or retained stage")
+				}
 			default:
 				if len(entries) != 0 {
 					t.Fatalf("partial publication: %v", entries)
 				}
+			}
+			entries, err = os.ReadDir(temp)
+			must(err)
+			if len(entries) != 0 {
+				t.Fatalf("temporary root retained entries: %v", entries)
 			}
 			entries, err = os.ReadDir(work)
 			must(err)
@@ -282,7 +330,7 @@ fi
 			for _, entry := range entries {
 				workNames = append(workNames, entry.Name())
 			}
-			if tc.calls == 0 && len(workNames) != 0 || tc.calls != 0 && !reflect.DeepEqual(workNames, []string{"toolkit"}) {
+			if (managed || tc.calls == 0) && len(workNames) != 0 || !managed && tc.calls != 0 && !reflect.DeepEqual(workNames, []string{"toolkit"}) {
 				t.Fatalf("execution entries: %v", entries)
 			}
 		})

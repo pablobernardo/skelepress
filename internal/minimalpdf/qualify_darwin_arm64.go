@@ -25,6 +25,9 @@ const maxArchiveBytes = 2 << 20
 
 var errQualification = errors.New("qualification: input, resource, cleanup or publication check failed; no publication")
 
+// Also the only directories provisioned in a newly managed workspace.
+var workspaceDirs = [...]string{"toolkit", "toolkit/templates", "toolkit/filters", "scratch"}
+
 // The maintainer supplies an exclusive, quiescent private copy, never a project
 // directory. Do not borrow existing scratch space or replace an existing output.
 func fresh(base string) bool {
@@ -65,39 +68,60 @@ func Qualify(ctx context.Context, base, archive, digest, pandoc, engine string) 
 	return qualificationResult(ctx, result, err)
 }
 
-// QualifyProject renders a controlled local project using an empty private
-// execution directory and a separate, nonexistent publication destination.
-// A retirement error applies to both workspace and any sibling staging.
-func QualifyProject(ctx context.Context, selected, base, destination, archive, digest, pandoc, engine string) (pdf, markdown string, err error) {
+// QualifyProject renders into a separate, nonexistent publication destination.
+// A nil workspace allocates a private execution directory; a supplied path
+// must name an empty private directory the caller owns. A retirement error
+// applies to both workspace and any sibling staging.
+func QualifyProject(ctx context.Context, selected string, workspace *string, destination, archive, digest, pandoc, engine string) (string, string, error) {
+	j := job{pandoc: pandoc, engine: engine, destination: destination, run: supervised}
+	return j.qualifyProject(ctx, selected, workspace, archive, digest)
+}
+
+func (j job) qualifyProject(ctx context.Context, selected string, workspace *string, archive, digest string) (pdf, markdown string, err error) {
 	if err := ctx.Err(); err != nil {
 		return "", "", err
 	}
-	if !privateDirectory(base) || !emptyDirectory(base) {
+	if workspace != nil {
+		j.base = *workspace
+	} else {
+		if err := j.allocateWorkspace(); err != nil {
+			return "", "", err
+		}
+		// Until execute takes over, no consumer has started.
+		defer func() {
+			if j.ownedWorkspace != nil {
+				if cleanupErr := j.finishWorkspace(nil); cleanupErr != nil {
+					err = errors.Join(err, cleanupErr)
+				}
+			}
+		}()
+	}
+	if !privateDirectory(j.base) || !emptyDirectory(j.base) {
 		return "", "", errors.New("workspace: expected an empty private physical directory")
 	}
-	parent := filepath.Dir(destination)
-	if !physicalAbsolute(destination) || !separatePublicationParent(base, parent) {
+	parent := filepath.Dir(j.destination)
+	if !physicalAbsolute(j.destination) || !separatePublicationParent(j.base, parent) {
 		return "", "", errors.New("publication: expected a new destination in a private physical directory")
 	}
-	if _, err := os.Lstat(destination); !os.IsNotExist(err) {
+	if _, err := os.Lstat(j.destination); !os.IsNotExist(err) {
 		return "", "", errors.New("publication: expected a new destination in a private physical directory")
 	}
 	p := projectPDF{selected: selected}
-	root := filepath.Join(base, "toolkit")
+	root := filepath.Join(j.base, "toolkit")
 	plan, data, err := p.load(ctx, root)
 	if err != nil {
 		_, err = qualificationResult(ctx, publication{}, err)
 		return "", "", err
 	}
-	args, err := p.pandoc(plan, root, filepath.Join(base, "scratch"), engine)
+	args, err := p.pandoc(plan, root, filepath.Join(j.base, "scratch"), j.engine)
 	if err != nil {
 		return "", "", errQualification
 	}
-	j := job{base: base, pandoc: pandoc, engine: engine, destination: destination, run: supervised}
 	if err := j.admit(ctx, archive, digest, false); err != nil {
 		return "", "", err
 	}
 	result, err := j.execute(ctx, plan, data, &args)
+	j.ownedWorkspace = nil // execute removed it or retained it deliberately.
 	if errors.Is(err, errRetire) {
 		return "", "", errors.New("consumer state unknown: retire workspace and publication staging intact")
 	}
@@ -105,6 +129,51 @@ func QualifyProject(ctx context.Context, selected, base, destination, archive, d
 		return "", "", err
 	}
 	return args.stem + ".pdf", args.stem + ".md", nil
+}
+
+func (j *job) allocateWorkspace() error {
+	failure := errors.New("workspace: cannot provision managed private directory")
+	parent, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil || !physicalAbsolute(parent) || !config.QualifiedDirectory(parent) {
+		return failure
+	}
+	j.base, err = os.MkdirTemp(parent, "pdfqual-")
+	if err != nil {
+		return failure
+	}
+	j.ownedWorkspace, err = os.Lstat(j.base)
+	if err != nil || !j.ownedWorkspace.IsDir() {
+		return failure
+	}
+	return nil
+}
+
+func (j job) finishWorkspace(release func() error) error {
+	if j.ownedWorkspace != nil {
+		current, err := os.Lstat(j.base)
+		if err != nil || !os.SameFile(j.ownedWorkspace, current) {
+			return errors.New("workspace: managed directory identity changed; no cleanup")
+		}
+	}
+	if release != nil {
+		if err := errors.Join(release(), os.RemoveAll(filepath.Join(j.base, "scratch"))); err != nil {
+			return err
+		}
+	}
+	if j.ownedWorkspace == nil {
+		return nil
+	}
+	// Never recursively delete the root or toolkit. A failed release or any
+	// unexpected entries keep the workspace available for manual recovery.
+	for i := len(workspaceDirs) - 1; i >= 0; i-- {
+		if err := unix.Rmdir(filepath.Join(j.base, workspaceDirs[i])); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return errQualification
+		}
+	}
+	if err := unix.Rmdir(j.base); err != nil {
+		return errQualification
+	}
+	return nil
 }
 
 func separatePublicationParent(base, parent string) bool {
@@ -176,7 +245,7 @@ func (j *job) admit(ctx context.Context, archive, digest string, legacyArchive b
 	if err != nil || sha256.Sum256(j.archive) != j.pin {
 		return errors.New("payload: unreadable archive or digest mismatch")
 	}
-	for _, sub := range []string{"toolkit", "toolkit/templates", "toolkit/filters", "scratch"} {
+	for _, sub := range workspaceDirs {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
