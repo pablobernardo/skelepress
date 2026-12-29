@@ -20,8 +20,10 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+const usage = "usage: pdfqual -workspace DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths)\n"
+const projectUsage = "project: pdfqual -config FILE [-workspace EMPTY_PRIVATE_DIR] -publish-dir NEW_DIR [-archive FILE -sha256 PIN] [-pandoc FILE] [-xelatex FILE] (embedded config/publication paths may be relative; private publication parent)\n"
+
 func TestArguments(t *testing.T) {
-	const usage = "usage: pdfqual -workspace DIR -archive FILE -sha256 PIN -pandoc FILE -xelatex FILE (absolute paths)\n"
 	names := []string{"workspace", "archive", "sha256", "pandoc", "xelatex"}
 	first, second := t.TempDir(), t.TempDir()
 	var args []string
@@ -54,7 +56,7 @@ func TestArguments(t *testing.T) {
 	}
 	check([]string{"-h"}, 2, usage)
 	check([]string{"--help"}, 2, usage)
-	check([]string{"-config", first, "--help"}, 2, usage+"project: pdfqual -config FILE [-workspace EMPTY_PRIVATE_DIR] -publish-dir NEW_DIR -archive FILE -sha256 PIN [-pandoc FILE] [-xelatex FILE] (absolute paths; private publication parent)\n")
+	check([]string{"-config", first, "--help"}, 2, usage+projectUsage)
 	check(args[:6], 2, usage)
 	check(append(args[:6:6], args[8:]...), 2, usage)
 	check(args[:8], 2, usage)

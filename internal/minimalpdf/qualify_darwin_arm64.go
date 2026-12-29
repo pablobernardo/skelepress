@@ -83,6 +83,21 @@ func QualifyProjectWithTools(ctx context.Context, selected string, workspace *st
 	return j.qualifyProjectWithTools(ctx, selected, workspace, archive, digest, pandoc, engine)
 }
 
+// QualifyProjectWithEmbeddedResources is project-only. An external pair
+// always uses QualifyProjectWithTools, including explicit empty values.
+func QualifyProjectWithEmbeddedResources(ctx context.Context, selected string, workspace *string, destination string, pandoc, engine *string) (string, string, error) {
+	cwd, cwdErr := os.Getwd()
+	fromCWD := func(path string) string {
+		if cwdErr == nil && physicalAbsolute(cwd) && path != "." && localRelative(path) {
+			return filepath.Join(cwd, path)
+		}
+		// Preserve invalid spellings for rejection by normal path admission.
+		return path
+	}
+	j := job{destination: fromCWD(destination), embeddedToolkit: true, run: supervised}
+	return j.qualifyProjectWithTools(ctx, fromCWD(selected), workspace, "", "", pandoc, engine)
+}
+
 func (j job) qualifyProject(ctx context.Context, selected string, workspace *string, archive, digest string) (string, string, error) {
 	return j.qualifyProjectWithTools(ctx, selected, workspace, archive, digest, &j.pandoc, &j.engine)
 }
@@ -224,6 +239,23 @@ func (j *job) admit(ctx context.Context, archive, digest string, legacyArchive b
 	if _, err := j.toolSpec(); err != nil {
 		return err
 	}
+	if !j.embeddedToolkit {
+		if err := j.readArchive(ctx, archive, digest, legacyArchive); err != nil {
+			return err
+		}
+	}
+	for _, sub := range workspaceDirs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := os.Mkdir(filepath.Join(j.base, sub), 0700); err != nil {
+			return errors.New("workspace: cannot provision; discard unused workspace")
+		}
+	}
+	return nil
+}
+
+func (j *job) readArchive(ctx context.Context, archive, digest string, legacyArchive bool) error {
 	pin, err := hex.DecodeString(digest)
 	if err != nil || len(pin) != len(j.pin) || !filepath.IsAbs(archive) || !legacyArchive && !physicalAbsolute(archive) {
 		return errors.New("payload: expected absolute archive and trusted SHA-256")
@@ -257,14 +289,6 @@ func (j *job) admit(ctx context.Context, archive, digest string, legacyArchive b
 	}
 	if err != nil || sha256.Sum256(j.archive) != j.pin {
 		return errors.New("payload: unreadable archive or digest mismatch")
-	}
-	for _, sub := range workspaceDirs {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := os.Mkdir(filepath.Join(j.base, sub), 0700); err != nil {
-			return errors.New("workspace: cannot provision; discard unused workspace")
-		}
 	}
 	return nil
 }

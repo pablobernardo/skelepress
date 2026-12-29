@@ -25,6 +25,7 @@ type job struct {
 	destination          string      // empty for legacy fixture publication
 	ownedWorkspace       os.FileInfo // non-nil only for managed project execution
 	archive              []byte
+	embeddedToolkit      bool // only for project mode with no external pair
 	// False means consumers may still be alive; retire the entire workspace.
 	run func(context.Context, processrunner.Spec) (processrunner.Result, bool, error)
 	pin [32]byte
@@ -103,7 +104,13 @@ func (j job) render(ctx context.Context) (result publication, err error) {
 
 func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []byte, project *plannedPandoc) (result publication, err error) {
 	borrowed := filepath.Join(j.base, "toolkit")
-	resources, release, err := payloadidentity.QualifyToolkitResources(borrowed, j.archive, j.pin)
+	qualify := func(root string) (payloadidentity.ToolkitResources, func() error, error) {
+		return payloadidentity.QualifyToolkitResources(root, j.archive, j.pin)
+	}
+	if j.embeddedToolkit {
+		qualify = payloadidentity.QualifyEmbeddedToolkitResources
+	}
+	resources, release, err := qualify(borrowed)
 	if err != nil {
 		if j.ownedWorkspace != nil {
 			err = errors.Join(err, j.finishWorkspace(nil))
