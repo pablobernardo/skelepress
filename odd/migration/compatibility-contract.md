@@ -52,8 +52,15 @@ Validate the project and preflight local execution before composition.
 Only the bounded M2/M4 PDF profile is supported. Preserve CLI-01 help and
 unavailable forms. See [D1–D6](breaking-change-register.md#first-publication).
 
-Publish the verified PDF and merged Markdown together or neither. Report
-both paths on stdout (0). Failure to report an already committed pair
+Commit the verified PDF, merged Markdown, and `.skelepress` marker together
+or publish nothing. The private marker is compact JSON with one trailing LF:
+`version` is the integer `1`, then `files` maps the two portable result
+basenames in lexical order to lowercase hexadecimal SHA-256 digests of their
+exact bytes. It records no paths beyond those basenames and no personal metadata
+or timestamps. The marker is a file, not an extended attribute.
+
+Report only the PDF and Markdown paths on stdout (0). Failure to report
+an already committed publication
 does not undo publication or change success; warn on stderr if possible.
 Report ordinary rejections on stdout (1) without exposing raw tool errors.
 Like the project engine, treat SIGINT and SIGTERM before commit as cancellation

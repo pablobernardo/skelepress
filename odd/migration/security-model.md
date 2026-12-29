@@ -14,6 +14,16 @@ The [repository security policy](../../.github/SECURITY.md) documents the existi
 
 See the [dependency inventory](dependency-inventory.md) for call-site anchors. No live exploitation, scanner run, containment proof, or new vulnerability assessment was performed here.
 
+## Native first PDF publication
+
+In the private stage, public render creates `.skelepress` exclusively relative
+to the open directory. It checks the exact entries, validates the marker's
+file metadata and canonical bytes, and recomputes both content hashes before
+an exclusive rename. Existing destinations are refused without reading their
+contents. The marker is content identification, not authentication or a
+capability to replace a directory. The private, quiescent workspace assumption
+still applies; this does not protect against a concurrent same-user process.
+
 ## Migration controls to verify
 
 Validate configuration before execution and keep planning read-only. Where policy requires containment, guard against path escapes and symlink races; reject unsafe archive entries and oversized inputs. Use explicit argument vectors, a controlled environment, timeouts, cancellation, and bounded output. Keep TeX shell escape disabled by default; raw TeX and custom filters are privileged capabilities. Rendering must work offline with installed local requirements. No automatic network fetch or tracking by default. Document network-dependent setup, explicit installation, and updates. Keep secrets and private documents out of logs and evidence.

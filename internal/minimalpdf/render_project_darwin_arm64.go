@@ -21,8 +21,8 @@ var (
 	ErrDestination = errors.New("publication destination already exists")
 )
 
-// RenderProject publishes the qualified PDF and Markdown pair at the configured
-// destination. A successful return records a committed pair even if ctx is now canceled.
+// RenderProject commits the qualified PDF, Markdown and identity marker together.
+// A successful return reports the two result paths even if ctx is now canceled.
 func RenderProject(ctx context.Context, selected string) (pdf, markdown string, err error) {
 	j := job{publicRender: true, embeddedToolkit: true, run: supervised}
 	defer func() {

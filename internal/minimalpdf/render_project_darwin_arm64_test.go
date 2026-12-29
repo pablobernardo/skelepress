@@ -4,7 +4,9 @@ package minimalpdf
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,7 +20,7 @@ func TestRenderProject(t *testing.T) {
 		want error
 	}{
 		{"success and repeat", nil}, {"empty", ErrDestination}, {"partial", ErrDestination},
-		{"unrelated", ErrDestination}, {"symlink", ErrDestination}, {"late", ErrDestination},
+		{"unrelated", ErrDestination}, {"unmarked pair", ErrDestination}, {"symlink", ErrDestination}, {"late", ErrDestination},
 		{"parent mode", ErrParent}, {"missing parent", ErrParent}, {"missing config", ErrConfig},
 		{"invalid config", ErrConfig}, {"profile", ErrProfile}, {"missing tools", ErrTools},
 		{"missing image", ErrResources}, {"tool output", errQualification}, {"canceled", context.Canceled},
@@ -59,6 +61,8 @@ out=$2
 			switch tc.mode {
 			case "parent mode":
 				mode = 0755
+			case "unmarked pair":
+				pandoc += "exit 8\n" // Refusal must precede composition.
 			case "late":
 				pandoc += `/bin/mkdir "${out%/*}/../output" || exit 8` + "\n"
 			case "invalid config":
@@ -81,6 +85,10 @@ out=$2
 					leaf = map[string]string{"partial": "report-recorded.pdf", "unrelated": "keep.txt"}[tc.mode]
 					writePublishFile(t, dest, leaf, "keep")
 				}
+			case "unmarked pair":
+				checkJob(t, os.Mkdir(dest, 0700))
+				writePublishFile(t, dest, publishMarkdown, "previous Markdown")
+				writePublishFile(t, dest, publishPDF, verifierPDF)
 			case "symlink":
 				checkJob(t, os.Symlink("missing", dest))
 			}
@@ -116,7 +124,8 @@ out=$2
 				if newPDF != "" || newMD != "" || !errors.Is(err, ErrDestination) {
 					t.Fatalf("repeat: (%q, %q, %v)", newPDF, newMD, err)
 				}
-				assertProjectFiles(t, dest, map[string]string{publishPDF: verifierPDF, publishMarkdown: merged})
+				want := fmt.Sprintf("{\"version\":1,\"files\":{\"report-recorded.md\":\"%x\",\"report-recorded.pdf\":\"%x\"}}\n", sha256.Sum256([]byte(merged)), sha256.Sum256([]byte(verifierPDF)))
+				assertProjectFiles(t, dest, map[string]string{publishPDF: verifierPDF, publishMarkdown: merged, ".skelepress": want})
 			default:
 				if pdf != "" || md != "" || strings.Contains(err.Error(), "DO-NOT-LEAK") || strings.Contains(err.Error(), root) {
 					t.Fatalf("failed render leaked paths or tool text: (%q, %q, %v)", pdf, md, err)
@@ -125,6 +134,8 @@ out=$2
 			switch tc.mode {
 			case "partial", "unrelated":
 				assertProjectFiles(t, dest, map[string]string{leaf: "keep"})
+			case "unmarked pair":
+				assertProjectFiles(t, dest, map[string]string{publishMarkdown: "previous Markdown", publishPDF: verifierPDF})
 			case "empty", "late":
 				assertProjectFiles(t, dest, nil)
 			case "symlink":

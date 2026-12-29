@@ -21,11 +21,19 @@ per-file updates cannot guarantee exclusive publication of a verified pair.
 Limit execution to the qualified PDF profile (D4) and private physical parent
 (D5). A broken output stream after commit must not invite a second write (D6).
 
-**Migration:** Use [one invocation](../../README.md) per new destination,
-for example `output.dir: output` under a compatible private project. Keep
-shared directories and existing publications untouched. Use 3.x for other
-profiles. See [Unreleased](../../CHANGELOG.md#unreleased); verify with
-`go test ./...` and external M2/M4 publication and refusal checks.
+**Identity:** [S1–S2](../tasks/publication-identity.md) add a verified
+[`.skelepress` marker](compatibility-contract.md#first-pdf-publication) for
+public native render only. The YAML schema and the two reported paths are unchanged.
+
+**Migration:** As a one-time manual step for an older output without a marker,
+leave it intact and choose an unused destination under the private project
+(for example, change `output.dir` from `output` to `output-v4`), or archive
+the entire old directory elsewhere before reusing its name. Run
+`skelepress render -c skelepress.config.yaml` once for the new destination.
+Do not retrofit a marker: even a marked existing destination is refused.
+Use 3.x for other profiles. See [Unreleased](../../CHANGELOG.md#unreleased);
+verify with `go test ./...` and external M2/M4
+publication and refusal checks.
 
 ### Physical render configuration selection
 

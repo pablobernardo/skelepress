@@ -3,12 +3,15 @@
 package minimalpdf
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -195,6 +198,57 @@ func TestPublishRejectsPathAmbiguity(t *testing.T) {
 		}
 		assertPublishSnapshot(t, root, before)
 	})
+}
+
+func TestPublicationIdentityVerification(t *testing.T) {
+	const md, pdf, marker = "# chapter\n", testPublishFramedPDF, ".skelepress"
+	want := fmt.Sprintf("{\"version\":1,\"files\":{\"report-recorded.md\":\"%x\",\"report-recorded.pdf\":\"%x\"}}\n", sha256.Sum256([]byte(md)), sha256.Sum256([]byte(pdf)))
+	for _, tc := range []struct {
+		name, leaf, body string
+	}{
+		{"exact", "", ""},
+		{"PDF bytes", testPublishPDF, strings.Replace(pdf, "new", "old", 1)},
+		{"Markdown bytes", testPublishMD, "# Chapter\n"},
+		{"digest", marker, strings.Replace(want, fmt.Sprintf("%x", sha256.Sum256([]byte(md))), strings.Repeat("0", 64), 1)},
+		{"version", marker, strings.Replace(want, "version\":1", "version\":2", 1)},
+		{"foreign metadata", marker, `{"author":"private",` + want[1:]},
+		{"absolute name", marker, strings.Replace(want, testPublishMD, "/private/"+testPublishMD, 1)},
+		{"noncanonical bytes", marker, " " + want},
+		{"extra entry", "unexpected", "keep"},
+		{"mode", "", ""}, {"symlink", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := physicalPublishTemp(t)
+			stage := filepath.Join(root, "stage")
+			mustPublish(t, os.Mkdir(stage, 0700))
+			writePublishFile(t, stage, testPublishMD, md)
+			writePublishFile(t, stage, testPublishPDF, pdf)
+			if tc.name == "symlink" {
+				writePublishFile(t, root, "outside", want)
+				mustPublish(t, os.Symlink("../outside", filepath.Join(stage, marker)))
+			} else {
+				writePublishFile(t, stage, marker, want)
+			}
+			if tc.leaf != "" {
+				writePublishFile(t, stage, tc.leaf, tc.body)
+			}
+			switch tc.name {
+			case "mode":
+				mustPublish(t, os.Chmod(filepath.Join(stage, marker), 0640))
+			}
+			before := snapshotPublish(t, root)
+			fd, err := unix.Open(stage, publishDirFlags, 0)
+			mustPublish(t, err)
+			dir := os.NewFile(uintptr(fd), stage)
+			defer dir.Close()
+			var id unix.Stat_t
+			mustPublish(t, unix.Fstat(fd, &id))
+			if err := verifyPublicationIdentity(dir, id.Dev, id.Uid, fixturePair, []byte(want)); (err == nil) != (tc.name == "exact") {
+				t.Errorf("unexpected verification result: %v", err)
+			}
+			assertPublishSnapshot(t, root, before)
+		})
+	}
 }
 
 func physicalPublishTemp(t *testing.T) string {
