@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
@@ -135,6 +136,159 @@ func TestIllustratedPDF(t *testing.T) {
 			}
 		})
 	}
+	t.Run("editorial", func(t *testing.T) {
+		checkEditorialPDF(t, root, binary, archive, pin, tools, config, portrait.Bytes())
+	})
+}
+
+func checkEditorialPDF(t *testing.T, root, binary, archive, pin string, tools map[string]string, config, portrait []byte) {
+	t.Helper()
+	var chapter strings.Builder
+	var markers []string
+	chapter.WriteString("## EditorialHeading\n\n")
+	markers = append(markers, "EditorialHeading")
+	for _, caption := range []string{"FirstPortrait", "SecondPortrait", "ThirdPortrait"} {
+		fmt.Fprintf(&chapter, "![%s](portrait.png){width=20%%}\n\n", caption)
+		markers = append(markers, caption)
+	}
+	for i := 1; i <= 25; i++ {
+		marker := fmt.Sprintf("LeadLine%03d", i)
+		fmt.Fprintf(&chapter, "%s records a sample observation.\n\n", marker)
+		markers = append(markers, marker)
+	}
+	chapter.WriteString("| Entry | Description |\n| --- | --- |\n")
+	for i := 1; i <= 90; i++ {
+		marker := fmt.Sprintf("TableRow%03d", i)
+		fmt.Fprintf(&chapter, "| %s | A sample observation |\n", marker)
+		markers = append(markers, marker)
+	}
+	chapter.WriteString("\n![AfterTablePortrait](portrait.png){width=20%}\n\n")
+	markers = append(markers, "AfterTablePortrait")
+	for i := 1; i <= 45; i++ {
+		marker := fmt.Sprintf("BodyLine%03d", i)
+		fmt.Fprintf(&chapter, "%s follows the table.\n\n", marker)
+		markers = append(markers, marker)
+	}
+
+	var externalPages []illustratedPage
+	var externalMarkdown []byte
+	var externalRasters [][]byte
+	for _, mode := range []string{"external", "embedded"} {
+		t.Run(mode, func(t *testing.T) {
+			base := filepath.Join(root, "editorial-"+mode)
+			project, work, publish := filepath.Join(base, "project"), filepath.Join(base, "work"), filepath.Join(base, "publish")
+			chapters := filepath.Join(project, "chapters")
+			mustIllustrated(t, os.MkdirAll(chapters, 0700))
+			mustIllustrated(t, os.Mkdir(work, 0700))
+			configPath := filepath.Join(project, "book.yaml")
+			mustIllustrated(t, os.WriteFile(configPath, config, 0600))
+			mustIllustrated(t, os.WriteFile(filepath.Join(chapters, "chapter.md"), []byte(chapter.String()), 0600))
+			mustIllustrated(t, os.WriteFile(filepath.Join(chapters, "portrait.png"), portrait, 0600))
+			args := []string{"-config", configPath, "-workspace", work, "-publish-dir", publish,
+				"-pandoc", tools["pandoc"], "-xelatex", tools["xelatex"]}
+			if mode == "external" {
+				args = append(args, "-archive", archive, "-sha256", pin)
+			}
+			if out := runIllustratedTool(t, work, binary, args...); string(out) != "published: report-recorded.pdf and report-recorded.md\n" {
+				t.Fatalf("unexpected pdfqual output %q", out)
+			}
+			pdf := filepath.Join(publish, "report-recorded.pdf")
+			boxes := runIllustratedTool(t, base, tools["pdftotext"], "-bbox", pdf, "-")
+			var content struct {
+				Pages []illustratedPage `xml:"body>doc>page"`
+			}
+			mustIllustrated(t, xml.Unmarshal(boxes, &content))
+			checkEditorialText(t, content.Pages, markers)
+
+			markdown, err := os.ReadFile(filepath.Join(publish, "report-recorded.md"))
+			mustIllustrated(t, err)
+			prefix := filepath.Join(base, "page")
+			runIllustratedTool(t, base, tools["pdftoppm"], "-r", "72", "-png", pdf, prefix)
+			rasters, err := filepath.Glob(prefix + "-*.png")
+			mustIllustrated(t, err)
+			if len(rasters) != len(content.Pages) {
+				t.Fatalf("got %d rasters for %d page boxes", len(rasters), len(content.Pages))
+			}
+			if mode == "external" {
+				externalPages, externalMarkdown = content.Pages, markdown
+			} else if !reflect.DeepEqual(content.Pages, externalPages) || !bytes.Equal(markdown, externalMarkdown) || len(rasters) != len(externalRasters) {
+				t.Fatal("embedded and external products differ in positioned text, merged Markdown or number of rasters")
+			}
+			for i, path := range rasters {
+				data, err := os.ReadFile(path)
+				mustIllustrated(t, err)
+				if mode == "external" {
+					externalRasters = append(externalRasters, data)
+				} else if !bytes.Equal(data, externalRasters[i]) {
+					t.Errorf("embedded and external raster %d differ", i+1)
+				}
+			}
+		})
+	}
+}
+
+func checkEditorialText(t *testing.T, pages []illustratedPage, markers []string) {
+	t.Helper()
+	type location struct {
+		page int
+		y    float64
+	}
+	seen := make(map[string][]location)
+	var outside []string
+	if len(pages) == 0 || len(pages[0].Words) != 1 || pages[0].Words[0].Text != "Conformance" {
+		t.Fatal("expected the separate Conformance title page before the body")
+	}
+	for i, page := range pages[1:] {
+		num := i + 1 // The unnumbered title page is not part of the body.
+		for _, word := range page.Words {
+			// Exempt only the known running words in their expected positions.
+			if word.Text == "Conformance" && word.YMax < pdfMargin && math.Abs(word.XMax-(page.Width-pdfMargin)) <= textTolerance {
+				continue
+			}
+			if word.Text == strconv.Itoa(num) && word.YMin > page.Height-pdfMargin && math.Abs((word.XMin+word.XMax)-page.Width) <= 2*textTolerance {
+				continue
+			}
+			seen[word.Text] = append(seen[word.Text], location{num, word.YMin})
+			if word.XMin < pdfMargin-textTolerance || word.XMax > page.Width-pdfMargin+textTolerance ||
+				word.YMin < pdfMargin-textTolerance || word.YMax > page.Height-pdfMargin+textTolerance {
+				outside = append(outside, fmt.Sprintf("%s on body page %d y=%.2f–%.2f (body %.2f–%.2f)",
+					word.Text, num, word.YMin, word.YMax, pdfMargin, page.Height-pdfMargin))
+			}
+		}
+	}
+	if len(outside) > 0 {
+		t.Errorf("%d words outside the body: %v", len(outside), outside[:min(4, len(outside))])
+	}
+	// Poppler can omit entirely off-sheet words: their expected markers
+	// must occur exactly once, in physical reading order.
+	var missing []string
+	var previous location
+	var previousMarker string
+	for _, marker := range markers {
+		where := seen[marker]
+		if len(where) == 0 {
+			missing = append(missing, marker)
+			continue
+		}
+		if len(where) != 1 {
+			t.Errorf("%s appears %d times, want exactly once", marker, len(where))
+		}
+		pos := where[0]
+		if pos.page < previous.page || (pos.page == previous.page && pos.y <= previous.y) {
+			t.Errorf("%s at %+v precedes %s at %+v", marker, pos, previousMarker, previous)
+		}
+		previous, previousMarker = pos, marker
+	}
+	if len(missing) > 0 {
+		t.Errorf("%d missing body markers: %v", len(missing), missing)
+	}
+	first, last := seen["TableRow001"], seen["TableRow090"]
+	if len(first) == 1 && len(last) == 1 && first[0].page >= last[0].page {
+		t.Error("fixture did not exercise a multipage table")
+	}
+	t.Logf("%d expected markers across %d pages; figure captions %v %v %v %v; table %v–%v; subsequent text %v–%v",
+		len(markers), len(pages), seen["FirstPortrait"], seen["SecondPortrait"], seen["ThirdPortrait"], seen["AfterTablePortrait"],
+		first, last, seen["BodyLine001"], seen["BodyLine045"])
 }
 
 // Keep the existing project fixture's archive members and format, replacing
@@ -294,9 +448,11 @@ func runIllustratedTool(t *testing.T, dir, tool string, args ...string) []byte {
 	cmd := exec.CommandContext(ctx, tool, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = time.Second
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("%s %q: %v (context: %v)\n%s", tool, args, err, ctx.Err(), out)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil || stderr.Len() != 0 {
+		t.Fatalf("%s %q: %v (context: %v)\nstdout: %s\nstderr: %s", tool, args, err, ctx.Err(), out, stderr.Bytes())
 	}
 	return out
 }
