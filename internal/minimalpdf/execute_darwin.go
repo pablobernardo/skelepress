@@ -22,7 +22,8 @@ import (
 
 type job struct {
 	base, pandoc, engine string
-	destination          string // empty for legacy fixture publication
+	destination          string      // empty for legacy fixture publication
+	ownedWorkspace       os.FileInfo // non-nil only for managed project execution
 	archive              []byte
 	// False means consumers may still be alive; retire the entire workspace.
 	run func(context.Context, processrunner.Spec) (processrunner.Result, bool, error)
@@ -104,13 +105,14 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 	borrowed := filepath.Join(j.base, "toolkit")
 	resources, release, err := payloadidentity.QualifyToolkitResources(borrowed, j.archive, j.pin)
 	if err != nil {
+		if j.ownedWorkspace != nil {
+			err = errors.Join(err, j.finishWorkspace(nil))
+		}
 		return result, err
 	}
 	safe := true
 	var stage string
-	finish := func() error {
-		return errors.Join(release(), os.RemoveAll(filepath.Join(j.base, "scratch")))
-	}
+	finish := func() error { return j.finishWorkspace(release) }
 	defer func() {
 		if !safe {
 			err = errors.Join(err, errRetire)

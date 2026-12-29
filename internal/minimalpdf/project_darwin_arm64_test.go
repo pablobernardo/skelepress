@@ -86,7 +86,7 @@ func TestCanceledProjectAdmission(t *testing.T) {
 	checkJob(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	pdf, md, err := QualifyProject(ctx, "", work, filepath.Join(parent, "new"), "", "", "", "")
+	pdf, md, err := QualifyProject(ctx, "", &work, filepath.Join(parent, "new"), "", "", "", "")
 	if pdf != "" || md != "" || !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled admission: %q %q %v", pdf, md, err)
 	}
@@ -94,6 +94,96 @@ func TestCanceledProjectAdmission(t *testing.T) {
 		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 			t.Fatalf("canceled admission changed a directory: %v %v", entries, err)
 		}
+	}
+}
+
+// Inject the existing supervisor result at the engine boundary: a CLI test
+// cannot reliably make Darwin report a process group that may still be alive.
+func TestManagedProjectCleanup(t *testing.T) {
+	for _, tc := range []struct {
+		mode, diagnostic string
+	}{
+		{"canceled", "context canceled"},
+		{"unknown consumers", "consumer state unknown: retire workspace and publication staging intact"},
+		{"unexpected entry", errQualification.Error()},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			j := verifierFixture(t)
+			temp, err := filepath.EvalSymlinks(t.TempDir())
+			checkJob(t, err)
+			t.Setenv("TMPDIR", temp)
+			parent, err := filepath.EvalSymlinks(t.TempDir())
+			checkJob(t, err)
+			checkJob(t, os.Chmod(parent, 0700))
+			j.destination = filepath.Join(parent, "new")
+			archive := filepath.Join(j.base, "toolkit.tar.gz")
+			checkJob(t, os.WriteFile(archive, j.archive, 0600))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			calls := 0
+			var workspace, stage string
+			j.run = func(_ context.Context, spec processrunner.Spec) (processrunner.Result, bool, error) {
+				calls++
+				r := processrunner.Result{Waited: true}
+				switch calls {
+				case 1:
+					r.Stdout = []byte("XeTeX synthetic\n")
+				case 2:
+					r.Stdout = []byte("pandoc synthetic\n")
+				case 4:
+					i := slices.Index(spec.Args, "-o")
+					if i < 0 || i+1 == len(spec.Args) {
+						t.Fatal("missing compile output")
+					}
+					out := spec.Args[i+1]
+					workspace, stage = spec.Dir, filepath.Dir(out)
+					checkJob(t, os.WriteFile(out, []byte(verifierPDF), 0600))
+					switch tc.mode {
+					case "canceled":
+						cancel()
+					case "unknown consumers":
+						checkJob(t, os.WriteFile(filepath.Join(workspace, "scratch", "consumer"), []byte("in use"), 0600))
+						return r, false, context.Canceled
+					case "unexpected entry":
+						checkJob(t, os.WriteFile(filepath.Join(workspace, "keep"), []byte("not owned"), 0600))
+					}
+				}
+				return r, true, nil
+			}
+			pdf, md, err := j.qualifyProject(ctx, filepath.Join(j.base, "minimal.yaml"), nil, archive, fmt.Sprintf("%x", j.pin))
+			if calls != 4 || filepath.Dir(workspace) != temp || pdf != "" || md != "" || err == nil || err.Error() != tc.diagnostic {
+				t.Fatalf("managed outcome after %d calls: %q %q %v", calls, pdf, md, err)
+			}
+			if _, err := os.Lstat(j.destination); !os.IsNotExist(err) {
+				t.Fatalf("unexpected publication: %v", err)
+			}
+			switch tc.mode {
+			case "canceled":
+				if _, err := os.Lstat(workspace); !os.IsNotExist(err) {
+					t.Fatalf("canceled workspace retained: %v", err)
+				}
+			case "unknown consumers":
+				for path, want := range map[string]string{
+					filepath.Join(workspace, "scratch", "consumer"):           "in use",
+					filepath.Join(workspace, "toolkit/templates/default.tex"): "x",
+					filepath.Join(stage, publishPDF):                          verifierPDF,
+				} {
+					b, err := os.ReadFile(path)
+					if err != nil || string(b) != want {
+						t.Errorf("retired artifact changed: %s: %v", path, err)
+					}
+				}
+				return
+			case "unexpected entry":
+				b, err := os.ReadFile(filepath.Join(workspace, "keep"))
+				if err != nil || string(b) != "not owned" {
+					t.Fatalf("unexpected entry changed: %v", err)
+				}
+			}
+			if entries, err := os.ReadDir(parent); err != nil || len(entries) != 0 {
+				t.Fatalf("safe failure left publication residue: %v %v", entries, err)
+			}
+		})
 	}
 }
 

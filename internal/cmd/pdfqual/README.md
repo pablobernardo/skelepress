@@ -1,4 +1,28 @@
-# Illustrated PDF regression
+# Internal PDF qualification
+
+On macOS ARM64, project mode can allocate its own execution workspace:
+
+```sh
+TMPDIR="$private_temp_root" "$pdfqual" -config "$config" -publish-dir "$new_dir" \
+  -archive "$archive" -sha256 "$trusted_pin" -pandoc "$pandoc" -xelatex "$xelatex"
+```
+
+Use a stable local APFS temp root (the system temp directory is the default).
+The tool resolves that root to a physical path before creating a private
+`pdfqual-*` directory. For isolated evidence, use a separate empty mode-0700
+`TMPDIR` for each run. Config, destination, archive and tool paths must still be
+absolute. The publication parent must be a separate private physical directory;
+`-publish-dir` must not exist, even if it would be empty.
+
+Managed workspaces are removed before successful publication and after failures
+when cleanup is safe. If consumers may still be alive, leave the workspace and
+any sibling `.stage-*` directory intact. Do not retry using those directories.
+This does not make the tools a sandbox or guarantee cleanup on abrupt process
+death. An explicit `-workspace DIR` still uses a caller-owned empty private
+physical directory; `-workspace=` is invalid. Fixture mode (no `-config` or
+`-publish-dir`) still requires its prepared `-workspace`.
+
+## Illustrated PDF regression
 
 On macOS ARM64, run from the repository root with Pandoc, XeLaTeX (including
 packages used by `templates/default.tex`), and Poppler's `pdftoppm` and
