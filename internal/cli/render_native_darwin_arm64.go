@@ -36,7 +36,7 @@ func runRender(args []string, out io.Writer) int {
 	pdf, markdown, err := minimalpdf.RenderProject(ctx, selected)
 	if err != nil {
 		var failure *config.ValidationMessage
-		if len(args) != 0 && errors.As(err, &failure) {
+		if errors.As(err, &failure) && (len(args) != 0 || failure.Key == "render.native.cover_ratio") {
 			fmt.Fprintln(out, "❌", strings.NewReplacer(failure.Replacements...).Replace(messages.Message(failure.Key)))
 		} else {
 			fmt.Fprintln(out, "❌", messages.Message(renderErrorKey(err, len(args) == 0)))

@@ -183,6 +183,31 @@ output:
 - `cover-image` declares an **image cover page** for the PDF. Write it in the metadata file or in `document.metadata` (the same key the EPUB already reads — no new configuration field): `cover-image: "assets/cover.png"`. The shipped templates print the image on a full-bleed page **before** the typographic title page, scaled to fit the sheet with `keepaspectratio` through a `\newgeometry`/`\restoregeometry` pair, and the page prints even with `titlepage: false`. A relative path resolves against `project.base_dir`; an absolute path is left as declared. Without the key, nothing changes.
 - `document.metadata` is a free-form map of scalar keys (`keywords`, `subject`, any template variable), passed only when no metadata file wins.
 
+**Native Go PDF covers (macOS ARM64).** In the native PDF profile, set either
+or both image paths under `document.metadata`:
+
+```yaml
+document:
+  title: My book
+  titlepage: false
+  metadata:
+    cover-image: assets/front.png
+    back-cover-image: assets/back.jpg
+```
+
+Paths are relative to `project.base_dir`. Use local PNG or JPEG files; absolute
+paths, traversal, symlinks, metadata files and other metadata keys are not
+supported. Covers and chapter illustrations share the same image limits: 20 MiB
+and 24 megapixels per image, 128 distinct paths, 128 MiB and 96 megapixels total.
+
+Export at the A4 ratio (210:297), for example 2100 × 2970 pixels. The image may
+round by up to half a pixel per dimension, with at most 0.10 mm left uncovered
+on the fitted sheet. A ratio error names the affected key, reports its pixel
+dimensions and suggests an exact size. Covers are centered without stretching
+or cropping. They occupy the first and/or last physical page, without folios.
+They do not change interior numbering or require the typeset title page. An
+invalid cover prevents publication of both the PDF and its merged Markdown.
+
 `filters.emoji.include_ballot_icons` — Markdown task checkboxes:
 
 - `true` (default): `☐` (U+2610), `☑` (U+2611) and `☒` (U+2612) are replaced with their image from the emoji set.

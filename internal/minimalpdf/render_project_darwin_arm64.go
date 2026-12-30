@@ -75,7 +75,8 @@ func publicRenderError(ctx context.Context, err error) error {
 	if canceled := ctx.Err(); canceled != nil {
 		return canceled
 	}
-	if errors.Is(err, ErrConfig) {
+	var failure *config.ValidationMessage
+	if errors.Is(err, ErrConfig) || errors.As(err, &failure) {
 		return err
 	}
 	for _, kind := range []error{ErrProfile, ErrTools, ErrResources, ErrParent, ErrDestination} {

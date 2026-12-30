@@ -154,6 +154,18 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 		spec, err = j.toolSpec()
 		reader, destination = projectReader, j.destination
 		probe = project.probe
+		if j.embeddedToolkit && project.covers != [2]string{} {
+			data, err := os.ReadFile(filepath.Join(root, "templates/default.tex"))
+			if err != nil {
+				return result, j.renderPhaseError(ErrResources, err)
+			}
+			native := filepath.Join(j.base, "scratch", "native-cover.tex")
+			if err := os.WriteFile(native, []byte(strings.ReplaceAll(string(data), "\n$-- native-cover: ", "\n")), 0600); err != nil {
+				return result, j.renderPhaseError(ErrResources, err)
+			}
+			project.args[slices.Index(project.args, probe[0])] = "--template=" + native
+			probe[0] = "--template=" + native
+		}
 		names = pairNames{markdown: project.stem + ".md", pdf: project.stem + ".pdf"}
 	}
 	if err != nil {
@@ -165,7 +177,19 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 	}
 	var renderInput string
 	if project != nil {
-		renderInput, safe, err = j.prepareProjectInput(ctx, spec, project.chapters, markdown)
+		images := projectImages{
+			scratch: filepath.Join(j.base, "scratch"), files: make(map[string]projectImage),
+			bytesLeft: maxTotalImageBytes, pixelsLeft: maxTotalPixels,
+		}
+		if project.covers != [2]string{} {
+			if err := images.prepareCovers(ctx, project); err != nil {
+				return result, err
+			}
+			// Template operands are generated leaf names, never TeX syntax
+			// derived from a project or temporary-directory path.
+			spec.Dir = images.scratch
+		}
+		renderInput, safe, err = j.prepareProjectInput(ctx, spec, project.chapters, markdown, &images)
 		if err != nil {
 			var failure *ToolError
 			if !errors.As(err, &failure) {

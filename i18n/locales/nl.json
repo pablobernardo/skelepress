@@ -98,6 +98,7 @@
   "render.native.invalid": "Kan de gekozen configuratie niet laden. Controleer of het bestand leesbaar is en voer skelepress validate-config uit met hetzelfde pad bij -c.",
   "render.native.profile": "Configuratie niet ondersteund voor native PDF. Controleer het ondersteunde profiel: PDF met XeLaTeX, samengevoegde Markdown, zonder aangepaste sjablonen of extra filters.",
   "render.native.tools": "Pandoc of XeLaTeX is niet beschikbaar. Installeer beide en gebruik absolute paden in PATH buiten de projectmap en de huidige map.",
+  "render.native.cover_ratio": "{side} is {actual} px; de verwachte verhouding is {ratio} (A4). Pas de afbeeldingsgrootte aan of exporteer op {recommended} px.",
   "render.native.resources": "Kan de publicatiebronnen niet gebruiken. Controleer of de afbeeldingen waarnaar wordt verwezen leesbare lokale PNG- of JPEG-bestanden zijn.",
   "render.native.parent": "Kies voor output.dir een bestaande, privébovenliggende map waarvan je eigenaar bent, met machtigingen 0700 en zonder symbolische koppelingen in het pad.",
   "render.native.destination": "De uitvoerbestemming mag nog niet bestaan. Stel in output.dir een nieuw pad in.",
