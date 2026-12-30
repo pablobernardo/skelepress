@@ -50,6 +50,24 @@ death. An explicit `-workspace DIR` still uses a caller-owned empty private
 physical directory; `-workspace=` is invalid. Fixture mode (no `-config` or
 `-publish-dir`) still requires its prepared `-workspace`.
 
+## PDF navigation regression
+
+On macOS ARM64, with Pandoc, XeLaTeX and Poppler's `pdftotext`, `pdftohtml`
+and `pdfinfo` on `PATH`, run from the repository root:
+
+```sh
+go test -count=1 -v -run '^TestPDFNavigation$' ./internal/cmd/pdfqual
+```
+
+This renders the embedded article template and inspects visible heading and
+contents numbers, internal links and physical destination pages at depths 1–6.
+An executable-related skip is not qualification evidence. To check the
+embedded resource bytes and corruption rejection without external tools:
+
+```sh
+go test -count=1 -v -run '^TestEmbeddedPDFResources$' .
+```
+
 ## Illustrated PDF regression
 
 On macOS ARM64, run from the repository root with Pandoc, XeLaTeX (including

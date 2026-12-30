@@ -584,6 +584,20 @@ The artifact's page positions are its own visual layout and do not correspond
 to the PDF's pagination: navigation is by chapter, which is the structure the
 three formats share.
 
+### PDF contents and section numbers
+
+With the shipped default article template, `pandoc.toc` shows or hides the
+printed table of contents. `pandoc.toc_depth` limits which heading levels it
+lists without changing the headings in the body. `pandoc.number_sections`
+controls visible numbering in both places independently of the contents depth.
+The example configuration enables both switches and uses depth 2; these keys
+are required in a valid configuration.
+
+The article template lists and numbers Markdown H1–H5. A depth of 6 doesn't
+add H6 entries: Pandoc renders H6 as text, not an article section. A heading
+marked `{.unnumbered}` has no number but still appears in the contents when its
+level is included. Other templates can have different heading mappings.
+
 ### PDF running headers
 
 `pandoc.running_headers` is an optional boolean in configuration version 1:
