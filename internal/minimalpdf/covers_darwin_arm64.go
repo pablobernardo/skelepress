@@ -22,27 +22,37 @@ func (p *projectImages) prepareCovers(ctx context.Context, project *plannedPando
 			return ErrResources
 		}
 		w, h := file.width, file.height
-		if !coverRatio(w, h) {
-			// Recommend an exact A4 ratio at a scale within the source bounds.
-			scale := max(1, min(w/70, h/99))
-			return &config.ValidationMessage{Key: "render.native.cover_ratio", Replacements: []string{
-				"{side}", coverKeys[side], "{actual}", fmt.Sprintf("%d × %d", w, h),
-				"{ratio}", "210:297", "{recommended}", fmt.Sprintf("%d × %d", 70*scale, 99*scale),
-			}}
+		if !project.paper.fitsCover(w, h) {
+			return project.paper.coverRejection(coverKeys[side], w, h)
 		}
 		project.args = append(project.args, "-V", fmt.Sprintf("%s={%s}{%d}{%d}", coverVariables[side], file.name, w, h))
 	}
 	return nil
 }
 
-// Match the pinned template's A4 page. Half-pixel rounding on each
-// dimension allows at most (297+210)/2 in the cross product. The same
-// difference divided by the fitted axis' pixel count is the total residual
-// on the other axis in mm; allow at most 0.10 mm.
-func coverRatio(w, h int64) bool {
-	difference, fitted := w*297-h*210, w
+// Half-pixel rounding on each dimension bounds the cross product by
+// half the sum of the sheet dimensions. Dividing by the fitted axis'
+// pixel count gives the residual in tenths of a millimeter; allow one.
+func (s paperSize) fitsCover(w, h int64) bool {
+	difference, fitted := w*s.height-h*s.width, w
 	if difference < 0 {
 		difference, fitted = -difference, h
 	}
-	return 2*difference <= 297+210 && 10*difference <= fitted
+	return 2*difference <= s.width+s.height && difference <= fitted
+}
+
+func (s paperSize) coverRejection(side string, w, h int64) error {
+	// Reduce to the smallest exact integer raster. It is within the image
+	// budget even when an unusually small source must be exported larger.
+	a, b := s.width, s.height
+	for b != 0 {
+		a, b = b, a%b
+	}
+	unitW, unitH := s.width/a, s.height/a
+	scale := max(1, min(w/unitW, h/unitH))
+	return &config.ValidationMessage{Key: "render.native.cover_ratio", Replacements: []string{
+		"{side}", side, "{actual}", fmt.Sprintf("%d × %d", w, h),
+		"{size}", s.name, "{ratio}", paperMM(s.width) + ":" + paperMM(s.height),
+		"{recommended}", fmt.Sprintf("%d × %d", unitW*scale, unitH*scale),
+	}}
 }

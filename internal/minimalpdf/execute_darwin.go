@@ -154,7 +154,8 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 		spec, err = j.toolSpec()
 		reader, destination = projectReader, j.destination
 		probe = project.probe
-		if j.embeddedToolkit && project.covers != [2]string{} {
+		geometry := project.paper.geometry()
+		if j.embeddedToolkit && (geometry != "" || project.covers != [2]string{}) {
 			data, err := os.ReadFile(filepath.Join(root, "templates/default.tex"))
 			if err != nil {
 				return result, j.renderPhaseError(ErrResources, err)
@@ -165,6 +166,10 @@ func (j job) execute(ctx context.Context, plan renderplan.PDFInputs, markdown []
 			}
 			project.args[slices.Index(project.args, probe[0])] = "--template=" + native
 			probe[0] = "--template=" + native
+			if geometry != "" {
+				project.args = append(project.args, "-V", geometry)
+				probe = append(probe, "-V", geometry)
+			}
 		}
 		names = pairNames{markdown: project.stem + ".md", pdf: project.stem + ".pdf"}
 	}

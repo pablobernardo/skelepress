@@ -21,7 +21,7 @@ func readPDFResource(resources fs.FS, name string) ([]byte, error) {
 	var pin string
 	switch name {
 	case "templates/default.tex":
-		pin = "dc63c38ed4e3bc8b8230ece64418cd278476e73a8b406eff54ffb6771db3bd36"
+		pin = "fc4c792ad28da5b0cc8efe8bd673988290529a274ffa7ca0e4238ef9b0e3f967"
 	case "filters/inline-code-breaks.lua":
 		pin = "8b2b50e4ec1243e5e6a16767964a8b64bc946ea0fc5e402d1adcb0c746f7bd0a"
 	case "filters/heading-page-break.lua":

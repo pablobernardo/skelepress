@@ -183,8 +183,22 @@ output:
 - `cover-image` declares an **image cover page** for the PDF. Write it in the metadata file or in `document.metadata` (the same key the EPUB already reads — no new configuration field): `cover-image: "assets/cover.png"`. The shipped templates print the image on a full-bleed page **before** the typographic title page, scaled to fit the sheet with `keepaspectratio` through a `\newgeometry`/`\restoregeometry` pair, and the page prints even with `titlepage: false`. A relative path resolves against `project.base_dir`; an absolute path is left as declared. Without the key, nothing changes.
 - `document.metadata` is a free-form map of scalar keys (`keywords`, `subject`, any template variable), passed only when no metadata file wins.
 
-**Native Go PDF covers (macOS ARM64).** In the native PDF profile, set either
-or both image paths under `document.metadata`:
+**Native Go PDF page size (macOS ARM64).** Set `page.size` in your
+`version: 1` configuration, for example:
+
+```yaml
+page:
+  size: a5
+```
+
+Choose `a4` (210 × 297 mm, the default), `a5` (148 × 210 mm), or `6x9`
+(152.4 × 228.6 mm). This sets the physical size of every page in the native
+PDF, including covers. Interior pages keep one-sided 20 mm margins. The legacy
+renderer, including its book templates and EPUB/HTML formats, does not apply
+this setting.
+
+**Native Go PDF covers (macOS ARM64).** Set either or both image paths under
+`document.metadata`:
 
 ```yaml
 document:
@@ -200,10 +214,12 @@ paths, traversal, symlinks, metadata files and other metadata keys are not
 supported. Covers and chapter illustrations share the same image limits: 20 MiB
 and 24 megapixels per image, 128 distinct paths, 128 MiB and 96 megapixels total.
 
-Export at the A4 ratio (210:297), for example 2100 × 2970 pixels. The image may
+Export each image at the chosen page's aspect ratio: for example, 2100 × 2970
+pixels for A4, 1480 × 2100 for A5, or 1800 × 2700 for 6 × 9 inches. An image may
 round by up to half a pixel per dimension, provided fitting it inside the sheet
-would leave at most 0.10 mm uncovered. A ratio error names the affected key,
-reports its pixel dimensions and suggests an exact size. Covers are centered
+would leave at most 0.10 mm uncovered. A ratio error names the affected key and
+page size, reports the actual pixel dimensions, and suggests an exact export
+size. Covers are centered
 and scaled proportionally just past the page edges to prevent white slivers,
 clipping a fraction of a source pixel per edge without stretching the image.
 They occupy the first and/or last physical page, without folios. They do not
