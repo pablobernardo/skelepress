@@ -4,18 +4,30 @@ package cli
 
 import (
 	"bytes"
+	"compress/zlib"
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+// Clockwise from top left; flips and rotations must not move any mark.
+var coverCorners = [...]color.NRGBA{
+	{G: 240, A: 255}, {R: 240, G: 240, A: 255},
+	{G: 240, B: 240, A: 255}, {R: 240, B: 240, A: 255},
+}
 
 func coverRaster(t *testing.T, w, h int, asJPEG bool) []byte {
 	t.Helper()
@@ -29,6 +41,13 @@ func coverRaster(t *testing.T, w, h int, asJPEG bool) []byte {
 			}
 		}
 	}
+	dx, dy := w/8, h/8
+	for i, rect := range []image.Rectangle{
+		image.Rect(0, 0, dx, dy), image.Rect(w-dx, 0, w, dy),
+		image.Rect(w-dx, h-dy, w, h), image.Rect(0, h-dy, dx, h),
+	} {
+		draw.Draw(img, rect, image.NewUniform(coverCorners[i]), image.Point{}, draw.Src)
+	}
 	var data bytes.Buffer
 	if asJPEG {
 		if err := jpeg.Encode(&data, img, nil); err != nil {
@@ -40,7 +59,9 @@ func coverRaster(t *testing.T, w, h int, asJPEG bool) []byte {
 	if err := png.Encode(&data, img); err != nil {
 		t.Fatal(err)
 	}
-	return data.Bytes()
+	// pHYs after IHDR: 5669 × 2835 pixels/metre (roughly 144 × 72 dpi).
+	phys := []byte{0, 0, 0, 9, 'p', 'H', 'Y', 's', 0, 0, 22, 37, 0, 0, 11, 19, 1, 0xd4, 0xb0, 0x85, 0xa6}
+	return bytes.Join([][]byte{data.Bytes()[:33], phys, data.Bytes()[33:]}, nil)
 }
 
 func coveredConfig(data []byte, titlepage bool, metadata string) []byte {
@@ -54,9 +75,12 @@ func TestNativeRenderCoverRejections(t *testing.T) {
 	// The pixel-rounding tolerance alone would admit 841 × 1189, but
 	// fitting the width leaves 87/841 mm uncovered (> 0.10 mm).
 	badResidual := coverRaster(t, 841, 1189, false)
+	// The fitted residual is under 0.10 mm, but the cross product is 255 > 507/2.
+	badRounding := coverRaster(t, 1805, 2554, false)
 	for _, tc := range []struct{ name, key, path, diagnostic string }{
 		{"front ratio", "cover-image", "ratio.png", "cover-image is 211 × 297 px; expected 210:297 (A4). Resize or export at 210 × 297 px."},
 		{"back ratio", "back-cover-image", "residual.png", "back-cover-image is 841 × 1189 px; expected 210:297 (A4). Resize or export at 840 × 1188 px."},
+		{"rounding only", "cover-image", "rounding.png", "cover-image is 1805 × 2554 px; expected 210:297 (A4). Resize or export at 1750 × 2475 px."},
 		{"extension mismatch", "cover-image", "cover.jpg", ""},
 		{"truncated", "back-cover-image", "truncated.png", ""},
 		{"missing", "cover-image", "missing.png", ""},
@@ -71,7 +95,7 @@ func TestNativeRenderCoverRejections(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			project, data := renderFixture(t)
 			renderTools(t, "echo 'XeTeX synthetic'\n", "exit 7")
-			for name, image := range map[string][]byte{"ratio.png": badRatio, "residual.png": badResidual, "cover.jpg": valid, "truncated.png": valid[:len(valid)/2], "real/cover.png": valid} {
+			for name, image := range map[string][]byte{"ratio.png": badRatio, "residual.png": badResidual, "rounding.png": badRounding, "cover.jpg": valid, "truncated.png": valid[:len(valid)/2], "real/cover.png": valid} {
 				writeValidationFile(t, filepath.Join(project, name), image, 0600)
 			}
 			for name, target := range map[string]string{"link.png": "real/cover.png", "alias": "real"} {
@@ -196,6 +220,112 @@ func TestNativeRenderCoverPages(t *testing.T) {
 	}
 }
 
+func TestNativeRenderCoverGeometry(t *testing.T) {
+	for _, tool := range []string{"pandoc", "xelatex", "pdfinfo", "pdftoppm"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("requires %s: %v", tool, err)
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		w, h int
+		back bool
+	}{
+		{"exact", 70, 99, false},
+		{"original gap", 2480, 3508, true},
+		{"largest ideal physical crop", 976, 1381, false},
+		{"wide at 0.10 mm residual", 2100, 2969, false},
+		{"near 24 megapixels", 4119, 5826, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			project, data := renderFixture(t)
+			t.Setenv("TMPDIR", t.TempDir())
+			key, name, page := "cover-image", "cover.png", 1
+			if tc.back {
+				key, name, page = "back-cover-image", "cover.jpg", 2
+			}
+			writeValidationFile(t, filepath.Join(project, name), coverRaster(t, tc.w, tc.h, tc.back), 0600)
+			writeValidationFile(t, filepath.Join(project, "skelepress.config.yaml"), coveredConfig(data, false,
+				fmt.Sprintf("  metadata: {%s: %s}", key, name)), 0600)
+			pdf := filepath.Join(project, "output", "report-recorded.pdf")
+			md := filepath.Join(project, "output", "report-recorded.md")
+			want := strings.NewReplacer("{pdf}", pdf, "{markdown}", md).Replace(renderMessage(t, "success")) + "\n"
+			child, stdout, stderr := renderCommand(t, project)
+			if err := child.Run(); err != nil || stdout.String() != want || stderr.Len() != 0 {
+				t.Fatalf("render: %v, stdout %q, stderr %q", err, stdout, stderr)
+			}
+			checkCoverMatrix(t, pdf, page, tc.w, tc.h)
+			checkCoverPage(t, pdf, page, "", !tc.back)
+		})
+	}
+}
+
+// Read the actual image CTM from xdvipdfmx's two axis-aligned cm operands,
+// not a DPI estimate or a raster where sub-pixel gaps can disappear.
+var coverMatrix = regexp.MustCompile(`\bq 1 0 0 1 ([-\d.]+) ([-\d.]+) cm .*?\bq ([-\d.]+) 0 0 ([-\d.]+) ([-\d.]+) ([-\d.]+) cm /Im\d+ Do\b`)
+
+func checkCoverMatrix(t *testing.T, pdf string, page, pixelsW, pixelsH int) {
+	t.Helper()
+	p := strconv.Itoa(page)
+	info := coverInspect(t, "pdfinfo", "-f", p, "-l", p, "-box", pdf)
+	const pageW, pageH = 595.28, 841.89 // A4 PDF MediaBox and CropBox in bp.
+	for _, name := range []string{"MediaBox:", "CropBox:"} {
+		_, box, ok := strings.Cut(string(info), name)
+		var left, bottom, right, top float64
+		if n, _ := fmt.Sscan(box, &left, &bottom, &right, &top); !ok || n != 4 ||
+			left != 0 || bottom != 0 || right != pageW || top != pageH {
+			t.Fatalf("expected an unchanged A4 %s\n%s", name, info)
+		}
+	}
+	data, err := os.ReadFile(pdf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// This controlled fixture has one image, no forms or other illustrations.
+	// Scan the small page streams only; do not inflate entire image streams.
+	var matches [][][]byte
+	for _, stream := range bytes.Split(data, []byte("stream\n"))[1:] {
+		r, err := zlib.NewReader(bytes.NewReader(stream))
+		if err != nil {
+			continue
+		}
+		body, err := io.ReadAll(io.LimitReader(r, 1024))
+		r.Close()
+		if err == nil {
+			matches = append(matches, coverMatrix.FindAllSubmatch(body, -1)...)
+		}
+	}
+	if len(matches) != 1 {
+		t.Fatalf("expected exactly one cover image matrix, got %d", len(matches))
+	}
+	var m [6]float64
+	for i, field := range matches[0][1:] {
+		m[i], err = strconv.ParseFloat(string(field), 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	x, y, w, h := m[0]+m[4], m[1]+m[5], m[2], m[3]
+	if delta := math.Abs(w*float64(pixelsH)/(h*float64(pixelsW)) - 1); delta > 1e-6 {
+		t.Errorf("image ratio changed by %.9g (matrix %.5f × %.5f bp)", delta, w, h)
+	}
+	clipped := [4]float64{-x, x + w - pageW, -y, y + h - pageH}
+	for i, edge := range []string{"left", "right", "bottom", "top"} {
+		bp := clipped[i]
+		mm := bp * 25.4 / 72
+		px := bp * float64(pixelsW) / w
+		if i >= 2 {
+			px = bp * float64(pixelsH) / h
+		}
+		if bp < -0.00005 || mm > 0.078 || px > 0.69 {
+			t.Errorf("%s clipping %.5f bp (%.5f mm, %.5f source px): expected edge coverage with microscopic loss", edge, bp, mm, px)
+		}
+	}
+	if math.Abs(clipped[0]-clipped[1]) > 0.018 || math.Abs(clipped[2]-clipped[3]) > 0.018 {
+		t.Errorf("cover not centered: clipping %v bp", clipped)
+	}
+}
+
 func TestNativeRenderCoverSharedBudget(t *testing.T) {
 	for _, tool := range []string{"pandoc", "xelatex"} {
 		if _, err := exec.LookPath(tool); err != nil {
@@ -246,6 +376,13 @@ func checkCoverPage(t *testing.T, pdf string, page int, text string, front bool)
 		r, _, b, _ := img.At(at.X, at.Y).RGBA()
 		if front && (r < 0xc000 || b > 0x3000) || !front && (b < 0xc000 || r > 0x3000) {
 			t.Errorf("cover page %d missing colored edge at %v (red=%#x blue=%#x)", page, at, r, b)
+		}
+	}
+	for i, at := range []image.Point{{w / 16, h / 16}, {15 * w / 16, h / 16}, {15 * w / 16, 15 * h / 16}, {w / 16, 15 * h / 16}} {
+		r, g, b, _ := img.At(at.X, at.Y).RGBA()
+		c := coverCorners[i]
+		if (r > 0x8000) != (c.R != 0) || (g > 0x8000) != (c.G != 0) || (b > 0x8000) != (c.B != 0) {
+			t.Errorf("cover page %d has wrong corner at %v (red=%#x green=%#x blue=%#x)", page, at, r, g, b)
 		}
 	}
 	if front {
