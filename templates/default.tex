@@ -152,7 +152,6 @@ $endif$
 % ---- Graphics & colors ----
 \usepackage{graphicx}
 \usepackage[table]{xcolor}
-\usepackage[hidelinks]{hyperref}
 \usepackage{float}              % enables [H] exact placement for figures
 \floatplacement{figure}{H}      % keep default figures in the body flow around longtables
 \usepackage[section]{placeins}  % keep floats within their section
@@ -257,8 +256,15 @@ $endif$
     \setlength{\tabcolsep}{8pt}
 }
 
-% ---- H4 paragraph formatting ----
+% ---- Heading formatting and destinations ----
 \usepackage{titlesec}
+% Load hyperref after titlesec so unnumbered headings get their own anchors.
+\usepackage[hidelinks]{hyperref}
+\makeatletter
+% Starred titles skip titlesec's TOC write and its usual anchor. Pandoc
+% writes the entry itself, so give it the starred title's destination.
+\apptocmd{\ttl@labelling}{\ifx\ttl@savewrite\@empty\ttl@Hy@steplink{#1}\fi}{}{}
+\makeatother
 % Make \paragraph (H4) start on a new line, bold, with small spacing above/below
 \titleformat{\paragraph}[block]{\normalfont\normalsize\bfseries}{\theparagraph}{1em}{}
 \titlespacing*{\paragraph}{0pt}{1ex plus .2ex minus .2ex}{0.8ex plus .1ex}
@@ -342,6 +348,13 @@ $endif$
 \hyphenpenalty=10000
 \exhyphenpenalty=10000
 
+% Pandoc's article writer emits sectioning commands through subparagraph.
+$if(numbersections)$
+\setcounter{secnumdepth}{5}
+$else$
+\setcounter{secnumdepth}{-1}
+$endif$
+
 \begin{document}
 
 $if(cover-image)$
@@ -361,6 +374,7 @@ $if(titlepage)$
 $endif$
 
 $if(toc)$
+\setcounter{tocdepth}{$toc-depth$}
 \tableofcontents
 \clearpage
 $if(running-headers)$
