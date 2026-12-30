@@ -52,8 +52,8 @@ physical directory; `-workspace=` is invalid. Fixture mode (no `-config` or
 
 ## PDF navigation regression
 
-On macOS ARM64, with Pandoc, XeLaTeX and Poppler's `pdftotext`, `pdftohtml`
-and `pdfinfo` on `PATH`, run from the repository root:
+On macOS ARM64, with Pandoc, XeLaTeX, Poppler's `pdftotext`, `pdftohtml`
+and `pdfinfo`, and Apple Swift with PDFKit, run from the repository root:
 
 ```sh
 go test -count=1 -v -run '^TestPDFNavigation$' ./internal/cmd/pdfqual
@@ -61,6 +61,9 @@ go test -count=1 -v -run '^TestPDFNavigation$' ./internal/cmd/pdfqual
 
 This renders the embedded article template and inspects visible heading and
 contents numbers, internal links and physical destination pages at depths 1–6.
+With numbering on and off, PDFKit also checks the title, any section number,
+and the printed page number hit areas for a pair of headings on the same
+page (one explicitly unnumbered), resolving each link to its heading's position.
 An executable-related skip is not qualification evidence. To check the
 embedded resource bytes and corruption rejection without external tools:
 

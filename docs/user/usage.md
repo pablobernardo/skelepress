@@ -596,7 +596,9 @@ are required in a valid configuration.
 The article template lists and numbers Markdown H1–H5. A depth of 6 doesn't
 add H6 entries: Pandoc renders H6 as text, not an article section. A heading
 marked `{.unnumbered}` has no number but still appears in the contents when its
-level is included. Other templates can have different heading mappings.
+level is included. Each printed contents title, section number (when present),
+and page number links to its heading. Other templates can have different
+heading mappings and link behavior.
 
 ### PDF running headers
 

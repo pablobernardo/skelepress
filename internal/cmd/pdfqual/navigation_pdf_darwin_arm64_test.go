@@ -29,6 +29,8 @@ func TestPDFNavigation(t *testing.T) {
 	}
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	mustIllustrated(t, err)
+	probe := filepath.Join(root, "navigation.swift")
+	mustIllustrated(t, os.WriteFile(probe, []byte(navigationHitProbe), 0600))
 	binary := filepath.Join(root, "pdfqual")
 	runIllustratedTool(t, "", filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-o", binary, ".")
 	config, err := os.ReadFile("../../../tests/conformance/cases/minimal.yaml")
@@ -69,7 +71,12 @@ func TestPDFNavigation(t *testing.T) {
 				"number_sections: false", fmt.Sprintf("number_sections: %t", tc.numbered),
 				"title: Conformance}", "title: Conformance, titlepage: false}").Replace(string(config))
 			mustIllustrated(t, os.WriteFile(configPath, []byte(yaml), 0600))
-			mustIllustrated(t, os.WriteFile(filepath.Join(chapters, "chapter.md"), []byte(chapter.String()), 0600))
+			markdown := chapter.String()
+			sharedPage := tc.name == "depth3" || tc.name == "unnumbered-toc"
+			if sharedPage {
+				markdown += "\n# SharedHeading\n\nBodyShared.\n"
+			}
+			mustIllustrated(t, os.WriteFile(filepath.Join(chapters, "chapter.md"), []byte(markdown), 0600))
 			out := runIllustratedTool(t, work, binary, "-config", configPath, "-workspace", work, "-publish-dir", publish,
 				"-pandoc", tools["pandoc"], "-xelatex", tools["xelatex"])
 			if want := "published: report-recorded.pdf and report-recorded.md\n"; string(out) != want {
@@ -120,9 +127,73 @@ func TestPDFNavigation(t *testing.T) {
 				}
 				checkNavigationLink(t, links[1][label], label, bodyPage)
 			}
+			if sharedPage {
+				prefix := ""
+				if tc.numbered {
+					prefix = `2\s+`
+				}
+				if got := checkNavigationBody(t, pages, "BodyShared.", prefix+"SharedHeading"); got != lastPage {
+					t.Fatalf("SharedHeading is on page %d, want Interlude's page %d", got, lastPage)
+				}
+				swift, err := exec.LookPath("swift")
+				mustIllustrated(t, err)
+				t.Logf("%s", runIllustratedTool(t, base, swift, "-module-cache-path", filepath.Join(root, "swift-cache"),
+					probe, pdf, fmt.Sprint(lastPage), fmt.Sprint(tc.numbered)))
+			}
 		})
 	}
 }
+
+// PDFKit resolves the actual GoTo action under the printed text, including
+// named destinations, in the same bottom-left coordinates as the heading.
+const navigationHitProbe = `
+import PDFKit
+
+let args = CommandLine.arguments
+let physicalPage = Int(args[2])!
+let document = PDFDocument(url: URL(fileURLWithPath: args[1]))!
+let contents = document.page(at: 0)!
+let body = document.page(at: physicalPage - 1)!
+let text = contents.string!
+var failures = 0
+var previousHeadingY = CGFloat.infinity
+
+for (title, number) in [("LevelInterlude", ""), ("SharedHeading", args[3] == "true" ? "2" : "")] {
+    let prefix = number.isEmpty ? "" : "(\(number))[ \t]+"
+    let row = try! NSRegularExpression(pattern: "(?m)^[ \t]*\(prefix)(\(title))[ .\t]+(\(physicalPage))[ \t]*$")
+    let full = NSRange(text.startIndex..., in: text)
+    let headingRange = (body.string! as NSString).range(of: title)
+    guard let match = row.firstMatch(in: text, range: full),
+          headingRange.location != NSNotFound, let heading = body.selection(for: headingRange) else {
+        print("Could not locate contents row and heading for \(title) on page \(physicalPage):\n\(text)")
+        exit(1)
+    }
+    let headingY = heading.bounds(for: body).maxY
+    // Non-overlapping target windows make a same-page link to the wrong heading fail.
+    let tolerance: CGFloat = 12
+    if previousHeadingY - headingY <= 2 * tolerance {
+        print("Heading positions are not distinct: \(previousHeadingY), \(headingY)")
+        exit(1)
+    }
+    previousHeadingY = headingY
+    let parts = number.isEmpty ? ["title", "page number"] : ["section number", "title", "page number"]
+    for (index, part) in parts.enumerated() {
+        let bounds = contents.selection(for: match.range(at: index + 1))!.bounds(for: contents)
+        for x in [bounds.minX + 1, bounds.midX, bounds.maxX - 1] {
+            let annotation = contents.annotation(at: CGPoint(x: x, y: bounds.midY))
+            let target = annotation?.destination ?? (annotation?.action as? PDFActionGoTo)?.destination
+            guard let target, let page = target.page, document.index(for: page) + 1 == physicalPage,
+                  abs(target.point.y - headingY) <= tolerance else {
+                print("\(title) \(part) at (\(x), \(bounds.midY)): expected page \(physicalPage) near heading Y=\(headingY); got \(String(describing: target))")
+                failures += 1
+                continue
+            }
+            print("\(title) \(part) at (\(x), \(bounds.midY)): page \(physicalPage) Y=\(target.point.y), heading Y=\(headingY)")
+        }
+    }
+}
+exit(failures == 0 ? 0 : 1)
+`
 
 func checkNavigationBody(t *testing.T, pages []string, marker, heading string) int {
 	t.Helper()
