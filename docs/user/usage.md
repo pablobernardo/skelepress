@@ -201,12 +201,14 @@ supported. Covers and chapter illustrations share the same image limits: 20 MiB
 and 24 megapixels per image, 128 distinct paths, 128 MiB and 96 megapixels total.
 
 Export at the A4 ratio (210:297), for example 2100 × 2970 pixels. The image may
-round by up to half a pixel per dimension, with at most 0.10 mm left uncovered
-on the fitted sheet. A ratio error names the affected key, reports its pixel
-dimensions and suggests an exact size. Covers are centered without stretching
-or cropping. They occupy the first and/or last physical page, without folios.
-They do not change interior numbering or require the typeset title page. An
-invalid cover prevents publication of both the PDF and its merged Markdown.
+round by up to half a pixel per dimension, provided fitting it inside the sheet
+would leave at most 0.10 mm uncovered. A ratio error names the affected key,
+reports its pixel dimensions and suggests an exact size. Covers are centered
+and scaled proportionally just past the page edges to prevent white slivers,
+clipping a fraction of a source pixel per edge without stretching the image.
+They occupy the first and/or last physical page, without folios. They do not
+change interior numbering or require the typeset title page. An invalid cover
+prevents publication of both the PDF and its merged Markdown.
 
 `filters.emoji.include_ballot_icons` — Markdown task checkboxes:
 

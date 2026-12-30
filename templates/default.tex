@@ -358,23 +358,32 @@ $endif$
 $-- native-cover: $if(skelepress-front-cover)$\def\SkeleUseCover{}$endif$
 $-- native-cover: $if(skelepress-back-cover)$\def\SkeleUseCover{}$endif$
 \ifdefined\SkeleUseCover
-% The qualified operands are a private filename and the raster dimensions.
-% Set both lengths from pixels, not the image's possibly unequal DPI tags.
+% Match xdvipdfmx's two-decimal MediaBox without changing the paper size.
+\ExplSyntaxOn
+\newcommand{\SkeleCoverPageDim}[1]{\fp_eval:n{round(\dim_to_decimal_in_bp:n{#1},2)}bp}
+\ExplSyntaxOff
+% The qualified operands are a generated image-N leaf and raster dimensions.
 \newcommand{\SkeleCover}[3]{%
   \clearpage
   \begingroup
   \hypersetup{pageanchor=false}%
-  \dimen0=\dimexpr\paperheight*#2/#3\relax
-  \dimen2=\paperheight
-  \ifdim\dimen0>\paperwidth
-    \dimen0=\paperwidth
-    \dimen2=\dimexpr\paperwidth*#3/#2\relax
+  \dimen4=\SkeleCoverPageDim{\paperwidth}\relax
+  \dimen6=\SkeleCoverPageDim{\paperheight}\relax
+  % Cover the box with 0.004 bp per edge before rounding the placement.
+  \dimen0=\dimexpr\dimen4+0.008bp\relax
+  \dimen2=\dimexpr\dimen6+0.008bp\relax
+  \dimen8=\dimexpr\dimen2*#2/#3\relax
+  \ifdim\dimen8<\dimen0
+    \dimen2=\dimexpr\dimen0*#3/#2\relax
+  \else
+    \dimen0=\dimen8
   \fi
-  \edef\SkeleCoverSize{width=\the\dimen0,height=\the\dimen2,keepaspectratio=false}%
+  \edef\SkeleCoverSize{width \the\dimexpr\dimen0\relax\space height \the\dimen2}%
+  \edef\SkeleCoverLeft{\the\dimexpr(\dimen4-\dimen0)/2\relax}%
+  \edef\SkeleCoverBottom{\the\dimexpr(0pt-\dimen6-\dimen2)/2\relax}%
+  % Explicit physical dimensions bypass XeTeXpicfile's rounded DPI-based scale.
   \AddToHookNext{shipout/background}{%
-    \put(.5\paperwidth,-.5\paperheight){%
-      \makebox[0pt]{\raisebox{-.5\height}{%
-        \expandafter\includegraphics\expandafter[\SkeleCoverSize]{#1}}}}}%
+    \put(\SkeleCoverLeft,\SkeleCoverBottom){\special{pdf:image \SkeleCoverSize\space (#1)}}}%
   \thispagestyle{empty}\null\clearpage
   \endgroup
 }
