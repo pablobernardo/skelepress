@@ -178,7 +178,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "size": { "type": "string", "enum": ["a4", "a5", "6x9"] }
+        "size": { "type": "string", "enum": ["a4", "a5", "6x9"] },
+        "margins": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["top", "bottom", "inner", "outer"],
+          "properties": {
+            "top": { "type": "number", "minimum": 16 },
+            "bottom": { "type": "number", "minimum": 16 },
+            "inner": { "type": "number", "minimum": 10 },
+            "outer": { "type": "number", "minimum": 10 }
+          }
+        }
       }
     },
     "compat": {

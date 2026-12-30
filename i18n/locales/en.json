@@ -193,6 +193,8 @@
   ,"validate.error.not_empty": "'{label}' cannot be empty"
   ,"validate.error.integer_type": "'{label}' must be of type integer"
   ,"validate.error.minimum": "'{label}' must be >= {minimum}"
+  ,"validate.native.error.margin_precision": "'{label}' must be a whole number or an exact tenth of a millimeter"
+  ,"validate.native.error.margin_body": "'page.margins' must leave a body at least 106 mm wide and 140 mm high"
   ,"validate.error.boolean_type": "'{label}' must be of type boolean"
   ,"template.error.unknown_name": "Unknown template name '{name}'; use a path or one of: {allowed}"
   ,"top_level_division.error.invalid_value": "Invalid 'pandoc.top_level_division' value: {value}. Supported values: {supported}"

@@ -193,6 +193,8 @@
   "validate.error.not_empty": "'{label}' mag niet leeg zijn",
   "validate.error.integer_type": "'{label}' moet van type integer zijn",
   "validate.error.minimum": "'{label}' moet >= {minimum} zijn",
+  "validate.native.error.margin_precision": "'{label}' moet een geheel getal of een exact veelvoud van een tiende millimeter zijn",
+  "validate.native.error.margin_body": "'page.margins' moet een tekstgebied van minimaal 106 mm breed en 140 mm hoog overlaten",
   "validate.error.boolean_type": "'{label}' moet van type boolean zijn",
   "template.error.unknown_name": "Onbekende template-naam '{name}'; gebruik een pad of een van: {allowed}",
   "top_level_division.error.invalid_value": "Ongeldige 'pandoc.top_level_division'-waarde: {value}. Ondersteunde waarden: {supported}",

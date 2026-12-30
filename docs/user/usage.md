@@ -189,13 +189,17 @@ output:
 ```yaml
 page:
   size: a5
+  margins: {top: 18, bottom: 22, inner: 20, outer: 16}
 ```
 
 Choose `a4` (210 × 297 mm, the default), `a5` (148 × 210 mm), or `6x9`
-(152.4 × 228.6 mm). This sets the physical size of every page in the native
-PDF, including covers. Interior pages keep one-sided 20 mm margins. The legacy
-renderer, including its book templates and EPUB/HTML formats, does not apply
-this setting.
+(152.4 × 228.6 mm). This sets the physical size of every page, including covers.
+Omit `margins` or set all four to 20 mm to keep the default layout. Otherwise
+supply all four as numbers in millimeters, in whole or exact tenths. Inner is
+left and outer is right on every page. Top and bottom must each be at least
+16 mm, and inner and outer at least 10 mm. The text area must be at least
+106 mm wide and 140 mm high, excluding running heads and feet. Margins do not
+resize the covers. Legacy rendering does not apply either setting.
 
 **Native Go PDF covers (macOS ARM64).** Set either or both image paths under
 `document.metadata`:

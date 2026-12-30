@@ -193,6 +193,8 @@
   ,"validate.error.not_empty": "'{label}' no puede estar vacío"
   ,"validate.error.integer_type": "'{label}' debe ser de tipo integer"
   ,"validate.error.minimum": "'{label}' debe ser >= {minimum}"
+  ,"validate.native.error.margin_precision": "'{label}' debe ser un número entero o un múltiplo exacto de una décima de milímetro"
+  ,"validate.native.error.margin_body": "'page.margins' debe dejar un área de texto de al menos 106 mm de ancho y 140 mm de alto"
   ,"validate.error.boolean_type": "'{label}' debe ser de tipo boolean"
   ,"template.error.unknown_name": "Nombre de plantilla desconocido '{name}'; usa una ruta o uno de: {allowed}"
   ,"top_level_division.error.invalid_value": "Valor de 'pandoc.top_level_division' no válido: {value}. Valores admitidos: {supported}"

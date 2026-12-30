@@ -54,9 +54,12 @@ unavailable forms. See [D1–D6](breaking-change-register.md#first-publication).
 
 Configuration v1 adds the optional, closed `page.size` setting. Omission or
 `a4` retains the A4 layout; `a5` and `6x9` select the physical sheet for
-all pages of native public PDFs, including cover art. Margins and publication
-identity are unchanged. The shared legacy validator accepts the field, but
-legacy rendering keeps each template's existing geometry.
+all pages of native public PDFs, including cover art. Optional `page.margins`
+sets the one-sided body box in exact tenths of a millimeter; absent or all
+20 mm keeps the existing layout. Sheet size, cover placement and publication
+identity are independent of margins. The shared legacy validator checks the
+schema shape, number types and minima; native validation also checks precision
+and minimum body dimensions. Legacy rendering keeps each template's geometry.
 
 Commit the verified PDF, merged Markdown, and `.skelepress` marker together
 or publish nothing. The private marker is compact JSON with one trailing LF:

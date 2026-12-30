@@ -73,6 +73,7 @@ main() {
   run_ci_candidate_acceptance_test
   run_ci_security_thresholds_test
   run_validate_config_tests
+  run_validate_margin_numbers_test
   run_validate_yaml_loader_no_parser_test
   run_validate_metadata_file_test
   run_schema_keyword_support_test

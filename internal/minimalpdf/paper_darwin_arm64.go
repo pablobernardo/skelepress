@@ -2,32 +2,28 @@
 
 package minimalpdf
 
-import "strconv"
+import (
+	"fmt"
+	"strconv"
 
-// Physical dimensions are exact integer tenths of a millimeter.
+	"github.com/pablobernardo/skelepress/internal/config"
+)
+
 type paperSize struct {
-	name          string
-	width, height int64
+	config.PaperSize
+	margins config.Margins
 }
 
-func projectPaper(size string) (paperSize, bool) {
-	switch size {
-	case "", "a4":
-		return paperSize{"A4", 2100, 2970}, true
-	case "a5":
-		return paperSize{"A5", 1480, 2100}, true
-	case "6x9":
-		return paperSize{"6x9", 1524, 2286}, true
-	default:
-		return paperSize{}, false
+func (s paperSize) geometryArgs() []string {
+	var args []string
+	if s.Name != "" && s.Name != "A4" {
+		args = append(args, "-V", "skelepress-page-geometry=paperwidth="+paperMM(s.Width)+"mm,paperheight="+paperMM(s.Height)+"mm")
 	}
-}
-
-func (s paperSize) geometry() string {
-	if s.name == "" || s.name == "A4" {
-		return "" // Keep the original a4paper template path.
+	if m := s.margins; m != (config.Margins{}) {
+		args = append(args, "-V", fmt.Sprintf("skelepress-body-margins=top=%smm,bottom=%smm,left=%smm,right=%smm",
+			paperMM(m.Top), paperMM(m.Bottom), paperMM(m.Inner), paperMM(m.Outer)))
 	}
-	return "skelepress-page-geometry=paperwidth=" + paperMM(s.width) + "mm,paperheight=" + paperMM(s.height) + "mm"
+	return args
 }
 
 func paperMM(tenths int64) string {

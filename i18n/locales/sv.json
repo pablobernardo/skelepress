@@ -193,6 +193,8 @@
   "validate.error.not_empty": "'{label}' får inte vara tomt",
   "validate.error.integer_type": "'{label}' måste vara av typen integer",
   "validate.error.minimum": "'{label}' måste vara >= {minimum}",
+  "validate.native.error.margin_precision": "'{label}' måste vara ett heltal eller en exakt multipel av en tiondels millimeter",
+  "validate.native.error.margin_body": "'page.margins' måste lämna en textyta som är minst 106 mm bred och 140 mm hög",
   "validate.error.boolean_type": "'{label}' måste vara av typen boolean",
   "template.error.unknown_name": "Okänt mallnamn '{name}'; använd en sökväg eller en av: {allowed}",
   "top_level_division.error.invalid_value": "Ogiltigt 'pandoc.top_level_division'-värde: {value}. Stödda värden: {supported}",

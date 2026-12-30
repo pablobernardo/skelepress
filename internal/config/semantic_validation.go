@@ -13,6 +13,15 @@ func validateSemanticConfig(value any, public ...*ValidationMessage) error {
 	}
 
 	root := value.(map[string]any)
+	page, _ := root["page"].(map[string]any)
+	size, _ := page["size"].(string)
+	sheet, _ := SheetSize(size) // The schema admits exactly the supported sheets.
+	if _, msg := ParsePageMargins(page, sheet); msg.Key != "" {
+		if len(public) != 0 {
+			*public[0] = msg
+		}
+		return &schemaDiagnostic{Category: "page_margins", InstancePath: "/*/*"}
+	}
 	base := root["project"].(map[string]any)["base_dir"].(string)
 	if stripLegacyWhitespace(base) == "" {
 		return &schemaDiagnostic{Category: "blank_project_base", InstancePath: "/*/*"}

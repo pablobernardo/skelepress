@@ -83,6 +83,32 @@ run_validate_config_tests() {
   rm -f "$out_extra_filter_path"
 }
 
+run_validate_margin_numbers_test() {
+  if SKELEPRESS_LANG=en PYTHONDONTWRITEBYTECODE=1 "$REAL_PYTHON3" - "$CLI" "$ROOT_DIR/tests/conformance/cases/minimal.yaml" <<'PY'
+import pathlib, subprocess, sys, tempfile
+
+with tempfile.TemporaryDirectory() as work:
+    project = pathlib.Path(work)
+    (project / "chapters").mkdir()
+    selected = project / "config.yaml"
+    base = pathlib.Path(sys.argv[2]).read_text()
+    for value, code, message in [("18", 0, "✅ Config valid"), ("18.4", 0, "✅ Config valid"),
+                                 ("true", 1, "❌ 'page.margins.top' must be of type number"),
+                                 ("'18'", 1, "❌ 'page.margins.top' must be of type number"),
+                                 ("15.9", 1, "❌ 'page.margins.top' must be >= 16")]:
+        data = base + f"page: {{margins: {{top: {value}, bottom: 22, inner: 20, outer: 16}}}}\n"
+        selected.write_text(data)
+        result = subprocess.run([sys.argv[1], "validate-config", "-c", str(selected)], cwd=work, capture_output=True, text=True)
+        assert (result.returncode, result.stdout, result.stderr) == (code, message + "\n", ""), result
+        assert selected.read_text() == data and sorted(p.name for p in project.iterdir()) == ["chapters", "config.yaml"]
+PY
+  then
+    pass "legacy validate-config checks the numeric margin schema"
+  else
+    fail "legacy validate-config numeric margin schema"
+  fi
+}
+
 run_validate_metadata_file_test() {
   local out code
   out="$(mktemp)"

@@ -131,11 +131,12 @@ func (p *projectPDF) admitConfig(v map[string]any) error {
 	metaFile, _ := pandoc["metadata_file"].(string)
 	page, _ := v["page"].(map[string]any)
 	size, _ := page["size"].(string)
-	paper, ok := projectPaper(size)
-	if !ok || (!p.publish && paper.name != "A4") {
+	sheet, ok := config.SheetSize(size)
+	margins, failure := config.ParsePageMargins(page, sheet)
+	if !ok || failure.Key != "" || (!p.publish && (sheet.Name != "A4" || margins != (config.Margins{}))) {
 		return errProjectProfile
 	}
-	p.paper = paper
+	p.paper = paperSize{sheet, margins}
 	base, chapters, out := project["base_dir"].(string), input["chapters_dir"].(string), output["dir"].(string)
 	if !localRelative(base) || !localRelative(chapters) {
 		return errProjectProfile

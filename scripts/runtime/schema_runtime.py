@@ -27,6 +27,7 @@ the contract `validate-config.py` has always exposed.
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -176,6 +177,8 @@ def check_type(value: Any, expected: str) -> bool:
         return isinstance(value, str)
     if expected == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return type(value) is int or (type(value) is float and math.isfinite(value))
     if expected == "boolean":
         return isinstance(value, bool)
     return True
@@ -288,6 +291,11 @@ def _validate(data: Any, schema: dict[str, Any], path: list[str]) -> None:
             raise SchemaError(t("validate.error.integer_type", "'{label}' must be of type integer", label=label))
         minimum = schema.get("minimum")
         if isinstance(minimum, int) and data < minimum:
+            raise SchemaError(t("validate.error.minimum", "'{label}' must be >= {minimum}", label=label, minimum=minimum))
+
+    elif expected_type == "number":
+        minimum = schema.get("minimum")
+        if type(minimum) in (int, float) and data < minimum:
             raise SchemaError(t("validate.error.minimum", "'{label}' must be >= {minimum}", label=label, minimum=minimum))
 
     elif expected_type == "boolean":

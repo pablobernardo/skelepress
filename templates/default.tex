@@ -142,6 +142,9 @@ $-- native-cover: \usepackage[$skelepress-page-geometry$,margin=2cm]{geometry}
 $-- native-cover: $else$
 \usepackage[a4paper,margin=2cm]{geometry}
 $-- native-cover: $endif$
+$-- native-cover: $if(skelepress-body-margins)$
+$-- native-cover: \geometry{$skelepress-body-margins$,ignoreheadfoot}
+$-- native-cover: $endif$
 \usepackage{setspace}
 \setstretch{1.2}
 
