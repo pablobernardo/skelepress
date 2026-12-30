@@ -192,6 +192,8 @@
   "validate.error.not_empty": "'{label}' não pode estar vazio",
   "validate.error.integer_type": "'{label}' deve ser do tipo integer",
   "validate.error.minimum": "'{label}' deve ser >= {minimum}",
+  "validate.native.error.margin_precision": "'{label}' deve ser um número inteiro ou um múltiplo exato de um décimo de milímetro",
+  "validate.native.error.margin_body": "'page.margins' deve deixar uma área de texto com pelo menos 106 mm de largura e 140 mm de altura",
   "validate.error.boolean_type": "'{label}' deve ser do tipo boolean",
   "template.error.unknown_name": "Nome de modelo desconhecido: '{name}'. Use um caminho ou um destes nomes: {allowed}",
   "top_level_division.error.invalid_value": "Valor inválido em 'pandoc.top_level_division': {value}. Valores aceitos: {supported}",

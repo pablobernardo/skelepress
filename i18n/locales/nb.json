@@ -193,6 +193,8 @@
   "validate.error.not_empty": "'{label}' kan ikke være tom",
   "validate.error.integer_type": "'{label}' må være av typen integer",
   "validate.error.minimum": "'{label}' må være >= {minimum}",
+  "validate.native.error.margin_precision": "'{label}' må være et helt tall eller et nøyaktig multiplum av en tidels millimeter",
+  "validate.native.error.margin_body": "'page.margins' må gi et tekstområde som er minst 106 mm bredt og 140 mm høyt",
   "validate.error.boolean_type": "'{label}' må være av typen boolean",
   "template.error.unknown_name": "Ukjent malnavn '{name}'; bruk en sti eller en av: {allowed}",
   "top_level_division.error.invalid_value": "Ugyldig 'pandoc.top_level_division'-verdi: {value}. Støttede verdier: {supported}",

@@ -133,7 +133,7 @@ func TestLegacyCoverMetadata(t *testing.T) {
 	if !bytes.Contains(want, []byte(`\includegraphics[width=\paperwidth,height=\paperheight,keepaspectratio]{legacy.png}`)) {
 		t.Fatal("legacy cover-image not rendered")
 	}
-	for _, key := range []string{"skelepress-front-cover", "skelepress-back-cover", "skelepress-page-geometry"} {
+	for _, key := range []string{"skelepress-front-cover", "skelepress-back-cover", "skelepress-page-geometry", "skelepress-body-margins"} {
 		t.Run(key, func(t *testing.T) {
 			for _, flag := range []string{"-M", "-V"} {
 				got := coverInspect(t, "pandoc", append(args, flag, key+"=paperwidth=148mm,paperheight=210mm")...)
@@ -266,6 +266,7 @@ func TestNativePageSizeCoverRejections(t *testing.T) {
 		{"6x9 rounding", "6x9", "cover-image", "cover-image is 1523 × 2286 px; expected 152.4:228.6 (6x9). Resize or export at 1522 × 2283 px.", 1523, 2286},
 		{"6x9 with A4 art", "6x9", "back-cover-image", "back-cover-image is 210 × 297 px; expected 152.4:228.6 (6x9). Resize or export at 198 × 297 px.", 210, 297},
 		{"configuration metadata collision", "a5", "skelepress-page-geometry", "", 74, 105},
+		{"margin metadata collision", "a5", "skelepress-body-margins", "", 74, 105},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			project, data := renderFixture(t)
@@ -287,7 +288,7 @@ func TestNativePageSizeCoverRejections(t *testing.T) {
 }
 
 func TestNativeRenderCoverGeometry(t *testing.T) {
-	for _, tool := range []string{"pandoc", "xelatex", "pdfinfo", "pdftoppm"} {
+	for _, tool := range []string{"pandoc", "xelatex", "pdfinfo", "pdftoppm", "pdfseparate"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("requires %s: %v", tool, err)
 		}
@@ -355,7 +356,7 @@ func TestNativeRenderCoverGeometry(t *testing.T) {
 				if tc.size == "a5" || tc.size == "6x9" {
 					minClipBP = 0
 				}
-				checkCoverMatrix(t, pdf, tc.w, tc.h, box[0], box[1], minClipBP)
+				checkCoverMatrix(t, pdf, page, tc.w, tc.h, box[0], box[1], minClipBP)
 				checkCoverPage(t, pdf, page, "", !tc.back)
 			}
 			checkPageBoxes(t, pdf, pages, box[0], box[1])
@@ -391,26 +392,38 @@ func checkPageBoxes(t *testing.T, pdf string, pages int, pageW, pageH float64) {
 // not a DPI estimate or a raster where sub-pixel gaps can disappear.
 var coverMatrix = regexp.MustCompile(`\bq 1 0 0 1 ([-\d.]+) ([-\d.]+) cm .*?\bq ([-\d.]+) 0 0 ([-\d.]+) ([-\d.]+) ([-\d.]+) cm /Im\d+ Do\b`)
 
-func checkCoverMatrix(t *testing.T, pdf string, pixelsW, pixelsH int, pageW, pageH, minClipBP float64) {
+func checkCoverMatrix(t *testing.T, pdf string, page, pixelsW, pixelsH int, pageW, pageH, minClipBP float64) {
 	t.Helper()
-	data, err := os.ReadFile(pdf)
+	// Poppler separates the page and expands its object dictionaries, but can
+	// carry unused content streams. Follow the selected page's own reference.
+	leaf, number := filepath.Join(t.TempDir(), "page-%d.pdf"), strconv.Itoa(page)
+	coverInspect(t, "pdfseparate", "-f", number, "-l", number, pdf, leaf)
+	data, err := os.ReadFile(fmt.Sprintf(leaf, page))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// This controlled fixture has one image, no forms or other illustrations.
-	// Scan the small page streams only; do not inflate entire image streams.
-	var matches [][][]byte
-	for _, stream := range bytes.Split(data, []byte("stream\n"))[1:] {
-		r, err := zlib.NewReader(bytes.NewReader(stream))
-		if err != nil {
-			continue
-		}
-		body, err := io.ReadAll(io.LimitReader(r, 1024))
-		r.Close()
-		if err == nil {
-			matches = append(matches, coverMatrix.FindAllSubmatch(body, -1)...)
-		}
+	kid := regexp.MustCompile(`/Kids\s*\[\s*(\d+) 0 R\s*\]`).FindSubmatch(data)
+	if len(kid) != 2 {
+		t.Fatal("missing separated page reference")
 	}
+	contents := regexp.MustCompile(`\n` + string(kid[1]) + ` 0 obj\s+<<[^\r\n]*?/Contents\s*\[\s*(\d+) 0 R`).FindSubmatch(data)
+	if len(contents) != 2 {
+		t.Fatal("missing separated page contents")
+	}
+	stream := regexp.MustCompile(`(?s)\n` + string(contents[1]) + ` 0 obj\b.*?stream\r?\n`).FindIndex(data)
+	if stream == nil {
+		t.Fatal("missing page stream")
+	}
+	r, err := zlib.NewReader(bytes.NewReader(data[stream[1]:]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	body, err := io.ReadAll(io.LimitReader(r, 1024))
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := coverMatrix.FindAllSubmatch(body, -1)
 	if len(matches) != 1 {
 		t.Fatalf("expected exactly one cover image matrix, got %d", len(matches))
 	}

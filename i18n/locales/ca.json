@@ -193,6 +193,8 @@
   "validate.error.not_empty": "'{label}' no pot estar buit",
   "validate.error.integer_type": "'{label}' ha de ser de tipus integer",
   "validate.error.minimum": "'{label}' ha de ser >= {minimum}",
+  "validate.native.error.margin_precision": "'{label}' ha de ser un nombre enter o un múltiple exacte d’una dècima de mil·límetre",
+  "validate.native.error.margin_body": "'page.margins' ha de deixar un cos d’almenys 106 mm d’amplada i 140 mm d’alçada",
   "validate.error.boolean_type": "'{label}' ha de ser de tipus boolean",
   "template.error.unknown_name": "Nom de plantilla desconegut '{name}'; utilitzeu un camí o un de: {allowed}",
   "top_level_division.error.invalid_value": "Valor 'pandoc.top_level_division' invàlid: {value}. Valors admesos: {supported}",
