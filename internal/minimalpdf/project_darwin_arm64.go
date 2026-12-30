@@ -39,6 +39,7 @@ type projectPDF struct {
 	base, chapters, output string
 	publish                bool
 	binding                [sha256.Size]byte
+	covers                 [2]string
 }
 
 func physicalAbsolute(path string) bool {
@@ -67,24 +68,31 @@ func (p *projectPDF) load(ctx context.Context, toolkit string) (renderplan.PDFIn
 		return renderplan.PDFInputs{}, nil, invalidSelectedPath()
 	}
 	var rejected error
-	plan, err := renderplan.LoadPDF(p.selected, toolkit, time.Now(), renderplan.PDFConstraints{
-		DirectoryEntries: maxDiscoveryEntries,
-		CheckConfig: func(value map[string]any) config.ValidationMessage {
-			rejected = ctx.Err()
-			if rejected == nil {
-				rejected = p.admitConfig(value)
-			}
-			if rejected != nil {
-				return config.ValidationMessage{Key: "pdf_unsupported_qualification_profile"}
-			}
-			return config.ValidationMessage{}
-		},
-	})
-	if err != nil {
+	input, failure := config.LoadForPlanning(p.selected, func(value map[string]any) config.ValidationMessage {
+		rejected = ctx.Err()
 		if rejected == nil {
-			rejected = publicPlanError(err)
+			rejected = p.admitConfig(value)
 		}
+		if rejected != nil {
+			return config.ValidationMessage{Key: "pdf_unsupported_qualification_profile"}
+		}
+		return config.ValidationMessage{}
+	})
+	if rejected != nil {
 		return renderplan.PDFInputs{}, nil, rejected
+	}
+	if failure.Key != "" {
+		return renderplan.PDFInputs{}, nil, publicPlanError(&failure)
+	}
+	if p.publish {
+		// Cover paths never become generic Pandoc metadata. The executor
+		// supplies template variables only after staging admitted images.
+		delete(input.Value["document"].(map[string]any), "metadata")
+		input.MetadataKeys = nil
+	}
+	plan, err := renderplan.ProjectPDFInputs(input, toolkit, time.Now(), maxDiscoveryEntries)
+	if err != nil {
+		return renderplan.PDFInputs{}, nil, publicPlanError(err)
 	}
 	if len(plan.Chapters) > maxProjectChapters {
 		return renderplan.PDFInputs{}, nil, errProjectProfile
@@ -133,7 +141,17 @@ func (p *projectPDF) admitConfig(v map[string]any) error {
 		failure := config.InvalidChaptersDir()
 		return errors.Join(ErrConfig, &failure)
 	}
-	if len(metadata) != 0 || output["html"] != nil || len(formats) != 0 && !slices.Equal(formats, []any{"pdf"}) ||
+	for key, path := range metadata {
+		side := slices.Index(coverKeys[:], key)
+		if !p.publish || side < 0 {
+			return errProjectProfile
+		}
+		p.covers[side] = path.(string)
+		if p.covers[side] == "" {
+			return ErrResources
+		}
+	}
+	if output["html"] != nil || len(formats) != 0 && !slices.Equal(formats, []any{"pdf"}) ||
 		output["keep_merged_markdown"] != true || pandoc["pdf_engine"] != "xelatex" || pandoc["template"] != nil || metaFile != "" ||
 		filters["emoji"].(map[string]any)["enabled"] != false || filters["mermaid"].(map[string]any)["enabled"] != false || len(filters["extra_lua_filters"].([]any)) != 0 ||
 		runtime["strict"] != false || len(runtime["required_commands"].([]any)) != 0 || compat["legacy_clearpage_between_h1"] == true || compat["clearpage_between_heading_level"] != nil {
@@ -193,9 +211,10 @@ func qualifiedProjectOutput(base, relative string) bool {
 }
 
 type plannedPandoc struct {
-	args, probe    []string
-	stem, chapters string
-	binding        [sha256.Size]byte
+	args, probe          []string
+	stem, chapters, base string
+	binding              [sha256.Size]byte
+	covers               [2]string
 }
 
 // Interpret the admitted plan by role: a Markdown input, a PDF output, the
@@ -278,7 +297,7 @@ func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit string, j job) (p
 		render.probe = append(render.probe, "--lua-filter="+filepath.Join(actualToolkit, "filters", filepath.Base(filter)))
 	}
 	render.args = append(render.args, render.probe...)
-	render.stem, render.chapters, render.binding = stem, p.chapters, p.binding
+	render.stem, render.chapters, render.base, render.binding, render.covers = stem, p.chapters, p.base, p.binding, p.covers
 	return render, nil
 }
 

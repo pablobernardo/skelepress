@@ -355,8 +355,37 @@ $else$
 \setcounter{secnumdepth}{-1}
 $endif$
 
+$-- native-cover: $if(skelepress-front-cover)$\def\SkeleUseCover{}$endif$
+$-- native-cover: $if(skelepress-back-cover)$\def\SkeleUseCover{}$endif$
+\ifdefined\SkeleUseCover
+% The qualified operands are a private filename and the raster dimensions.
+% Set both lengths from pixels, not the image's possibly unequal DPI tags.
+\newcommand{\SkeleCover}[3]{%
+  \clearpage
+  \begingroup
+  \hypersetup{pageanchor=false}%
+  \dimen0=\dimexpr\paperheight*#2/#3\relax
+  \dimen2=\paperheight
+  \ifdim\dimen0>\paperwidth
+    \dimen0=\paperwidth
+    \dimen2=\dimexpr\paperwidth*#3/#2\relax
+  \fi
+  \edef\SkeleCoverSize{width=\the\dimen0,height=\the\dimen2,keepaspectratio=false}%
+  \AddToHookNext{shipout/background}{%
+    \put(.5\paperwidth,-.5\paperheight){%
+      \makebox[0pt]{\raisebox{-.5\height}{%
+        \expandafter\includegraphics\expandafter[\SkeleCoverSize]{#1}}}}}%
+  \thispagestyle{empty}\null\clearpage
+  \endgroup
+}
+\fi
+
 \begin{document}
 
+$-- native-cover: $if(skelepress-front-cover)$
+$-- native-cover: \SkeleCover$skelepress-front-cover$
+$-- native-cover: \setcounter{page}{1}
+$-- native-cover: $else$
 $if(cover-image)$
 % ---- Image cover page ----
 % A declared cover image is not a title page: it precedes the typographic
@@ -368,6 +397,7 @@ $if(cover-image)$
 \noindent\includegraphics[width=\paperwidth,height=\paperheight,keepaspectratio]{$cover-image$}
 \restoregeometry
 $endif$
+$-- native-cover: $endif$
 
 $if(titlepage)$
     \doTitlePage
@@ -384,4 +414,5 @@ $endif$
 
 $body$
 
+$-- native-cover: $if(skelepress-back-cover)$\SkeleCover$skelepress-back-cover$$endif$
 \end{document}

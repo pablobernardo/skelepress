@@ -37,6 +37,7 @@ func TestProjectQualification(t *testing.T) {
 		{"managed", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
 		{"embedded relative", "published: thinking-first.pdf and thinking-first.md\n", "", "2,3,10", 0, 4},
 		{"embedded config traversal", "", rejection, "", 1, 0},
+		{"embedded public-only covers", "", rejection, "", 1, 0},
 		{"embedded publication normalization", "", publicationRejection, "", 1, 0},
 		{"embedded publication symlink", "", publicationRejection, "", 1, 0},
 		{"external relative config", "", rejection, "", 1, 0},
@@ -190,6 +191,8 @@ func TestProjectQualification(t *testing.T) {
 				body = strings.Replace(body, "order: natural", "order: alphabetical", 1)
 			case "unsupported", "auto unsupported config":
 				body = strings.Replace(body, "metadata_file: ''", "metadata_file: '../outside'", 1)
+			case "embedded public-only covers":
+				body = strings.Replace(body, "language: es}", "language: es, metadata: {cover-image: front.png, back-cover-image: back.jpg}}", 1)
 			case "resource":
 				body = strings.Replace(body, "resource_path: [text]", "resource_path: ['../outside']", 1)
 			case "traversal":

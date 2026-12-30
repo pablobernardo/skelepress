@@ -41,7 +41,7 @@ var (
 
 // Keep the M2 path when the normalized source has no Markdown image
 // introducer. Otherwise only Pandoc decides whether it denotes an image.
-func (j job) prepareProjectInput(ctx context.Context, spec processrunner.Spec, chapters string, markdown []byte) (string, bool, error) {
+func (j job) prepareProjectInput(ctx context.Context, spec processrunner.Spec, chapters string, markdown []byte, images *projectImages) (string, bool, error) {
 	if !bytes.Contains(markdown, []byte("![")) {
 		return "", true, nil
 	}
@@ -77,11 +77,7 @@ func (j job) prepareProjectInput(ctx context.Context, spec processrunner.Spec, c
 	if json.Unmarshal(data, &doc) != nil || len(doc.Version) == 0 || doc.Meta == nil || len(doc.Meta) != 0 || doc.Blocks == nil {
 		return "", true, errProjectProfile
 	}
-	images := projectImages{
-		chapters: chapters, scratch: scratch, files: make(map[string]string),
-		bytesLeft: maxTotalImageBytes, pixelsLeft: maxTotalPixels,
-	}
-	if err := images.rewrite(ctx, doc.Blocks); err != nil {
+	if err := images.rewrite(ctx, chapters, doc.Blocks); err != nil {
 		return "", true, err
 	}
 	data, err = json.Marshal(doc)
@@ -96,21 +92,26 @@ func (j job) prepareProjectInput(ctx context.Context, spec processrunner.Spec, c
 }
 
 type projectImages struct {
-	chapters, scratch     string
-	files                 map[string]string
+	scratch               string
+	files                 map[string]projectImage
 	bytesLeft, pixelsLeft int64
+}
+
+type projectImage struct {
+	name          string
+	width, height int64
 }
 
 // Pandoc supplies the typed AST; traverse all blocks and inlines, including
 // nested captions, to catch both direct and resolved reference images.
-func (p *projectImages) rewrite(ctx context.Context, value any) error {
+func (p *projectImages) rewrite(ctx context.Context, chapters string, value any) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	switch node := value.(type) {
 	case []any:
 		for _, child := range node {
-			if err := p.rewrite(ctx, child); err != nil {
+			if err := p.rewrite(ctx, chapters, child); err != nil {
 				return err
 			}
 		}
@@ -118,7 +119,7 @@ func (p *projectImages) rewrite(ctx context.Context, value any) error {
 		tag, _ := node["t"].(string)
 		switch tag {
 		case "Image":
-			if err := p.rewriteImage(ctx, node["c"]); err != nil {
+			if err := p.rewriteImage(ctx, chapters, node["c"]); err != nil {
 				return err
 			}
 		case "RawInline", "RawBlock", "Math":
@@ -126,7 +127,7 @@ func (p *projectImages) rewrite(ctx context.Context, value any) error {
 			return errProjectProfile
 		}
 		for _, child := range node {
-			if err := p.rewrite(ctx, child); err != nil {
+			if err := p.rewrite(ctx, chapters, child); err != nil {
 				return err
 			}
 		}
@@ -134,7 +135,7 @@ func (p *projectImages) rewrite(ctx context.Context, value any) error {
 	return nil
 }
 
-func (p *projectImages) rewriteImage(ctx context.Context, content any) error {
+func (p *projectImages) rewriteImage(ctx context.Context, chapters string, content any) error {
 	parts, ok := content.([]any)
 	if !ok || len(parts) != 3 || !validImageAttributes(parts[0]) {
 		return errProjectProfile
@@ -148,14 +149,20 @@ func (p *projectImages) rewriteImage(ctx context.Context, content any) error {
 	if !nameOK || !titleOK {
 		return errProjectProfile
 	}
-	file, err := p.materialize(ctx, name)
+	// Pandoc URI-escapes image targets; decode exactly once. Configuration
+	// paths, by contrast, are literal local file names.
+	rel, err := url.PathUnescape(name)
+	if err != nil || strings.ContainsAny(name, "?#") {
+		return errProjectProfile
+	}
+	file, err := p.materialize(ctx, chapters, rel)
 	if err == nil {
 		attrs := parts[0].([]any)
 		if pairs := attrs[2].([]any); len(pairs) != 0 {
 			// Leave room for captions; the template preserves the aspect ratio.
 			attrs[2] = append(pairs, []any{"height", "75%"})
 		}
-		target[0] = file
+		target[0] = file.name
 	}
 	return err
 }
@@ -185,16 +192,13 @@ func validImageAttributes(value any) bool {
 	return err == nil && percent > 0 && percent <= 100
 }
 
-func (p *projectImages) materialize(ctx context.Context, target string) (string, error) {
-	// Pandoc URI-escapes source paths, including spaces. Decode exactly
-	// once, then apply the same clean relative path policy as chapters.
-	rel, err := url.PathUnescape(target)
-	if err != nil || strings.ContainsAny(target, "?#") || !utf8.ValidString(rel) ||
-		strings.IndexFunc(rel, unicode.IsControl) >= 0 || !localRelative(rel) {
-		return "", errProjectProfile
+func (p *projectImages) materialize(ctx context.Context, root, rel string) (projectImage, error) {
+	if !utf8.ValidString(rel) || strings.IndexFunc(rel, unicode.IsControl) >= 0 || !localRelative(rel) {
+		return projectImage{}, errProjectProfile
 	}
-	if name, ok := p.files[rel]; ok {
-		return name, nil
+	path := filepath.Join(root, rel)
+	if file, ok := p.files[path]; ok {
+		return file, nil
 	}
 	ext := strings.ToLower(filepath.Ext(rel))
 	format := "jpeg"
@@ -203,42 +207,41 @@ func (p *projectImages) materialize(ctx context.Context, target string) (string,
 		format = "png"
 	case ".jpg", ".jpeg":
 	default:
-		return "", errProjectProfile
+		return projectImage{}, errProjectProfile
 	}
-	path := filepath.Join(p.chapters, rel)
 	if len(p.files) >= maxProjectImages || !config.QualifiedDirectory(filepath.Dir(path)) {
-		return "", errProjectProfile
+		return projectImage{}, errProjectProfile
 	}
 	data, err := config.ReadBoundedQualifiedFile(ctx, path, min(p.bytesLeft, maxImageBytes))
 	if err != nil {
-		return "", err
+		return projectImage{}, err
 	}
-	pixels, err := validateImage(ctx, data, format, p.pixelsLeft)
+	w, h, err := validateImage(ctx, data, format, p.pixelsLeft)
 	if err != nil {
-		return "", err
+		return projectImage{}, err
 	}
-	name := fmt.Sprintf("image-%d%s", len(p.files)+1, ext)
-	if err := os.WriteFile(filepath.Join(p.scratch, name), data, 0600); err != nil {
-		return "", err
+	file := projectImage{fmt.Sprintf("image-%d%s", len(p.files)+1, ext), w, h}
+	if err := os.WriteFile(filepath.Join(p.scratch, file.name), data, 0600); err != nil {
+		return projectImage{}, err
 	}
-	p.files[rel] = name
+	p.files[path] = file
 	p.bytesLeft -= int64(len(data))
-	p.pixelsLeft -= pixels
-	return name, nil
+	p.pixelsLeft -= w * h
+	return file, nil
 }
 
-func validateImage(ctx context.Context, data []byte, expected string, remaining int64) (int64, error) {
+func validateImage(ctx context.Context, data []byte, expected string, remaining int64) (int64, int64, error) {
 	info, format, err := image.DecodeConfig(imageReader{ctx, bytes.NewReader(data)})
 	w, h := int64(info.Width), int64(info.Height)
 	if err != nil || format != expected || w <= 0 || h <= 0 || w > min(remaining, maxImagePixels)/h {
-		return 0, errProjectProfile
+		return 0, 0, errProjectProfile
 	}
 	// A header is not enough: decode each raster in turn without retaining
 	// decoded pixels while checking the next one.
 	if _, _, err := image.Decode(imageReader{ctx, bytes.NewReader(data)}); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	return w * h, ctx.Err()
+	return w, h, ctx.Err()
 }
 
 type imageReader struct {

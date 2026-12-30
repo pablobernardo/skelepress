@@ -23,6 +23,12 @@ type PDFInputs struct {
 	Argv     []string
 }
 
+// ProjectPDFInputs projects a previously validated planning input. The caller
+// can remove metadata it handles separately before handing it to the planner.
+func ProjectPDFInputs(input config.PlanningInput, toolkitRoot string, date time.Time, directoryLimit int) (PDFInputs, error) {
+	return pdfInputs(input.Value, input.MetadataKeys, input.SelectedPath, toolkitRoot, date, directoryLimit)
+}
+
 var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
 var babelLanguage = map[string]string{
