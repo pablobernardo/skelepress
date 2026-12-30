@@ -98,7 +98,7 @@
   "render.native.invalid": "No s'ha pogut carregar la configuració seleccionada. Comproveu que el fitxer es pugui llegir i executeu skelepress validate-config amb el mateix camí a -c.",
   "render.native.profile": "Configuració no admesa per a PDF natiu. Reviseu el perfil admès: PDF amb XeLaTeX, Markdown fusionat i cap plantilla personalitzada ni filtre addicional.",
   "render.native.tools": "Pandoc o XeLaTeX no està disponible. Instal·leu-los tots dos i feu servir camins absoluts a PATH fora dels directoris actual i del projecte.",
-  "render.native.cover_ratio": "{side} fa {actual} px; s'espera la proporció {ratio} (A4). Redimensioneu o exporteu la imatge a {recommended} px.",
+  "render.native.cover_ratio": "{side} fa {actual} px; s'espera la proporció {ratio} ({size}). Redimensioneu o exporteu la imatge a {recommended} px.",
   "render.native.resources": "No es poden utilitzar els recursos de la publicació. Comproveu que les imatges referenciades siguin fitxers PNG o JPEG locals i llegibles.",
   "render.native.parent": "Trieu per a output.dir un directori pare existent, privat i de la vostra propietat, amb permisos 0700 i sense enllaços simbòlics al camí.",
   "render.native.destination": "La destinació de sortida no ha d'existir. Indiqueu un camí nou a output.dir.",

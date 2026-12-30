@@ -40,6 +40,7 @@ type projectPDF struct {
 	publish                bool
 	binding                [sha256.Size]byte
 	covers                 [2]string
+	paper                  paperSize
 }
 
 func physicalAbsolute(path string) bool {
@@ -128,6 +129,13 @@ func (p *projectPDF) admitConfig(v map[string]any) error {
 	metadata, _ := document["metadata"].(map[string]any)
 	formats, _ := output["formats"].([]any)
 	metaFile, _ := pandoc["metadata_file"].(string)
+	page, _ := v["page"].(map[string]any)
+	size, _ := page["size"].(string)
+	paper, ok := projectPaper(size)
+	if !ok || (!p.publish && paper.name != "A4") {
+		return errProjectProfile
+	}
+	p.paper = paper
 	base, chapters, out := project["base_dir"].(string), input["chapters_dir"].(string), output["dir"].(string)
 	if !localRelative(base) || !localRelative(chapters) {
 		return errProjectProfile
@@ -215,6 +223,7 @@ type plannedPandoc struct {
 	stem, chapters, base string
 	binding              [sha256.Size]byte
 	covers               [2]string
+	paper                paperSize
 }
 
 // Interpret the admitted plan by role: a Markdown input, a PDF output, the
@@ -298,6 +307,7 @@ func (p *projectPDF) pandoc(plan renderplan.PDFInputs, toolkit string, j job) (p
 	}
 	render.args = append(render.args, render.probe...)
 	render.stem, render.chapters, render.base, render.binding, render.covers = stem, p.chapters, p.base, p.binding, p.covers
+	render.paper = p.paper
 	return render, nil
 }
 

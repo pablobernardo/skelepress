@@ -52,6 +52,12 @@ Validate the project and preflight local execution before composition.
 Only the bounded M2/M4 PDF profile is supported. Preserve CLI-01 help and
 unavailable forms. See [D1–D6](breaking-change-register.md#first-publication).
 
+Configuration v1 adds the optional, closed `page.size` setting. Omission or
+`a4` retains the A4 layout; `a5` and `6x9` select the physical sheet for
+all pages of native public PDFs, including cover art. Margins and publication
+identity are unchanged. The shared legacy validator accepts the field, but
+legacy rendering keeps each template's existing geometry.
+
 Commit the verified PDF, merged Markdown, and `.skelepress` marker together
 or publish nothing. The private marker is compact JSON with one trailing LF:
 `version` is the integer `2`, `project` is a lowercase hexadecimal SHA-256

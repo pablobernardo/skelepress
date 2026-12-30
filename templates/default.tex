@@ -137,7 +137,11 @@ $endif$
 \fi
 
 % ---- Page geometry & spacing ----
+$-- native-cover: $if(skelepress-page-geometry)$
+$-- native-cover: \usepackage[$skelepress-page-geometry$,margin=2cm]{geometry}
+$-- native-cover: $else$
 \usepackage[a4paper,margin=2cm]{geometry}
+$-- native-cover: $endif$
 \usepackage{setspace}
 \setstretch{1.2}
 
@@ -380,7 +384,12 @@ $-- native-cover: $if(skelepress-back-cover)$\def\SkeleUseCover{}$endif$
   \fi
   \edef\SkeleCoverSize{width \the\dimexpr\dimen0\relax\space height \the\dimen2}%
   \edef\SkeleCoverLeft{\the\dimexpr(\dimen4-\dimen0)/2\relax}%
+$-- native-cover: $if(skelepress-page-geometry)$
+$-- native-cover:   % Center in the rounded PDF box; the shipout hook's origin is the live paper height.
+$-- native-cover:   \edef\SkeleCoverBottom{\the\dimexpr(\dimen6-\dimen2)/2-\paperheight\relax}%
+$-- native-cover: $else$
   \edef\SkeleCoverBottom{\the\dimexpr(0pt-\dimen6-\dimen2)/2\relax}%
+$-- native-cover: $endif$
   % Explicit physical dimensions bypass XeTeXpicfile's rounded DPI-based scale.
   \AddToHookNext{shipout/background}{%
     \put(\SkeleCoverLeft,\SkeleCoverBottom){\special{pdf:image \SkeleCoverSize\space (#1)}}}%
