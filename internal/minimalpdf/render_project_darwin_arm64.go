@@ -13,12 +13,13 @@ import (
 )
 
 var (
-	ErrConfig      = errors.New("invalid project configuration")
-	ErrProfile     = errProjectProfile
-	ErrTools       = errors.New("project tools unavailable")
-	ErrResources   = errors.New("project resources unavailable")
-	ErrParent      = errors.New("publication requires a private physical parent directory")
-	ErrDestination = errors.New("publication destination already exists")
+	ErrConfig        = errors.New("invalid project configuration")
+	ErrProfile       = errProjectProfile
+	ErrTools         = errors.New("project tools unavailable")
+	ErrFacingSupport = errors.New("LaTeX facing page support unavailable")
+	ErrResources     = errors.New("project resources unavailable")
+	ErrParent        = errors.New("publication requires a private physical parent directory")
+	ErrDestination   = errors.New("publication destination already exists")
 )
 
 // RenderProject commits the qualified PDF, Markdown and identity marker together.
@@ -79,7 +80,7 @@ func publicRenderError(ctx context.Context, err error) error {
 	if errors.Is(err, ErrConfig) || errors.As(err, &failure) {
 		return err
 	}
-	for _, kind := range []error{ErrProfile, ErrTools, ErrResources, ErrParent, ErrDestination} {
+	for _, kind := range []error{ErrProfile, ErrTools, ErrFacingSupport, ErrResources, ErrParent, ErrDestination} {
 		if errors.Is(err, kind) {
 			return kind
 		}

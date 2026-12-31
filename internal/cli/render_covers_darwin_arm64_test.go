@@ -123,7 +123,7 @@ func TestNativeRenderCoverRejections(t *testing.T) {
 	}
 }
 
-func TestLegacyCoverMetadata(t *testing.T) {
+func TestLegacyCoverAndBindingMetadata(t *testing.T) {
 	if _, err := exec.LookPath("pandoc"); err != nil {
 		t.Skip("requires pandoc")
 	}
@@ -133,7 +133,7 @@ func TestLegacyCoverMetadata(t *testing.T) {
 	if !bytes.Contains(want, []byte(`\includegraphics[width=\paperwidth,height=\paperheight,keepaspectratio]{legacy.png}`)) {
 		t.Fatal("legacy cover-image not rendered")
 	}
-	for _, key := range []string{"skelepress-front-cover", "skelepress-back-cover", "skelepress-page-geometry", "skelepress-body-margins"} {
+	for _, key := range []string{"skelepress-front-cover", "skelepress-back-cover", "skelepress-page-geometry", "skelepress-body-margins", "skelepress-two-sided"} {
 		t.Run(key, func(t *testing.T) {
 			for _, flag := range []string{"-M", "-V"} {
 				got := coverInspect(t, "pandoc", append(args, flag, key+"=paperwidth=148mm,paperheight=210mm")...)

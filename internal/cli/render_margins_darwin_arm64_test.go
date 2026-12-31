@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-func TestNativeMarginValidation(t *testing.T) {
+func TestNativeMarginsValidation(t *testing.T) {
 	const valid = "✅ Config valid"
 	const area = "❌ 'page.margins' must leave a body at least 106 mm wide and 140 mm high"
 	const precision = "❌ 'page.margins.top' must be a whole number or an exact tenth of a millimeter"
@@ -71,6 +71,45 @@ func TestNativeMarginValidation(t *testing.T) {
 	}
 }
 
+func TestNativeBindingValidation(t *testing.T) {
+	const valid = "✅ Config valid"
+	const area = "❌ 'page.margins' must leave a body at least 106 mm wide and 140 mm high"
+	for _, tc := range []struct{ page, out string }{
+		{"size: a5, layout: two-sided, binding_offset: 2", valid},
+		{"size: a5, binding_offset: 2.1", area},
+		{"size: a5, layout: one-sided, binding_offset: 14, margins: {top: 16, bottom: 54, inner: 15, outer: 13}", valid},
+		{"size: a5, layout: two-sided, binding_offset: 14.1, margins: {top: 16, bottom: 54, inner: 15, outer: 13}", area},
+		{"size: 6x9, binding_offset: 4.1", valid},
+		{"layout: one-sided, binding_offset: 0", valid},
+		{"layout: two-sided", valid},
+		{"layout: twoside", "❌ 'page.layout' must be one of: one-sided, two-sided (got '…')"},
+		{"layout: true", "❌ 'page.layout' must be of type string"},
+		{"binding_offset: -0.1", "❌ 'page.binding_offset' must be >= 0"},
+		{"binding_offset: 4.10000000000000000001", "❌ 'page.binding_offset' must be a whole number or an exact tenth of a millimeter"},
+		{"binding_offset: 999999999999999999999999999999", area},
+		{"binding_offset: true", "❌ 'page.binding_offset' must be of type number"},
+		{"binding_offset: null", "❌ 'page.binding_offset' must be of type number"},
+		{"binding_offset: '4mm'", "❌ 'page.binding_offset' must be of type number"},
+	} {
+		t.Run(tc.page, func(t *testing.T) {
+			project, data := renderFixture(t)
+			renderTools(t, "echo 'XeTeX synthetic'\n", "exit 7")
+			writeValidationFile(t, filepath.Join(project, "skelepress.config.yaml"),
+				append(data, fmt.Sprintf("page: {%s}\n", tc.page)...), 0600)
+			if tc.out == valid {
+				assertValidationCommand(t, "", project, 0, valid+"\n", "validate-config", "-c", "skelepress.config.yaml")
+				return
+			}
+			for _, cmd := range []string{"validate-config", "doctor", "render"} {
+				assertValidationCommand(t, "", project, 1, tc.out+"\n", cmd, "-c", "skelepress.config.yaml")
+			}
+			if len(validationInventory(t, os.Getenv("TMPDIR"))) != 1 {
+				t.Error("rejection left a workspace")
+			}
+		})
+	}
+}
+
 func marginPage(size, margins string) string {
 	if margins == "" {
 		return ""
@@ -81,7 +120,7 @@ func marginPage(size, margins string) string {
 	return "page:\n" + size + "  margins: " + margins + "\n"
 }
 
-func TestNativeMarginBodyBoxAndPairedCovers(t *testing.T) {
+func TestNativeMarginsBodyBoxAndPairedCovers(t *testing.T) {
 	for _, tool := range []string{"xelatex", "pandoc", "pdfinfo", "pdftotext", "pdftoppm", "pdfseparate"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("requires %s: %v", tool, err)
@@ -142,7 +181,7 @@ func TestNativeMarginBodyBoxAndPairedCovers(t *testing.T) {
 				}
 				checkCoverMatrix(t, pdf, page, scale*tc.w, scale*tc.h, tc.pageW, tc.pageH, tolerance)
 			}
-			point, raster := marginBody(t, pdf, tc.pageW, tc.left, tc.right)
+			point, raster := marginBody(t, pdf, 2, tc.pageW, tc.left, tc.right)
 			if tc.name == "default" {
 				baseline, defaultBody = point, raster
 			}
@@ -157,13 +196,14 @@ func TestNativeMarginBodyBoxAndPairedCovers(t *testing.T) {
 	}
 }
 
-func marginBody(t *testing.T, pdf string, sheetBP, left, right float64) ([2]float64, []byte) {
+func marginBody(t *testing.T, pdf string, page int, sheetBP, left, right float64) ([2]float64, []byte) {
 	t.Helper()
-	bbox := coverInspect(t, "pdftotext", "-f", "2", "-l", "2", "-bbox", pdf, "-")
+	number := strconv.Itoa(page)
+	bbox := coverInspect(t, "pdftotext", "-f", number, "-l", number, "-bbox", pdf, "-")
 	word := regexp.MustCompile(`<word xMin="([\d.]+)" yMin="([\d.]+)" [^>]+>BODYMARK</word>`).FindSubmatch(bbox)
 	var point [2]float64
 	if word == nil {
-		t.Fatal("body marker missing from page 2")
+		t.Fatalf("body marker missing from page %d", page)
 	}
 	for i := range point {
 		var err error
@@ -172,7 +212,7 @@ func marginBody(t *testing.T, pdf string, sheetBP, left, right float64) ([2]floa
 			t.Fatal(err)
 		}
 	}
-	raster := coverInspect(t, "pdftoppm", "-r", "144", "-f", "2", "-l", "2", "-singlefile", "-png", pdf)
+	raster := coverInspect(t, "pdftoppm", "-r", "144", "-f", number, "-l", number, "-singlefile", "-png", pdf)
 	img, err := png.Decode(bytes.NewReader(raster))
 	if err != nil {
 		t.Fatal(err)

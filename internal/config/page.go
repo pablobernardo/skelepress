@@ -13,6 +13,12 @@ type PaperSize struct {
 
 type Margins struct{ Top, Bottom, Inner, Outer int64 }
 
+type PageLayout struct {
+	Margins       Margins
+	BindingOffset int64 // Tenths of a millimeter.
+	TwoSided      bool
+}
+
 func SheetSize(size string) (PaperSize, bool) {
 	switch size {
 	case "", "a4":
@@ -26,35 +32,44 @@ func SheetSize(size string) (PaperSize, bool) {
 	}
 }
 
-// ParsePageMargins checks a schema-valid page using the converter's exact,
-// bounded number tokens. Zero Margins means use the original template path.
-func ParsePageMargins(page map[string]any, sheet PaperSize) (Margins, ValidationMessage) {
-	raw, present := page["margins"].(map[string]any)
-	if !present {
-		return Margins{}, ValidationMessage{}
-	}
+// ParsePageLayout checks a schema-valid page using the converter's exact,
+// bounded number tokens. Zero Margins leaves the template's default margins.
+func ParsePageLayout(page map[string]any, sheet PaperSize) (PageLayout, ValidationMessage) {
+	raw, _ := page["margins"].(map[string]any)
+	defaults := Margins{200, 200, 200, 200}
+	layout := PageLayout{Margins: defaults, TwoSided: page["layout"] == "two-sided"}
+	m := &layout.Margins
 	area := ValidationMessage{Key: "validate.native.error.margin_body"}
-	var m Margins
 	for _, field := range []struct {
-		name string
-		out  *int64
-	}{{"top", &m.Top}, {"bottom", &m.Bottom}, {"inner", &m.Inner}, {"outer", &m.Outer}} {
-		tenths, ok := new(big.Rat).SetString(string(raw[field.name].(json.Number)))
+		label string
+		value any
+		out   *int64
+	}{
+		{"page.margins.top", raw["top"], &m.Top},
+		{"page.margins.bottom", raw["bottom"], &m.Bottom},
+		{"page.margins.inner", raw["inner"], &m.Inner},
+		{"page.margins.outer", raw["outer"], &m.Outer},
+		{"page.binding_offset", page["binding_offset"], &layout.BindingOffset},
+	} {
+		if field.value == nil {
+			continue
+		}
+		tenths, ok := new(big.Rat).SetString(string(field.value.(json.Number)))
 		if !ok || !tenths.Mul(tenths, big.NewRat(10, 1)).IsInt() {
-			return Margins{}, validationMessage("validate.native.error.margin_precision", "{label}", "page.margins."+field.name)
+			return PageLayout{}, validationMessage("validate.native.error.margin_precision", "{label}", field.label)
 		}
 		if !tenths.Num().IsInt64() {
-			return Margins{}, area
+			return PageLayout{}, area
 		}
 		*field.out = tenths.Num().Int64()
 	}
-	// Schema minima are positive. Subtract one side before comparing the
-	// other so even a margin near MaxInt64 cannot wrap a sum.
-	if sheet.Width-1060-m.Inner < m.Outer || sheet.Height-1400-m.Top < m.Bottom {
-		return Margins{}, area
+	// Check before each subtraction so near-MaxInt64 settings cannot wrap.
+	width := sheet.Width - 1060 - m.Inner
+	if width < m.Outer || width-m.Outer < layout.BindingOffset || sheet.Height-1400-m.Top < m.Bottom {
+		return PageLayout{}, area
 	}
-	if m == (Margins{20 * 10, 20 * 10, 20 * 10, 20 * 10}) {
-		m = Margins{}
+	if *m == defaults {
+		*m = Margins{}
 	}
-	return m, ValidationMessage{}
+	return layout, ValidationMessage{}
 }

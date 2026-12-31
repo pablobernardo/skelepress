@@ -92,20 +92,28 @@ with tempfile.TemporaryDirectory() as work:
     (project / "chapters").mkdir()
     selected = project / "config.yaml"
     base = pathlib.Path(sys.argv[2]).read_text()
-    for value, code, message in [("18", 0, "✅ Config valid"), ("18.4", 0, "✅ Config valid"),
-                                 ("true", 1, "❌ 'page.margins.top' must be of type number"),
-                                 ("'18'", 1, "❌ 'page.margins.top' must be of type number"),
-                                 ("15.9", 1, "❌ 'page.margins.top' must be >= 16")]:
-        data = base + f"page: {{margins: {{top: {value}, bottom: 22, inner: 20, outer: 16}}}}\n"
+    valid = "✅ Config valid"
+    margins = "margins: {{top: {}, bottom: 22, inner: 20, outer: 16}}"
+    for fields, code, message in [
+        (margins.format("18"), 0, valid),
+        (margins.format("18.4"), 0, valid),
+        (margins.format("true"), 1, "❌ 'page.margins.top' must be of type number"),
+        (margins.format("'18'"), 1, "❌ 'page.margins.top' must be of type number"),
+        (margins.format("15.9"), 1, "❌ 'page.margins.top' must be >= 16"),
+        ("size: a5, layout: two-sided, binding_offset: 1.4", 0, valid),
+        ("binding_offset: false", 1, "❌ 'page.binding_offset' must be of type number"),
+        ("binding_offset: -0.1", 1, "❌ 'page.binding_offset' must be >= 0"),
+    ]:
+        data = base + f"page: {{{fields}}}\n"
         selected.write_text(data)
         result = subprocess.run([sys.argv[1], "validate-config", "-c", str(selected)], cwd=work, capture_output=True, text=True)
         assert (result.returncode, result.stdout, result.stderr) == (code, message + "\n", ""), result
         assert selected.read_text() == data and sorted(p.name for p in project.iterdir()) == ["chapters", "config.yaml"]
 PY
   then
-    pass "legacy validate-config checks the numeric margin schema"
+    pass "legacy validate-config checks the margin and binding schema"
   else
-    fail "legacy validate-config numeric margin schema"
+    fail "legacy validate-config margin and binding schema"
   fi
 }
 

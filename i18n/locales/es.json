@@ -98,6 +98,7 @@
   "render.native.invalid": "No se pudo cargar la configuración seleccionada. Comprueba que el archivo se pueda leer y ejecuta skelepress validate-config con la misma ruta en -c.",
   "render.native.profile": "Configuración no admitida para PDF nativo. Revisa el perfil admitido: PDF con XeLaTeX, Markdown combinado y sin plantillas personalizadas ni filtros adicionales.",
   "render.native.tools": "Pandoc o XeLaTeX no está disponible. Instala ambos y usa rutas absolutas en PATH fuera del directorio del proyecto y del directorio actual.",
+  "render.native.facing_support": "El PDF a doble cara requiere XeLaTeX con el hook build/page/before de LaTeX y ReadonlyShipoutCounter. Actualiza tu distribución de TeX o selecciona el diseño a una cara.",
   "render.native.cover_ratio": "{side} mide {actual} px; se espera la proporción {ratio} ({size}). Redimensiona o exporta la imagen a {recommended} px.",
   "render.native.resources": "No se pueden usar los recursos de la publicación. Comprueba que las imágenes referenciadas sean archivos PNG o JPEG locales y legibles.",
   "render.native.parent": "Elige para output.dir un directorio padre que ya exista, sea privado y de tu propiedad, tenga permisos 0700 y no contenga enlaces simbólicos en su ruta.",

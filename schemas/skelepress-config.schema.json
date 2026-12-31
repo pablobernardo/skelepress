@@ -179,6 +179,8 @@
       "additionalProperties": false,
       "properties": {
         "size": { "type": "string", "enum": ["a4", "a5", "6x9"] },
+        "layout": { "type": "string", "enum": ["one-sided", "two-sided"] },
+        "binding_offset": { "type": "number", "minimum": 0 },
         "margins": {
           "type": "object",
           "additionalProperties": false,
