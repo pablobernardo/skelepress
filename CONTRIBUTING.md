@@ -247,6 +247,37 @@ gh run list --workflow ci.yml
 gh run view --log
 ```
 
+### Native PDF acceptance (4.x development)
+
+On Darwin ARM64 with local APFS, run `make gate-native` or directly:
+
+```sh
+GOENV=off GOFLAGS='' GOTOOLCHAIN=local go test -count=1 -v -tags nativepdf ./tests/native
+```
+
+Keep both environment overrides: an empty GOFLAGS alone lets Go load
+persisted flags such as `-exec=true` that can bypass the test executable.
+Require four subtest passes (invalid, destination, discovery and explicit),
+not just an exit code of zero. The build inherits the same isolation.
+
+Use the complete command, without test filters or short mode. This is separate
+from both ordinary Go tests and the mandatory legacy gate. It needs Go,
+Pandoc, XeLaTeX with the integrated template packages and xdvipdfmx, plus
+Poppler (pdfinfo, pdfimages and pdftotext) for inspection only. Missing tools
+fail the gate. The fresh public binary runs with only the three engine names
+on PATH in a private fixture, not a sandbox against absolute paths.
+
+| Evidence | Scope |
+| --- | --- |
+| Required native acceptance | Discovery and explicit YAML, invalid input and occupied destination, source and workspace integrity, retained Markdown and v2 file hashes, ordered body, caption, table, cover and illustration placement, A5, alternating bound margins, contents and folios |
+| Existing Go regressions | Detailed cover geometry, binding and PDF navigation targets (including internal pdfqual); tool-dependent cases can skip. Some renderplan tests still invoke legacy code. |
+| Separate qualification | Visual comparison, high-resolution rasterization, larger publications and consumer projects |
+
+For hosted evidence select `run_native_pdf` on the manual CI workflow.
+The same macOS job can run both gates, legacy first. BasicTeX, additional
+TeX Live packages and Poppler are provisioned in the disposable VM only.
+Record the actual tool versions and both results; neither implies the other.
+
 ### Isolated full gate
 
 For the complete `make gate` in a disposable hosted macOS VM, select the

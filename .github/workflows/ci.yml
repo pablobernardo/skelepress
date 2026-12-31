@@ -22,6 +22,11 @@ on:
         required: false
         default: false
         type: boolean
+      run_native_pdf:
+        description: "Require native Darwin ARM64 PDF acceptance"
+        required: false
+        default: false
+        type: boolean
       run_l1_macos:
         description: "Run L1 on macOS (weekly otherwise; release evidence)"
         required: false
@@ -125,7 +130,7 @@ jobs:
     name: Full gate (macos-15, manual)
     if: >-
       ${{ github.event_name == 'workflow_dispatch' &&
-          inputs.run_full_gate_macos == true }}
+          (inputs.run_full_gate_macos || inputs.run_native_pdf) }}
     runs-on: macos-15
     timeout-minutes: 20
 
@@ -141,6 +146,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE=1 brew install pandoc
 
       - name: Run complete gate in the disposable VM
+        if: inputs.run_full_gate_macos
         shell: bash
         run: |
           set -euo pipefail
@@ -172,6 +178,37 @@ jobs:
           if [[ "$gate_status" -ne 0 ]]; then
             exit "$gate_status"
           fi
+          test -z "$(git status --porcelain)"
+
+      # Provision only after legacy checks so TeX cannot change their probes.
+      - name: Set up native acceptance Go
+        if: inputs.run_native_pdf
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      - name: Require native PDF acceptance
+        if: inputs.run_native_pdf
+        shell: bash
+        env:
+          GOTOOLCHAIN: local
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(go env GOVERSION)" = go1.27.4
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          brew install poppler
+          brew install --cask basictex
+          export PATH="/Library/TeX/texbin:$PATH"
+          sudo "$(command -v tlmgr)" update --self
+          sudo "$(command -v tlmgr)" install tex-gyre ulem placeins needspace \
+            fvextra framed mdframed ragged2e titlesec truncate newunicodechar \
+            caption booktabs float fancyhdr setspace
+          make gate-native
           test -z "$(git status --porcelain)"
 
   l2-render-integration:
