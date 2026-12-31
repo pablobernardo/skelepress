@@ -55,11 +55,17 @@ unavailable forms. See [D1–D6](breaking-change-register.md#first-publication).
 Configuration v1 adds the optional, closed `page.size` setting. Omission or
 `a4` retains the A4 layout; `a5` and `6x9` select the physical sheet for
 all pages of native public PDFs, including cover art. Optional `page.margins`
-sets the one-sided body box in exact tenths of a millimeter; absent or all
-20 mm keeps the existing layout. Sheet size, cover placement and publication
-identity are independent of margins. The shared legacy validator checks the
-schema shape, number types and minima; native validation also checks precision
-and minimum body dimensions. Legacy rendering keeps each template's geometry.
+sets the body box in exact tenths of a millimeter; absent means 20 mm on each
+side. Closed `page.layout` defaults to `one-sided`; `two-sided` mirrors the
+body by physical shipout parity, including hidden folios and covers, without
+inserting blanks. In either layout, geometry applies `page.binding_offset`
+once on the inner edge (nonnegative exact tenths of a millimeter, default 0).
+Native validation checks precision and the 106 × 140 mm minimum body after
+binding. Duplex requires the LaTeX `build/page/before` hook and
+`ReadonlyShipoutCounter`; simplex does not. Sheet size, cover placement and
+publication identity are independent of layout and binding. The shared legacy
+validator checks schema shape, number types and minima; legacy rendering
+keeps each template's geometry.
 
 Commit the verified PDF, merged Markdown, and `.skelepress` marker together
 or publish nothing. The private marker is compact JSON with one trailing LF:

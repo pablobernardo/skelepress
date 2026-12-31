@@ -183,23 +183,37 @@ output:
 - `cover-image` declares an **image cover page** for the PDF. Write it in the metadata file or in `document.metadata` (the same key the EPUB already reads — no new configuration field): `cover-image: "assets/cover.png"`. The shipped templates print the image on a full-bleed page **before** the typographic title page, scaled to fit the sheet with `keepaspectratio` through a `\newgeometry`/`\restoregeometry` pair, and the page prints even with `titlepage: false`. A relative path resolves against `project.base_dir`; an absolute path is left as declared. Without the key, nothing changes.
 - `document.metadata` is a free-form map of scalar keys (`keywords`, `subject`, any template variable), passed only when no metadata file wins.
 
-**Native Go PDF page size (macOS ARM64).** Set `page.size` in your
-`version: 1` configuration, for example:
+**Native Go PDF page layout (macOS ARM64).** Example for a bound A5 print
+edition using `version: 1`:
 
 ```yaml
 page:
   size: a5
-  margins: {top: 18, bottom: 22, inner: 20, outer: 16}
+  layout: two-sided
+  margins: {top: 18, bottom: 18, inner: 15, outer: 13}
+  binding_offset: 4
 ```
 
 Choose `a4` (210 × 297 mm, the default), `a5` (148 × 210 mm), or `6x9`
 (152.4 × 228.6 mm). This sets the physical size of every page, including covers.
-Omit `margins` or set all four to 20 mm to keep the default layout. Otherwise
-supply all four as numbers in millimeters, in whole or exact tenths. Inner is
-left and outer is right on every page. Top and bottom must each be at least
-16 mm, and inner and outer at least 10 mm. The text area must be at least
-106 mm wide and 140 mm high, excluding running heads and feet. Margins do not
-resize the covers. Legacy rendering does not apply either setting.
+Omit `margins` to use 20 mm on all sides; otherwise supply all four. Measurements
+are numbers in millimeters, in whole or exact tenths. Top and bottom must each
+be at least 16 mm, and inner and outer at least 10 mm. `binding_offset` defaults
+to zero and adds nonnegative space to the inner edge in either layout. It is
+subtracted once from the available width: the body after margins and binding
+must be at least 106 mm wide and 140 mm high, excluding running heads and feet.
+
+With `one-sided` (the default), inner is always left. With `two-sided`, inner
+is left on odd physical pages and right on even ones. A graphical front
+cover is physical page 1, so a body folio numbered 1 can be on the left-hand
+page of the spread. Numbering resets do not change this, no blank pages are
+inserted, and covers still fill the sheet.
+
+Two-sided rendering requires XeLaTeX with a LaTeX kernel that provides the
+`build/page/before` hook and `ReadonlyShipoutCounter`. Without either
+capability the render fails without publishing; update your TeX distribution
+or choose `one-sided`. One-sided layout does not require these capabilities.
+Legacy rendering keeps each template's geometry and does not apply these fields.
 
 **Native Go PDF covers (macOS ARM64).** Set either or both image paths under
 `document.metadata`:

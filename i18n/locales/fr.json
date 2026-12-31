@@ -98,6 +98,7 @@
   "render.native.invalid": "Impossible de charger la configuration sélectionnée. Vérifiez que le fichier est lisible et exécutez skelepress validate-config avec le même chemin pour -c.",
   "render.native.profile": "Configuration non prise en charge pour le PDF natif. Vérifiez le profil pris en charge : PDF avec XeLaTeX, Markdown fusionné, sans modèle personnalisé ni filtre supplémentaire.",
   "render.native.tools": "Pandoc ou XeLaTeX est indisponible. Installez les deux et utilisez dans PATH des chemins absolus situés hors du répertoire du projet et du répertoire courant.",
+  "render.native.facing_support": "Le PDF recto verso nécessite XeLaTeX avec le hook LaTeX build/page/before et ReadonlyShipoutCounter. Mettez à jour votre distribution TeX ou choisissez une mise en page recto seul.",
   "render.native.cover_ratio": "{side} mesure {actual} px ; le rapport attendu est {ratio} ({size}). Redimensionnez ou exportez l’image à {recommended} px.",
   "render.native.resources": "Impossible d’utiliser les ressources de la publication. Vérifiez que les images référencées sont des fichiers PNG ou JPEG locaux et lisibles.",
   "render.native.parent": "Pour output.dir, choisissez un répertoire parent existant, privé et dont vous êtes propriétaire, avec les permissions 0700 et sans lien symbolique dans son chemin.",

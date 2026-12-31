@@ -145,6 +145,29 @@ $-- native-cover: $endif$
 $-- native-cover: $if(skelepress-body-margins)$
 $-- native-cover: \geometry{$skelepress-body-margins$,ignoreheadfoot}
 $-- native-cover: $endif$
+$-- native-cover: $if(skelepress-two-sided)$
+$-- native-cover: \newcommand{\SkeleFacingUnavailable}{%
+$-- native-cover:   \PackageError{skelepress}{Facing page support unavailable}{Update LaTeX or use one-sided layout.}}
+$-- native-cover: \ifdefined\IfHookExistsTF
+$-- native-cover:   \IfHookExistsTF{build/page/before}{}{\SkeleFacingUnavailable}
+$-- native-cover: \else
+$-- native-cover:   \SkeleFacingUnavailable
+$-- native-cover: \fi
+$-- native-cover: \ifdefined\ReadonlyShipoutCounter\else
+$-- native-cover:   \SkeleFacingUnavailable
+$-- native-cover: \fi
+$-- native-cover: \edef\SkeleRecto{\the\oddsidemargin}
+$-- native-cover: \edef\SkeleVerso{\the\evensidemargin}
+$-- native-cover: % The counter counts preceding shipouts; select both registers independently of the folio.
+$-- native-cover: \AddToHook{build/page/before}{%
+$-- native-cover:   \ifodd\ReadonlyShipoutCounter
+$-- native-cover:     \setlength{\oddsidemargin}{\SkeleVerso}%
+$-- native-cover:   \else
+$-- native-cover:     \setlength{\oddsidemargin}{\SkeleRecto}%
+$-- native-cover:   \fi
+$-- native-cover:   \setlength{\evensidemargin}{\oddsidemargin}%
+$-- native-cover: }
+$-- native-cover: $endif$
 \usepackage{setspace}
 \setstretch{1.2}
 

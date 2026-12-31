@@ -98,6 +98,7 @@
   "render.native.invalid": "Det gick inte att läsa in den valda konfigurationen. Kontrollera att filen går att läsa och kör skelepress validate-config med samma sökväg för -c.",
   "render.native.profile": "Konfigurationen stöds inte för inbyggd PDF-generering. Kontrollera profilen som stöds: PDF med XeLaTeX, sammanslagen Markdown och inga egna mallar eller extra filter.",
   "render.native.tools": "Pandoc eller XeLaTeX är inte tillgängligt. Installera båda och använd absoluta sökvägar i PATH utanför projektkatalogen och den aktuella katalogen.",
+  "render.native.facing_support": "Dubbelsidig PDF kräver XeLaTeX med LaTeX-hooken build/page/before och ReadonlyShipoutCounter. Uppdatera din TeX-distribution eller välj enkelsidig layout.",
   "render.native.cover_ratio": "{side} är {actual} px; förväntat sidförhållande är {ratio} ({size}). Ändra bildstorleken eller exportera bilden med {recommended} px.",
   "render.native.resources": "Publikationens resurser går inte att använda. Kontrollera att bilderna som refereras är läsbara lokala PNG- eller JPEG-filer.",
   "render.native.parent": "Välj en befintlig, privat överordnad katalog för output.dir som du äger, med behörigheterna 0700 och utan symboliska länkar i sökvägen.",

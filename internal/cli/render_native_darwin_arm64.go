@@ -74,6 +74,8 @@ func renderErrorKey(err error, implicit bool) string {
 		return "render.native.profile"
 	case errors.Is(err, minimalpdf.ErrTools):
 		return "render.native.tools"
+	case errors.Is(err, minimalpdf.ErrFacingSupport):
+		return "render.native.facing_support"
 	case errors.Is(err, minimalpdf.ErrResources):
 		return "render.native.resources"
 	case errors.Is(err, minimalpdf.ErrParent):

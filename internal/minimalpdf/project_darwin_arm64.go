@@ -132,11 +132,11 @@ func (p *projectPDF) admitConfig(v map[string]any) error {
 	page, _ := v["page"].(map[string]any)
 	size, _ := page["size"].(string)
 	sheet, ok := config.SheetSize(size)
-	margins, failure := config.ParsePageMargins(page, sheet)
-	if !ok || failure.Key != "" || (!p.publish && (sheet.Name != "A4" || margins != (config.Margins{}))) {
+	layout, failure := config.ParsePageLayout(page, sheet)
+	if !ok || failure.Key != "" || (!p.publish && (sheet.Name != "A4" || layout != (config.PageLayout{}))) {
 		return errProjectProfile
 	}
-	p.paper = paperSize{sheet, margins}
+	p.paper = paperSize{sheet, layout}
 	base, chapters, out := project["base_dir"].(string), input["chapters_dir"].(string), output["dir"].(string)
 	if !localRelative(base) || !localRelative(chapters) {
 		return errProjectProfile

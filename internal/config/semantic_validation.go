@@ -16,7 +16,7 @@ func validateSemanticConfig(value any, public ...*ValidationMessage) error {
 	page, _ := root["page"].(map[string]any)
 	size, _ := page["size"].(string)
 	sheet, _ := SheetSize(size) // The schema admits exactly the supported sheets.
-	if _, msg := ParsePageMargins(page, sheet); msg.Key != "" {
+	if _, msg := ParsePageLayout(page, sheet); msg.Key != "" {
 		if len(public) != 0 {
 			*public[0] = msg
 		}

@@ -5,6 +5,7 @@
 package minimalpdf
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -284,6 +285,11 @@ func (j job) compilePDF(ctx context.Context, spec processrunner.Spec, plan rende
 	spec.Timeout = 90 * time.Second
 	result, safe, err := j.run(ctx, spec)
 	if !safe || err != nil || !result.Waited || result.ExitCode != 0 {
+		if safe && result.Waited && result.ExitCode > 0 && errors.Is(err, processrunner.ErrExit) &&
+			project != nil && project.paper.layout.TwoSided &&
+			bytes.Contains(result.Stderr, []byte("\n! Package skelepress Error: Facing page support unavailable.\n")) {
+			return true, ErrFacingSupport
+		}
 		return safe, toolFailure("render", result, err)
 	}
 	return true, nil
