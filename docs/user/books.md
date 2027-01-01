@@ -4,7 +4,8 @@ A book is not a second renderer. It is the same `skelepress render`, with a
 `book`-class template and, when the book is declared as volumes, a manifest that
 turns into one configuration per volume.
 
-There are two ways in, and they meet at the same place.
+The Bash/Python CLI supports both workflows below. Choosing a book style
+does not require a manifest or the Bookkit builder.
 
 ## 1. From a configuration you already have
 
@@ -35,7 +36,7 @@ infer the division and does not guarantee one.
 | `book-kdp-square` | 8.5 × 8.5 in (21.59 × 21.59 cm) | Illustrated square paperbacks without running headers by default. |
 
 Set `pandoc.template: book-novel` in a configuration, or run
-`skelepress book --template book-novel my-book` for a bookkit project.
+`skelepress book --template book-novel my-book` for a manifest project.
 A template path still selects your own file instead of a built-in style.
 
 The KDP styles are editable trim-size starting points, not automatic print
