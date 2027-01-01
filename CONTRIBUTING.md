@@ -274,8 +274,9 @@ on PATH in a private fixture, not a sandbox against absolute paths.
 | Separate qualification | Visual comparison, high-resolution rasterization, larger publications and consumer projects |
 
 For hosted evidence select `run_native_pdf` on the manual CI workflow.
-The same macOS job can run both gates, legacy first. BasicTeX, additional
-TeX Live packages and Poppler are provisioned in the disposable VM only.
+Both gate inputs default off; select either or both (legacy first).
+The native step uses pinned, checksum-verified TinyTeX in runner temp,
+adds missing TeX packages without elevation, and uses Homebrew Poppler.
 Record the actual tool versions and both results; neither implies the other.
 
 ### Isolated full gate

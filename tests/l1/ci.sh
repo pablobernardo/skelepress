@@ -63,29 +63,56 @@ from pathlib import Path
 
 workflow = Path(sys.argv[1]).read_text()
 inputs, jobs = workflow.split("jobs:\n", 1)
-flag = re.search(r"^      run_full_gate_macos:\n(.*?)(?=^      [\w-]+:|\Z)", inputs, re.M | re.S)
-assert flag, "Missing optional full-gate input"
-assert "default: false" in flag[1] and "type: boolean" in flag[1]
+for name in ("run_full_gate_macos", "run_native_pdf"):
+    flag = re.search(rf"^      {name}:\n(.*?)(?=^      [\w-]+:|\Z)", inputs, re.M | re.S)
+    assert flag and "        default: false\n" in flag[1] and "        type: boolean\n" in flag[1], name
 job = re.search(r"^  full-gate-macos:\n(.*?)(?=^  [\w-]+:|\Z)", jobs, re.M | re.S)
 assert job, "Missing disposable full-gate job"
 block = job[1]
-assert re.search(r"github.event_name == 'workflow_dispatch' &&\s+inputs.run_full_gate_macos == true", block)
-assert "runs-on: macos-15" in block and "timeout-minutes: 20" in block
-assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in block
-assert "persist-credentials: false" in block
-assert 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in block
-assert 'mktemp -d "${RUNNER_TEMP%/}/skelepress-gate.XXXXXXXX"' in block
-for name in ("HOME", "TMPDIR", "XDG_CACHE_HOME", "NODE_COMPILE_CACHE"):
-    assert f'export {name}="${{scratch}}/' in block, name
-assert 'git -C "$TMPDIR" rev-parse --show-toplevel' in block
-assert 'test "$discovery" -eq 128' in block
-assert re.search(r"^\s+make gate$", block, re.M)
-assert block.count('test -z "$(git status --porcelain)"') == 2
-assert not re.search(r"\b(?:sudo|docker)\b|bootstrap\.sh", block)
-provision = block.index("HOMEBREW_NO_AUTO_UPDATE=1 brew install pandoc")
-gate = block.index("\n          make gate\n")
+header, checkout, pandoc, legacy, go, native = re.split(r"^      - name: ", block, flags=re.M)
+assert re.search(r"^    if: >-\n      \$\{\{ github.event_name == 'workflow_dispatch' &&\n"
+                 r"          \(inputs.run_full_gate_macos \|\| inputs.run_native_pdf\) \}\}$", header, re.M)
+assert "    runs-on: macos-15\n" in header and "    timeout-minutes: 20\n" in header
+assert "\npermissions:\n  contents: read\n" in inputs and "permissions:" not in header
+assert checkout.startswith("Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1")
+assert "\n          persist-credentials: false\n" in checkout and "\n        if:" not in checkout
+assert "\n          HOMEBREW_NO_AUTO_UPDATE=1 brew install pandoc\n" in pandoc and "\n        if:" not in pandoc
+for step, name in ((legacy, "run_full_gate_macos"), (go, "run_native_pdf"), (native, "run_native_pdf")):
+    assert step.splitlines()[1] == f"        if: inputs.{name}", name
+assert "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5" in go and "cache: false" in go
+clean = 'test -z "$(git status --porcelain || echo failed)"'
+for step, gate, scope, extra in (
+    (legacy, "make gate", "gate", {"NODE_COMPILE_CACHE": "node"}),
+    (native, "make gate-native || gate_status=$?", "native",
+     {"GOCACHE": "go-build", "GOMODCACHE": "go-mod"}),
+):
+    pre, post = step.split(f"\n          {gate}\n")
+    for side in (pre, post):
+        assert '\n          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"\n' in "\n" + side, gate
+        assert f"\n          {clean}\n" in "\n" + side, gate
+    assert post.index(clean) < post.index('exit "$gate_status"'), gate
+    assert "git rev-parse HEAD 'HEAD^{tree}'" in pre, gate
+    assert f'scratch="$(mktemp -d "${{RUNNER_TEMP%/}}/skelepress-{scope}.XXXXXXXX")"' in pre, gate
+    for name, child in {"HOME": "home", "TMPDIR": "tmp", "XDG_CACHE_HOME": "cache", **extra}.items():
+        assert f'\n          export {name}="${{scratch}}/{child}"\n' in pre, (gate, name)
+assert 'git -C "$TMPDIR" rev-parse --show-toplevel' in legacy
+assert 'test "$discovery" -eq 128' in legacy
 for required in ("command -v pandoc", "pandoc --version"):
-    assert provision < block.index(required) < gate, required
+    assert legacy.index(required) < legacy.index("\n          make gate\n"), required
+assert not re.search(r"\b(?:sudo|doas|su|pkexec|osascript|docker|installer|basictex)\b|bootstrap\.sh|/Library/TeX", block, re.I)
+assert re.findall(r"\bbrew[ \t]+([^\n]+)", block) == ["install pandoc", "install poppler"]
+native = native.split("\n          make gate-native", 1)[0]
+assert '\n          test "$(uname -m)" = arm64\n' in native
+assert '\n          test "$(go env GOVERSION)" = go1.27.4\n' in native
+assert 'texbin="${scratch}/TinyTeX/bin/universal-darwin"' in native
+assert 'export PATH="$texbin:$PATH"' in native
+assert re.findall(r'^          (.*\btlmgr\b.*)$', native, re.M) == [
+    '"$texbin/tlmgr" update --self', '"$texbin/tlmgr" install fvextra truncate newunicodechar',
+]
+for tool in ("xelatex", "xdvipdfmx"):
+    assert f'test "$(command -v {tool})" = "$texbin/{tool}"' in native
+assert "c6b2be2473875aca88d46377b02747ec894e74622179c47c5211841be5be6e73" in native
+assert native.index("TinyTeX-darwin-v2026.12.04.tar.xz") < native.index("shasum -a 256 -c -") < native.index("tar -x")
 PY
   then
     pass "manual full gate uses a disposable Git-backed macOS VM without changing defaults"

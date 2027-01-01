@@ -143,6 +143,7 @@ jobs:
       - name: Provision Pandoc in the disposable VM
         shell: bash
         run: |
+          test "$(id -u)" -ne 0
           HOMEBREW_NO_AUTO_UPDATE=1 brew install pandoc
 
       - name: Run complete gate in the disposable VM
@@ -150,7 +151,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -z "$(git status --porcelain)"
+          test -z "$(git status --porcelain || echo failed)"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD 'HEAD^{tree}'
           sw_vers
@@ -175,10 +176,11 @@ jobs:
           gate_status=$?
           set -e
           printf 'make_gate_exit=%s\n' "$gate_status"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain || echo failed)"
           if [[ "$gate_status" -ne 0 ]]; then
             exit "$gate_status"
           fi
-          test -z "$(git status --porcelain)"
 
       # Provision only after legacy checks so TeX cannot change their probes.
       - name: Set up native acceptance Go
@@ -196,20 +198,38 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           set -euo pipefail
+          test "$(id -u)" -ne 0
           test "$(uname -m)" = arm64
+          scratch="$(mktemp -d "${RUNNER_TEMP%/}/skelepress-native.XXXXXXXX")"
+          export HOME="${scratch}/home"
+          export TMPDIR="${scratch}/tmp"
+          export XDG_CACHE_HOME="${scratch}/cache"
+          export GOCACHE="${scratch}/go-build"
+          export GOMODCACHE="${scratch}/go-mod"
+          mkdir -p "$HOME" "$TMPDIR" "$XDG_CACHE_HOME"
           test "$(go env GOVERSION)" = go1.27.4
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test -z "$(git status --porcelain)"
-          git rev-parse HEAD 'HEAD^{tree}'
           brew install poppler
-          brew install --cask basictex
-          export PATH="/Library/TeX/texbin:$PATH"
-          sudo "$(command -v tlmgr)" update --self
-          sudo "$(command -v tlmgr)" install tex-gyre ulem placeins needspace \
-            fvextra framed mdframed ragged2e titlesec truncate newunicodechar \
-            caption booktabs float fancyhdr setspace
-          make gate-native
-          test -z "$(git status --porcelain)"
+          archive="$scratch/tinytex.tar.xz"
+          curl -fsSL -o "$archive" \
+            https://github.com/rstudio/tinytex-releases/releases/download/v2026.12.04/TinyTeX-darwin-v2026.12.04.tar.xz
+          printf '%s  %s\n' \
+            c6b2be2473875aca88d46377b02747ec894e74622179c47c5211841be5be6e73 \
+            "$archive" | shasum -a 256 -c -
+          tar -xJf "$archive" -C "$scratch"
+          texbin="${scratch}/TinyTeX/bin/universal-darwin"
+          export PATH="$texbin:$PATH"
+          "$texbin/tlmgr" update --self
+          "$texbin/tlmgr" install fvextra truncate newunicodechar
+          test "$(command -v xelatex)" = "$texbin/xelatex"
+          test "$(command -v xdvipdfmx)" = "$texbin/xdvipdfmx"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain || echo failed)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          gate_status=0
+          make gate-native || gate_status=$?
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain || echo failed)"
+          exit "$gate_status"
 
   l2-render-integration:
     name: L2 render integration (ubuntu, optional)
