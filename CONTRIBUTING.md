@@ -149,6 +149,13 @@ for locale selection and fallback.
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `refactor:`.
 - Tests and documentation belong in the same commit as the behaviour.
 - Keep a pull request reviewable, around 400 changed lines; beyond that, split it.
+  A PR dedicated to retiring one component may exceed this guideline only when
+  splitting whole-file deletions would leave an incoherent intermediate state.
+  Include only changes required for that retirement, never independent features.
+  Identify the affected guarantees and preserve or replace those still required.
+  Count deletions under all applicable budgets. The complete diff must fit within
+  review capacity and undergo all required reviews and checks. This exception
+  changes no external RDD or security requirements.
 - Pull requests are squash-merged, so the commit message is the record, not the
   branch history.
 
