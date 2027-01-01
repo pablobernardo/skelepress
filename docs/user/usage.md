@@ -17,8 +17,7 @@ This guide explains how to consume the toolkit from any repository.
 
 ## Examples in this repository
 
-Each example is runnable and demonstrates a different corner of the contract, so
-together they cover it instead of repeating it:
+The examples demonstrate distinct parts of the contract:
 
 | Example | What it shows |
 | --- | --- |
@@ -26,13 +25,10 @@ together they cover it instead of repeating it:
 | `examples/manual/` | Explicit reading order, an original SVG from `media/`, a consumer-owned Lua filter with a visible **CHECK:** marker, and a sample [HTML branding stylesheet](#reader-presets-and-custom-css); also `toc_depth: 3`, `keep_merged_markdown: false`, an explicit `file_prefix` and `document.metadata` |
 | `examples/no-titlepage/` | The smallest valid configuration, rendered in both formats, with `titlepage: false`: the document opens on the table of contents instead of a typeset title page |
 | `examples/documentation/` | The toolkit's own documentation: an explicit reading order over every top-level guide in `docs/` (the navigation `README.md` and `brand/README.md` are deliberately excluded), with `base_dir` at the repository root, no filters and a numbered table of contents |
-| `examples/book-kit/` | One tool, two book shapes: a single-volume project without `series.yaml` and a two-volume series with it, sharing series defaults with per-volume overrides, a `chapter_start` that continues the chapter numbering across volumes, and generated mode files (`\mainmatter`, `\appendix`) so the content files carry no LaTeX markers. See [Books](#books) for the manifest workflow. |
+| `examples/book-kit/` | Reference manifests and content for a standalone volume and a two-volume series, with series defaults, per-volume overrides, continued chapter numbering and generated mode files; runnable with stable 3.x only. See [Books](#books). |
 
-`examples/render-all.sh` renders every example: the four configuration-driven ones
-(`ohmyfake`, `manual`, `no-titlepage` and `documentation`) through
-`skelepress render`,
-and the book example through `skelepress book`, because its volumes are declared
-as manifests rather than as a configuration. The
+`examples/render-all.sh` renders the four configuration-driven examples
+(`ohmyfake`, `manual`, `no-titlepage` and `documentation`). The
 content examples (`ohmyfake`, `manual`, `no-titlepage` and `book-kit`) are
 original and released under CC0: they exercise the toolkit rather than serve
 as product documentation. The `documentation` example renders the repository
@@ -61,28 +57,15 @@ before rendering an unfamiliar project.
 ### Command help
 
 `skelepress help`, `skelepress -h` and `skelepress --help` show the command
-summary, purpose descriptions and how to discover more detail. For book inputs,
-options and examples, run `skelepress book --help` (or `skelepress book -h`).
-Book help follows `SKELEPRESS_LANG` or the process locale; its existing options
-and argument forwarding are unchanged. Other command details are documented in
-this guide; not every command accepts its own `--help` flag.
-
-Book inputs can be one or more volume directories with `manifest.yaml` or series
-directories with `series.yaml`. `--check` validates and emits configurations
-without rendering. By default, output goes to `.skelepress` relative to the
-working directory and the template is the builtin `book`; `--out` and
-`--template` override them.
+summary and purpose descriptions. This guide documents command options; not
+all commands accept their own `--help` flag.
 
 ### Books
 
 Use a [book template](books.md#built-in-book-styles) with an ordinary render
-configuration. For a standalone volume or a series, see
+configuration. To build directly from series or volume manifests, follow the
+[stable 3.x Bookkit workflow](migration.md#bookkit-on-the-development-branch). See
 [Building a book](books.md) for manifest fields, inheritance and style precedence.
-
-```bash
-skelepress book --check examples/book-kit/single   # validate and emit the configurations
-skelepress book --out ../.output examples/book-kit/single examples/book-kit/series
-```
 
 ## Configuration contract
 
@@ -140,7 +123,7 @@ output:
 - Omitted, or `[pdf]`: the typeset PDF described in the rest of this guide.
 - `[epub]`: an EPUB3 publication with the same base name and an `.epub` suffix.
 - `[pdf, epub]` (or the reverse order): both files in one invocation. Formats run in declared order; repeated formats run only once.
-- A generated volume configuration declares the volume's `formats` list — from its `manifest.yaml` or inherited from `series.yaml` — as this field, so the book manifest is a book-level surface, not a second renderer. See [Books](#books).
+- Stable 3.x Bookkit emits a volume's `formats` list — declared in `manifest.yaml` or inherited from `series.yaml` — as `output.formats`.
 - The list must be nonempty and contain only `pdf` and `epub`. The unreleased singular `format` field is rejected; replace `format: epub` with `formats: [epub]`.
 - Preflight checks the union of requirements before rendering: any selection containing PDF requires its TeX engine. Explicit `runtime.required_commands` always apply.
 - After preflight, all formats are attempted even if one fails. Successful files are retained; any failure returns exit 1 and identifies the failed format. This is not an atomic multi-file transaction.
@@ -162,7 +145,12 @@ output:
 
 - With `pandoc.metadata_file` empty, the non-empty `title`, `subtitle`, `publisher`, `author`, `date` and `rights` fields are passed to pandoc as template variables (`-V field=value`) and fill the cover page of `templates/default.tex`.
 - With `pandoc.metadata_file` set, they are **not** passed: the metadata file takes precedence (see 'Contract rules' in `docs/dev/architecture.md`).
-- The output file name is a **slug**: `output.file_prefix` when declared, otherwise `document.title`. Lowercase, ASCII, dashes; accents are transliterated (`Informe Ñandú` becomes `informe-nandu`), so a name never needs quoting and can never escape the output directory. A series volume composes its prefix as `<series-slug>-vol-<n>-<title-slug>`, so one series's files sort together (see [Building a book](books.md)); a single-volume project keeps the title-only prefix.
+- The output file name is a **slug**: `output.file_prefix` when declared, otherwise `document.title`. Lowercase, ASCII, dashes; accents are transliterated (`Informe Ñandú` becomes `informe-nandu`), so a name never needs quoting and can never escape the output directory.
+  Stable 3.x Bookkit groups series files by using this prefix:
+
+  `<series-slug>-vol-<n>-<title-slug>`
+
+  Here `n` is the volume number. A standalone volume keeps the title-only prefix (see [Building a book](books.md)).
 - `pandoc.metadata_file` is **optional**: without it, `document.*` is what reaches the template, so a project needs no side YAML file.
 - `document.language` (`en`, `es`, `pt`, `gl`, `fr`, `de`, `it`, `ca`, `nl`, `da`, `nb`, `sv`) selects the babel language and applies even when a metadata file provides the cover. The default is **English**.
 - `document.titlepage` enables or disables the **typeset title page**. It is a typesetting decision, so it also applies with a metadata file. It does not affect the image cover page: a cover is not a title page, and a document that suppresses the typeset page usually still wants its cover.

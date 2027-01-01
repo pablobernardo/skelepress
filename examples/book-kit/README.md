@@ -13,7 +13,11 @@ convention, the entry rules and the generated mode files — and
 [`docs/user/books.md`](../../docs/user/books.md) is the narrative. This page says what
 this example demonstrates and how to run it.
 
-## Run it
+## Run it (stable 3.x only)
+
+On 4.x development these are reference fixtures, not runnable manifest builds.
+Follow the [migration guide](../../docs/user/migration.md#bookkit-on-the-development-branch)
+and run this example with the stable 3.x CLI.
 
 ```bash
 skelepress book --out ../.output/book-kit single series

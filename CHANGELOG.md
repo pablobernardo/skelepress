@@ -9,6 +9,12 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ## [Unreleased]
 
+### Removed
+
+- 4.x development no longer ships or runs Python Bookkit. `skelepress book`
+  now rejects without writing; stable 3.x still builds manifests. See the
+  [migration guide](docs/user/migration.md#bookkit-on-the-development-branch).
+
 ### Changed
 
 - Native render accepts equivalent physical configuration paths but not

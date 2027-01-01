@@ -12,7 +12,9 @@ The Go CLI exposes help, version, `info --json`, environment-based `locale show`
 configuration validation, and an explicit command-availability check. On macOS
 ARM64 it can publish a controlled local PDF project once, including supported
 PNG and JPEG illustrations. The Go CLI does not install or update the toolkit.
-Bash/Python remains the compatibility reference.
+Bash/Python remains the compatibility reference. Manifest-driven `skelepress book`
+and the Python Bookkit builder are temporarily absent from this branch; use the
+[stable 3.x workflow](docs/user/migration.md#bookkit-on-the-development-branch) for manifests.
 
 ```sh
 go test ./...

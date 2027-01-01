@@ -87,11 +87,14 @@ with tempfile.TemporaryDirectory(prefix="skelepress-rename-") as directory:
           and data["schema_exists"], "info preserves JSON contract with renamed schema", result)
 
     out = work / "book-output"
-    result = run("book", str(root / "examples/book-kit/single"), "--check", "--out", str(out))
-    check(result.returncode == 0 and result.stderr == ""
-          and (out / "single/skelepress.config.yaml").is_file()
-          and not list(out.rglob("pdf.config.yaml")),
-          "book emits only the new configuration filename", result)
+    usage = run("--help").stdout.split("\n\nCommands:", 1)[0]
+    expected = "❌ Unknown command: book\n" + usage + "\n"
+    before = snapshot()
+    results = [run("book", "--help"),
+               run("book", str(root / "examples/book-kit/single"), "--check", "--out", str(out))]
+    check(all((r.returncode, r.stdout, r.stderr) == (1, expected, "") for r in results)
+          and not out.exists() and snapshot() == before,
+          "retired book rejects help and check without emitting either config filename")
 
     # HOME and every install override are isolated; no existing installation is touched.
     old_root = work / ".local/share/pandoc-pdf"

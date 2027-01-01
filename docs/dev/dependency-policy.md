@@ -170,13 +170,17 @@ the question is "is this publication conformant", not "is this diff correct".
 
 ### Current state
 
-The five shipped examples — `book-kit`, `documentation`, `manual`,
-`no-titlepage` and `ohmyfake` — are the acceptance corpus, and it is kept true to
-the tree: an example that is renamed or added changes this list in the same
-change. The four that declare EPUB output (`documentation`, `manual`,
-`no-titlepage`, `ohmyfake`) must pass EPUBCheck 5.4.0 with no errors and no
-warnings on the manual `run_epub_acceptance` job; `book-kit` renders through
-manifests into PDF-only configurations, so that job skips it. The inter-chapter
+In 4.x development, `examples/render-all.sh` runs four configuration-based
+examples: `documentation`, `manual`, `no-titlepage` and `ohmyfake`. Update this
+list when adding or renaming examples. All four declare EPUB output, so the
+manual `run_epub_acceptance` job renders them for EPUBCheck 5.4.0. The target
+is zero errors and warnings; errors fail the job and warnings are logged.
+
+`book-kit` retains its manifests as editorial references. They require the
+stable 3.x builder, absent from 4.x, so the runner excludes them from all
+formats. V4-015 tracks native recovery.
+
+The inter-chapter
 link defect that `documentation` used to report no longer occurs: links between
 selected chapters are rewritten to internal anchors that resolve inside the
 merged publication (#94), and a fragment in the link resolves to the target

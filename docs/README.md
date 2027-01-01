@@ -13,7 +13,7 @@ example in `examples/documentation/` derives its order from that same list.
 | → [`user/install.md`](user/install.md) | How do I install it, and which system dependencies does it need? |
 | [`user/dependencies.md`](user/dependencies.md) | Which optional PDF layout features need additional dependencies? |
 | → [`user/usage.md`](user/usage.md) | How do I configure a repository, run the commands and wire it into CI? |
-| [`user/books.md`](user/books.md) | How do I build a book: the template, manifests, `skelepress book`, the cover and the contents. |
+| [`user/books.md`](user/books.md) | How do I build a book from a configuration, and where is the stable 3.x manifest workflow? |
 | [`user/migration.md`](user/migration.md) | What a consuming repository has to do when a toolkit version changes. |
 
 ## Maintaining the toolkit (`docs/dev/`)

@@ -4,6 +4,22 @@ What a consuming repository has to act on when the toolkit version changes,
 newest first. Toolkit versions and the configuration contract `version` are
 independent.
 
+## Bookkit on the development branch
+
+The Bash CLI rejects `book` without writes. The Python builder is gone;
+there is no Go replacement or automatic fallback. Keep your manifests,
+assets and outputs. For both example layouts in `examples/book-kit/`,
+use the [stable 3.x CLI](install.md#quick-install-from-a-release-recommended-for-end-users)
+instead of direct Python calls. Set `SKELEPRESS_3X` to its executable path:
+
+```bash
+"$SKELEPRESS_3X" book --check examples/book-kit/single
+"$SKELEPRESS_3X" book --out build examples/book-kit/series
+```
+
+Existing configurations still work with `skelepress render -c skelepress.config.yaml`;
+this does not convert manifests.
+
 ## Native PDF chapter discovery
 
 For the native 4.0 PDF planner, use an explicit chapter list if filenames

@@ -22,9 +22,8 @@ update|Check for or install a toolkit release
 doctor|Check dependencies before rendering
 validate-config|Validate a configuration against its schema
 render|Render a validated configuration to PDF, EPUB or HTML
-book|Validate manifests and build volumes or series
 EOF
-  assert_contains "$out" "skelepress book --help" "help points to working detailed book help"
+  assert_not_contains "$out" '(^|[[:space:]])book([[:space:]]|$)' "help does not advertise book"
   assert_contains "$out" "docs/user/usage.md" "help points to other command documentation"
   local alias alias_out
   alias_out="$(mktemp)"

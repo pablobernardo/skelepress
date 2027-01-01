@@ -13,8 +13,9 @@ Use this register as the single index for individually approved breaking changes
 ## DEV-01 Development runtime
 
 **Decision:** The maintainer accepted [ADR 009](adr/009.md) for development
-only. T4 execution remains pending. Keeping executable 3.x paths and selecting
-a YAML reader by host availability would preserve two authorities.
+only. T4.D1b withdraws Bookkit; the rest of the cut remains pending. Keeping
+executable 3.x paths and selecting a YAML reader by host availability would
+preserve two authorities.
 
 **Impact at T4:** callers cannot invoke the Bash entrypoint, import Python
 helpers or select PyYAML/Psych. Use the native executable and its validated
@@ -28,6 +29,19 @@ V4-015 owns Bookkit and V4-016/017 own update and distribution. Native replaceme
 against the [task register](../v4-index.md#task-register) and require its
 contract tests and migration evidence before claiming recovery. At T4 attach
 examples, changelog, version assessment and actual [control results](adr/009.md#required-evidence-before-retiring-controls).
+
+### T4.D1b — Bookkit development withdrawal
+
+The maintainer approved [T4.D1b](../tasks/t4-d1b.md) under DEV-01,
+[ADR 009](adr/009.md) and [ADR 002](adr/002.md) to remove duplicate application
+responsibility. Development rejects `book` as unknown and omits the direct
+builder. The break targets major 4 only; stable 3.x and YAML v1 are unchanged.
+Keep `VERSION` until release preparation. No bridge or release.
+See the [migration and stable commands](../../docs/user/migration.md#bookkit-on-the-development-branch),
+[example fixtures](../../examples/book-kit/README.md) and [changelog](../../CHANGELOG.md#unreleased).
+Require [V4-015 parity evidence](../tasks/v4-015-bookkit.md) before restoring
+the capability. Verify unknown-command rejection without writes and package
+contents against the candidate tree. Require the T4.D1b gates before integration.
 
 ## First publication
 

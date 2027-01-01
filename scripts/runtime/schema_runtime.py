@@ -9,8 +9,7 @@ Two pieces live here so they exist exactly once:
   so no entry point can disagree about which parser is reachable. Without
   either parser it fails with a clear message, and
 * the JSON-Schema-subset validator that applies `schemas/skelepress-config.schema.json`
-  (via `validate-config.py`) and the tool-local contracts under
-  `scripts/tools/bookkit/` (via its `build.py`).
+  via `validate-config.py`.
 
 Supported JSON-Schema subset: `type`, `properties`, `required`,
 `additionalProperties`, `items`, `minItems`, `minLength`, `minimum`, `enum`

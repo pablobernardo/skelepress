@@ -13,7 +13,7 @@ there are no aliases, command shims or fallback configuration loaders.
 
 Rendering and validation still require `-c` / `--config`. The conventional
 filename is `skelepress.config.yaml`; an explicitly supplied path may have any
-filename. Bookkit generates only the conventional filename.
+filename. Stable 3.x Bookkit generates only the conventional filename.
 
 ## Quick install from a release (recommended for end users)
 
@@ -30,8 +30,9 @@ This installs into the managed layout:
 - `~/.local/bin/skelepress`
 
 An installed version carries only what it runs: the CLI, `scripts/runtime`, the
-shipped templates and `filters/`, the schemas and catalogs, the `bookkit` tool,
-plus `VERSION`, `README.md` and `LICENSE`. The repository's own tooling
+shipped templates and `filters/`, the schemas and catalogs, plus `VERSION`,
+`README.md` and `LICENSE`. Stable 3.x also includes the Bookkit builder; the
+4.x development payload retains its schemas, not the builder. The repository's own tooling
 (`scripts/dev` for the documentation and catalog checks, `scripts/delivery` for
 building and installing) is not installed. `scripts/delivery/payload.sh` holds
 that list.

@@ -1,0 +1,15 @@
+# T4.D1b.1 — Retire the Python Bookkit builder
+Integrated base afa1df5fb414e27ebe884b1db77f79929ed0d3a1 (T4.D1a). Functional retirement under CONTRIBUTING (#353); staging only.
+## Specs
+S1. Individual maintainer approval under ADR 009, DEV-01 and ADR 002: temporarily withdraw public `skelepress book` (including --help, --check and --out) and direct scripts/tools/bookkit/build.py together. Remove builder, exclusive dispatch and advertising. Use existing unknown-command rejection without writes, partial generation or fallback. No change to native CLI, stable 3.x, VERSION, config v1 or unrelated behavior.
+S2. Preserve shared readers, schemas, examples, fixtures, editorial assets and historical payload identity. Packages must omit the builder. Keep active safety, validation, preflight, planning, styles, headers, resource and publication controls. Retire only builder-specific checks after mapping mixed cases to surviving tests or V4-015.
+S3. Record development impact, explicit stable migration, examples, changelog and recovery criteria. Preserve order, inheritance, overrides, naming, path and template precedence, metadata, optional/excluded content, per-volume art, acceptance, rejection and atomic outcomes. No replacement, bridge, release or change to independent checkers.
+S4. Verify rejection and package contents, catalogs, docs, conformance, isolated L1, Go verification/race, native PDF gate, independent verification and complete RDD. Count reused work once within the 3,100-line combined D1–D1c limit. No delivery.
+S5. Keep tests/l1/bookkit.sh unchanged as historical source only, outside loading, registration, coverage and product packages. Delete it and the temporary loader exclusion separately in T4.D1b.2 after integration. Keep nine book.help.* keys and Swedish check for separate T4.D1c. V4-015 owns future native Go recovery of books and collections including tools/skelebook outcomes.
+## Tasks
+T1. S1–S5 — Retire builder with consumers and verify staged candidate; inline reuse, parent gates; no commit.
+## Log
+L1. Approved development-only gap for V4-015 to remove duplicate application responsibility. Builder blob 322dd2938828efae4d510a0faf4c13d400bad543; L1 blob 14a78fa194489f7afd25cc5c56f684410e866278. Keep independent style and template tests.
+L2. Preserve integrated V4-015, manifest.yaml (not book.yaml), PDF/EPUB dated reuse and installation safety. Verify rejection with no Python or Ruby on PATH and check distribution against the candidate tree.
+L3. The maintainer separates executable withdrawal from catalog cleanup. Retain unused book.help.* translations and the Swedish whitespace check until T4.D1c after integration. No live help or product caller may expose Bookkit. Preserve catalog parity.
+L4. T4.D1b.1 documentation only: keep V4-015 traceable inside the publication, verify both migration destinations in Markdown, PDF and EPUB, and keep the full series prefix legible. Recheck L1 and the shared loader/registration boundary without changing tests or product code.

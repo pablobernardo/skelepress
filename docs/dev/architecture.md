@@ -172,7 +172,7 @@ skelepress/
       template_runtime.py    # what a pandoc.template value means
       top_level_division_runtime.py  # what a pandoc.top_level_division value means
     tools/
-      bookkit/               # ships: the versioned book tool
+      bookkit/               # schemas and stable 3.x reference; no 4.x development builder
     dev/                     # repository only, never shipped
       check-i18n.py
       check-docs.py

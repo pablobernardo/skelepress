@@ -21,7 +21,7 @@ Report conflicts and request maintainer clarification.
 ## Existing contracts
 - No hardcoded machine paths, client data or consumer-specific structure. CLI must serve humans, CI and automation. Mandatory preflight before rendering. Validate schema before execution.
 - schemas/skelepress-config.schema.json remains authoritative; version is mandatory and independent of toolkit VERSION. No defaults baseline to merge. Existing validator supports type, properties, required, additionalProperties, items, minItems, minLength, minimum, enum and anyOf; extend tests before changing keywords. Preserve safe YAML semantics and Python/Ruby equivalence while legacy remains.
-- Legacy entrypoint bin/skelepress; renderer scripts/runtime/render-native.py; preflight and validate-config in scripts/runtime; schema_runtime shared with bookkit. Do not remove these while legacy tests need them. Legacy tests/run.sh sources tests/l1 area files; register new test functions. Preserve two-consumer-repository acceptance and documented migration.
+- Legacy entrypoint bin/skelepress; renderer scripts/runtime/render-native.py; preflight and validate-config in scripts/runtime; schema_runtime used for configuration validation. Do not remove these while legacy tests need them. Legacy tests/run.sh sources tests/l1 area files; register new test functions. Preserve two-consumer-repository acceptance and documented migration.
 - English code, comments, commits, docs and ODD notes; localized product messages in i18n/locales with matching placeholders. No hardcoded user-facing prose. Machine identifiers and JSON keys are not translated. Preserve historical changelog.
 
 ## Work protocol
