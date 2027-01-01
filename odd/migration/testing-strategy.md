@@ -1,6 +1,6 @@
 # Differential testing strategy
 
-Use the [fixed legacy source and published archives](baseline.md) as separate oracles. Add only the focused public-interface comparison required by each implementing slice; keep `make gate` and the L1/L2/L3 suites. [V4-018](../tasks/v4-018-differential-tests.md) aggregates the [fixture matrix](compatibility-contract.md#fixture-matrix), rather than introducing a second framework or taking ownership of every slice test.
+Use the [fixed legacy source and published archives](baseline.md) as separate oracles. Add only the focused public-interface comparison required by each implementing slice; keep `make gate` and the L1/L2/L3 suites until the [T4 control mapping](adr/009.md#required-evidence-before-retiring-controls) is approved and verified. For ordinary native tests prefer independent expectations with pinned provenance and negative controls; use the live procedure below for targeted historical qualification. [V4-018](../tasks/v4-018-differential-tests.md) aggregates the [fixture matrix](compatibility-contract.md#fixture-matrix), rather than introducing a second framework or taking ownership of every slice test.
 
 ## Minimal execution loop
 

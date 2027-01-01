@@ -2,6 +2,12 @@
 
 Use the [pinned source](baseline.md) for CLI and output comparison, and the separately pinned published archives for delivery. The tables identify **what to compare and who owns the check**, not tests run during baseline capture. The [observed probes](baseline.md#observed-cli-evidence) are the measured subset.
 
+The inventory is a 3.x reference, not a native availability list. Use the
+[development matrix](adr/009.md#contract-matrix) and the bounded contracts
+below. Compare reader behavior against recorded evidence; this does not
+require shipping either reader. Record each approved difference and any
+temporary gap in the [register](breaking-change-register.md).
+
 ## Public command inventory
 
 Bind all comparisons to the public executable and its shipped tools. Preserve the argument grammar, defaults, status, stdout and stderr separately, side effects, and error ordering where callers rely on them. The [usage guide](../../docs/user/usage.md#cli-commands), [book guide](../../docs/user/books.md), and pinned `--help` are the option catalogue; no assumption that all errors use stderr.

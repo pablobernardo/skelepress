@@ -9,9 +9,9 @@ Start with the branch that owns the change and follow the scope in
 | Long-term 3.x maintenance | Existing `3.x`; critical security, data integrity and blocking compatibility patches only |
 | 4.x migration slice | `4.x-dev`, the integration branch; use the [internal plan](odd/migration/README.md) and [ODD index](odd/v4-index.md) |
 
-The setup and command examples below exercise the current legacy toolkit, even
-on `4.x-dev`. The partial Go CLI and internal PDF qualification tool do not
-replace the legacy CLI or its gate. Use the [roadmap](odd/migration/roadmap.md)
+The legacy setup and gate remain required for their current scope.
+`make gate-native` checks first PDF publication on macOS ARM64, not full
+parity. [ADR 009](odd/migration/adr/009.md) does not switch these checks. Use the [roadmap](odd/migration/roadmap.md)
 for functional outcomes and the [V4 index](odd/v4-index.md) for integrated scope.
 Keep internal migration notes out of `docs/` so the published sidebar and
 documentation example keep the same scope and order.
@@ -270,7 +270,7 @@ on PATH in a private fixture, not a sandbox against absolute paths.
 | Evidence | Scope |
 | --- | --- |
 | Required native acceptance | Discovery and explicit YAML, invalid input and occupied destination, source and workspace integrity, retained Markdown and v2 file hashes, ordered body, caption, table, cover and illustration placement, A5, alternating bound margins, contents and folios |
-| Existing Go regressions | Detailed cover geometry, binding and PDF navigation targets (including internal pdfqual); tool-dependent cases can skip. Some renderplan tests still invoke legacy code. |
+| Existing Go regressions | Detailed cover geometry, binding and PDF navigation targets (including internal pdfqual); tool-dependent cases can skip. |
 | Separate qualification | Visual comparison, high-resolution rasterization, larger publications and consumer projects |
 
 For hosted evidence select `run_native_pdf` on the manual CI workflow.
