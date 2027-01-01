@@ -11,6 +11,13 @@ Task notes record evidence at the time of each slice, not necessarily its final 
 the whole task. Pending work remains in scope; blocked work needs a prerequisite
 resolved. Deferred work is outside the active 4.0.0 plan.
 
+## Development transition
+
+T1 native PDF acceptance (#349) and T2 [independent Go tests](tasks/native-test-independence.md)
+(#351) are integrated. [T3](tasks/generational-cutover.md) records
+[ADR 009](migration/adr/009.md). T4 retirement awaits separate authorization;
+T5 consolidation does not replace V4-019 or release acceptance.
+
 ## PDF milestones on macOS ARM64
 
 - **M1:** [Fixture](tasks/v4-013-render-executor.md#m11--minimal-pdf-fixture-contract),

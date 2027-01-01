@@ -6,6 +6,31 @@ PRs. Each should deliver a result that can be verified, reviewed and integrated
 independently, with its tests and documentation. Splitting work does not change
 review obligations.
 
+## Editorial priorities
+
+Advanced PDF comes first. The numbered sections below are outcomes, not
+claims of availability. After [development retirement](adr/009.md), resume
+editorial increments without waiting for all tooling consolidation.
+
+- Extend physical dimensions, margins, binding, pocket formats, front and
+  back covers, automatic composition, navigation, contents, indexes and
+  numbering. Keep safe regeneration distinct from first publication.
+- Separate reusable declarative styles, fonts and text sizes from LaTeX
+  templates. Support custom templates, Mermaid and emoji as verified outcomes.
+- Retain EPUB, HTML with the advanced interactive reader, Bookkit and
+  editorial collections. Replace the functionality of `tools/skelebook`.
+  Prove both volumes of a real series without publisher-specific code or data.
+- Progressively qualify platforms, installation, updates and distribution.
+  Evaluate SkeleSign alongside the future SkeleUpdate assessment; neither is
+  adopted here. Skelepress Studio remains a separate future initiative.
+
+## Consolidation
+
+T5 consolidates residual tests, developer tools, Make targets and CI; advances
+native delivery; and reviews obsolete guidance, sample projects, unused
+translations and fixtures. Prefer one Markdown source for the site and PDF
+manual. Active security and delivery blockers cannot wait for this cleanup.
+
 ## 1. Everyday editorial use
 
 An editor can run `skelepress render` from a compatible local project, or select

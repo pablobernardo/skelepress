@@ -10,6 +10,25 @@ Use this register as the single index for individually approved breaking changes
 - Migration instructions, updated examples, the changelog entry, and toolkit and configuration contract version impacts.
 - Verification commands and results, including compatibility and security coverage where relevant.
 
+## DEV-01 Development runtime
+
+**Decision:** The maintainer accepted [ADR 009](adr/009.md) for development
+only. T4 execution remains pending. Keeping executable 3.x paths and selecting
+a YAML reader by host availability would preserve two authorities.
+
+**Impact at T4:** callers cannot invoke the Bash entrypoint, import Python
+helpers or select PyYAML/Psych. Use the native executable and its validated
+configuration subset, not script paths. Keep 3.x explicitly for unsupported
+commands. No new public grammar, schema version, release or change to stable
+installs here. Public breaks still follow [ADR 002](adr/002.md).
+
+**Temporary gaps:** V4-006/012 own missing CLI forms and public plan output;
+V4-010/012/013 cover adapter, plan and execution gaps for EPUB and HTML;
+V4-015 owns Bookkit and V4-016/017 own update and distribution. Native replacements are incomplete. Track each gap
+against the [task register](../v4-index.md#task-register) and require its
+contract tests and migration evidence before claiming recovery. At T4 attach
+examples, changelog, version assessment and actual [control results](adr/009.md#required-evidence-before-retiring-controls).
+
 ## First publication
 
 **Approval:** [D1–D6](../tasks/native-first-publication.md) under

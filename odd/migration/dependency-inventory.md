@@ -1,5 +1,9 @@
 # Legacy dependency and capability inventory
 
+For development retirement, use the [T4 dependency map](adr/009.md#minimum-coherent-t4-proposal).
+T2 proves the ordinary Go suite can run without the legacy application on
+the qualified host, not that these installation and test consumers are gone.
+
 The shipped application is Bash and Python, with Ruby as a conditional YAML fallback. Pandoc and its format or filter tools are **external publishing engines**, not application interpreters. Before beta.1, the shipped CLI, configuration, publishing orchestration, Bookkit, install and update paths must no longer require Bash, Python, Ruby, or their application helpers. Keep publishing engines for 4.0.0 behind the existing [adapter boundaries](adapter-contracts.md). This is an audit, not a package selection or a claim that the Go prototype implements any of these paths.
 
 Evidence is from the [pinned compatibility references](baseline.md), the integration tree, checked-in declarations, selected upstream terms and [focused checks](../tasks/v4-003-dependency-audit.md). [Dependency policy](../../docs/dev/dependency-policy.md) owns version/update policy; [security model](security-model.md) owns trust and capability controls. An observed requirement is not necessarily a target requirement or proof of platform support.
