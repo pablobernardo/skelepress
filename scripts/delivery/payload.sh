@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
 # What an installation carries, in one place.
 #
-# The packager and the local installer both build a managed tree, and until they
-# shared this list the local one shipped `examples/`, `Makefile` and the whole
-# `scripts/` directory — including the repository tooling — while dropping
-# `LICENSE` and `README.md`. A local install then tested something the release
-# does not ship, which is the one thing an installer must never do.
-#
 # Repository tooling is deliberately absent: `scripts/dev` and
 # `scripts/delivery` are unusable from an installation and are not something a
 # consumer should read as supported.
@@ -32,9 +26,7 @@ SKELEPRESS_SCRIPT_DIRS=(
 # Fills `target` with the payload taken from `root`.
 #
 # `source_mode` decides which content ships:
-#   worktree (default) — the files as they are on disk. A local development
-#                        install exists to exercise uncommitted work, so this is
-#                        what it wants.
+#   worktree (default) — fixtures can exercise uncommitted payload changes.
 #   tracked            — the content of `HEAD`. A published artifact is
 #                        acceptance evidence, so it has to depend on the commit
 #                        and not on who built it: an untracked file inside a

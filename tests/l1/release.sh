@@ -2,25 +2,21 @@
 # release area tests. Sourced by tests/run.sh (not run standalone).
 
 run_installed_regional_locale_test() {
-  local sandbox version version_dir install_output raw catalog diagnostic
+  local sandbox version version_dir raw catalog diagnostic
   sandbox="$(new_test_tmpdir)"
   version="$(<"$ROOT_DIR/VERSION")"
   version_dir="$sandbox/managed/versions/v$version"
-  install_output="$(printf '%s\n' \
-    "✅ Installed skelepress $version from local repo" \
-    "   Binary: $sandbox/bin/skelepress" \
-    "   Managed root: $sandbox/managed" \
-    "   Version dir: $version_dir")"
-  # The release-shaped installer uses the same payload rule as the packager
-  # and points at a managed copy, unlike the development link to the checkout.
-  assert_locale_result "$sandbox" 0 "$install_output"$'\n' '' "local release-shaped installation" \
-    env HOME="$sandbox" SKELEPRESS_INSTALL_HOME="$sandbox/managed" SKELEPRESS_INSTALL_DIR="$sandbox/bin" \
-    SKELEPRESS_REPO_ROOT="$ROOT_DIR" bash "$ROOT_DIR/scripts/delivery/install-local.sh"
-  if [[ "$(readlink "$sandbox/bin/skelepress")" == "$sandbox/managed/current/bin/skelepress" ]] \
-    && [[ "$(readlink "$sandbox/managed/current")" == "$version_dir" ]]; then
-    pass "installed CLI points at the managed payload"
-  else
-    fail "installed CLI should point at the managed payload, not the source"
+  # Use the shared payload rules and exercise the real CLI through fixture links.
+  if ! (
+    source "$ROOT_DIR/scripts/delivery/payload.sh"
+    populate_payload "$version_dir" "$ROOT_DIR" worktree &&
+      mkdir "$sandbox/bin" &&
+      ln -s "$version_dir" "$sandbox/managed/current" &&
+      ln -s "$sandbox/managed/current/bin/skelepress" "$sandbox/bin/skelepress"
+  ); then
+    fail "could not build installed locale payload fixture"
+    rm -rf "$sandbox"
+    return
   fi
   local -a isolated=(env HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config"
     SKELEPRESS_PROJECT_ENV="$sandbox/project.env")

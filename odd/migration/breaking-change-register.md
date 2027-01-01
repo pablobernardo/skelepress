@@ -13,7 +13,7 @@ Use this register as the single index for individually approved breaking changes
 ## DEV-01 Development runtime
 
 **Decision:** The maintainer accepted [ADR 009](adr/009.md) for development
-only. T4.D1b withdraws Bookkit; the rest of the cut remains pending. Keeping
+only. The individual slices below record withdrawals. Keeping
 executable 3.x paths and selecting a YAML reader by host availability would
 preserve two authorities.
 
@@ -29,6 +29,19 @@ V4-015 owns Bookkit and V4-016/017 own update and distribution. Native replaceme
 against the [task register](../v4-index.md#task-register) and require its
 contract tests and migration evidence before claiming recovery. At T4 attach
 examples, changelog, version assessment and actual [control results](adr/009.md#required-evidence-before-retiring-controls).
+
+### T4.D3.2a — Checkout installation withdrawal
+
+The maintainer approved [T4.D3.2a](../tasks/t4-d3-2-local-install.md) under
+DEV-01, [ADR 009](adr/009.md) and [ADR 002](adr/002.md). A checkout no longer
+acts as a managed release or development installer; it cannot activate a
+working tree as a release. Both Make targets and the direct script are absent,
+with no fallback. Existing installations and published 3.x are unchanged.
+This change targets toolkit 4.0 only, with YAML v1 and `VERSION` unchanged.
+Use the [direct Go build example](../../docs/user/install.md#run-the-native-cli-from-a-development-checkout)
+or choose the [pinned 3.x reference](baseline.md) explicitly for historical
+recovery. See [Unreleased](../../CHANGELOG.md#unreleased). The task record
+tracks refusal, installation preservation, and installed-locale evidence.
 
 ### T4.D2 — Draft development withdrawal
 

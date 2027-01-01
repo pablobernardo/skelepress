@@ -1,93 +1,102 @@
 #!/bin/bash
-# install area tests. Sourced by tests/run.sh (not run standalone).
+# Install area tests. Sourced by tests/run.sh (not run standalone).
 
-run_install_local_dev_link_test() {
-  local sandbox
-  sandbox="$(mktemp -d)"
-  local out
-  out="$(mktemp)"
+run_checkout_install_retired_test() {
+  local result message output
+  if ! output=$("$REAL_PYTHON3" - "$ROOT_DIR" <<'PY'
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
 
-  local install_home install_bin
-  install_home="${sandbox}/managed"
-  install_bin="${sandbox}/bin"
+root = Path(sys.argv[1])
+version = (root / "VERSION").read_text().strip()
+installer = Path("scripts/delivery/install-local.sh")
 
-  if SKELEPRESS_INSTALL_HOME="$install_home" SKELEPRESS_INSTALL_DIR="$install_bin" /bin/bash "${ROOT_DIR}/scripts/delivery/install-local.sh" dev >"$out" 2>&1; then
-    pass "install-local dev completes successfully"
-  else
-    fail "install-local dev should complete successfully"
+with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as directory:
+    work = Path(directory)
+    checkout, control, home, tmp = (work / name for name in ("checkout", "control", "home", "tmp"))
+    for path in (checkout / installer.parent, control, home, tmp):
+        path.mkdir(parents=True)
+    shutil.copy2(root / "Makefile", checkout)
+    # Copy only the former entry points. No VERSION or payload is available in
+    # the test checkout, so even the pre-retirement commands cannot install.
+    if os.path.lexists(root / installer):
+        shutil.copy2(root / installer, checkout / installer, follow_symlinks=False)
+
+    managed, launchers = work / "managed", work / "bin"
+    launchers.mkdir()
+    for base in (managed, home / ".local/share/skelepress", home / ".local/share/pandoc-pdf"):
+        for tag in (f"v{version}", f"v{version}-dev", "v0.0.0"):
+            binary = base / "versions" / tag / "bin/skelepress"
+            binary.parent.mkdir(parents=True)
+            binary.write_text(f"preserve {tag}\n")
+            binary.chmod(0o751)
+        (base / "current").symlink_to(f"versions/v{version}")
+    (launchers / "skelepress").symlink_to(managed / "current/bin/skelepress")
+    (launchers / "skelepress-dev").symlink_to(managed / f"versions/v{version}-dev/bin/skelepress")
+    env = dict(PATH=os.defpath, LC_ALL="C", HOME=str(home), TMPDIR=str(tmp),
+               SKELEPRESS_REPO_ROOT=str(checkout), SKELEPRESS_INSTALL_HOME=str(managed),
+               SKELEPRESS_INSTALL_DIR=str(launchers), SKELEPRESS_UPDATE_HOME=str(managed))
+
+    def snapshot():
+        entries = {}
+        for path in work.rglob("*"):
+            info = path.lstat()
+            data = (os.readlink(path) if path.is_symlink() else
+                    path.read_bytes() if stat.S_ISREG(info.st_mode) else None)
+            entries[path.relative_to(work)] = (info.st_mode, info.st_ino, info.st_ctime_ns, data)
+        return entries
+
+    def invoke(args, cwd):
+        result = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
+        return result.returncode, result.stdout, result.stderr
+
+    def reject(args, code=None, scenario=""):
+        before = snapshot()
+        observed = invoke(args, checkout)
+        unchanged = snapshot() == before
+        message = " ".join(map(str, args))
+        if scenario:
+            message += f" ({scenario})"
+            # Make may add its own messages to either stream.
+            diagnostic = "Local checkout installation is unavailable on the 4.x development branch"
+            rejected = observed[0] > 0 and diagnostic in observed[2].splitlines()
+        else:
+            # Compare with this host's missing-file diagnostic.
+            stderr_ok = invoke(args, control) == (code, "", observed[2])
+            rejected = observed[:2] == (code, "") and stderr_ok
+        ok = rejected and unchanged
+        if not ok:
+            display = repr(observed).replace(str(work), "<sandbox>")
+            message += f": got {display}; fixture unchanged={unchanged}"
+        print(f"{0 if ok else 1}\t{message}")
+
+    if (checkout / installer).is_symlink():
+        sys.exit("checkout installer must not be a symlink")
+    for target in ("install-local", "install-local-dev"):
+        command = ["make", target]
+        reject(command, scenario="clean checkout")
+        collision = checkout / target
+        collision.write_text("#!/bin/sh\nexit 0\n")
+        collision.chmod(0o751)
+        reject(command, scenario="existing executable")
+        helper = collision.with_suffix(".sh")
+        collision.rename(helper)
+        reject(command, scenario="only .sh helper")
+        helper.unlink()
+        collision.unlink(missing_ok=True)
+    for args in ([], ["dev"]):
+        reject(["/bin/bash", installer, *args], 127)
+PY
+); then
+    fail "checkout install rejection fixture failed"
+    return 1
   fi
-
-  if [[ -L "${install_bin}/skelepress-dev" ]]; then
-    pass "install-local dev creates skelepress-dev symlink"
-  else
-    fail "install-local dev should create skelepress-dev symlink"
-  fi
-
-  set +e
-  "${install_bin}/skelepress-dev" --version >>"$out" 2>&1
-  local code=$?
-  set -e
-  assert_exit_code "0" "$code" "skelepress-dev symlink is executable"
-  assert_contains "$out" "^skelepress [0-9]+\.[0-9]+\.[0-9]+$" "skelepress-dev reports toolkit version"
-
-  # A development install owns its own directory and leaves the stable one
-  # alone: the managed layout is named after the release tag, with the `v` the
-  # network installer uses, and `current` belongs to releases.
-  local version
-  version="$(cat "${ROOT_DIR}/VERSION")"
-  if [[ -d "${install_home}/versions/v${version}-dev" ]]; then
-    pass "a development install uses a v-prefixed directory of its own"
-  else
-    fail "a development install must land in versions/v${version}-dev"
-  fi
-
-  if [[ -e "${install_home}/current" ]]; then
-    fail "a development install must not repoint the stable current link"
-  else
-    pass "a development install leaves the stable current link alone"
-  fi
-
-  # The local installer builds the released payload, not a copy of the repo, so
-  # a local install cannot test something the artifact does not ship.
-  local payload_dir
-  payload_dir="${install_home}/versions/v${version}-dev"
-  if [[ -e "${payload_dir}/LICENSE" && ! -e "${payload_dir}/examples" \
-    && ! -e "${payload_dir}/Makefile" && ! -e "${payload_dir}/scripts/dev" ]]; then
-    pass "a local install carries the released payload and nothing else"
-  else
-    fail "a local install must carry the released payload, not the repository"
-  fi
-
-  rm -rf "$sandbox"
-  rm -f "$out"
-}
-
-run_install_local_release_layout_test() {
-  local sandbox out
-  sandbox="$(mktemp -d)"
-  out="$(mktemp)"
-
-  local install_home install_bin
-  install_home="${sandbox}/managed"
-  install_bin="${sandbox}/bin"
-
-  set +e
-  SKELEPRESS_INSTALL_HOME="$install_home" SKELEPRESS_INSTALL_DIR="$install_bin" \
-    /bin/bash "${ROOT_DIR}/scripts/delivery/install-local.sh" >"$out" 2>&1
-  local code=$?
-  set -e
-
-  local version
-  version="$(cat "${ROOT_DIR}/VERSION")"
-  assert_exit_code "0" "$code" "a release-shaped local install completes"
-  if [[ -L "${install_home}/current" && -d "${install_home}/versions/v${version}" ]]; then
-    pass "a release-shaped local install uses the v-prefixed tag and sets current"
-  else
-    fail "a release-shaped local install must use versions/v${version} and point current at it"
-  fi
-  assert_contains "$out" "Installed skelepress ${version} from local repo" \
-    "the release-shaped install reports the version it installed"
-
-  rm -rf "$sandbox"
-  rm -f "$out"
+  while IFS=$'\t' read -r result message; do
+    if [[ "$result" == "0" ]]; then pass "$message"; else fail "$message"; fi
+  done <<< "$output"
 }

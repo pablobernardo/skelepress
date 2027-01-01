@@ -182,7 +182,6 @@ skelepress/
     delivery/                # repository only, never shipped
       bootstrap.sh
       install.sh
-      install-local.sh
       package-release.sh
       payload.sh             # the one list of what an installation carries
   schemas/

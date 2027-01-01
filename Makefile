@@ -1,4 +1,4 @@
-.PHONY: bootstrap bootstrap-dry bootstrap-yes bootstrap-ci install-release install-local install-local-dev package-release doctor validate render test epubcheck
+.PHONY: bootstrap bootstrap-dry bootstrap-yes bootstrap-ci install-release package-release doctor validate render test epubcheck
 
 bootstrap:
 	bash scripts/delivery/bootstrap.sh
@@ -15,11 +15,9 @@ bootstrap-ci:
 install-release:
 	bash scripts/delivery/install.sh
 
-install-local:
-	bash scripts/delivery/install-local.sh
-
-install-local-dev:
-	bash scripts/delivery/install-local.sh dev
+.PHONY: install-local install-local-dev
+install-local install-local-dev:
+	@printf '%s\n' 'Local checkout installation is unavailable on the 4.x development branch' >&2; exit 1
 
 package-release:
 	bash scripts/delivery/package-release.sh dist
