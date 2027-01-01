@@ -760,19 +760,10 @@ The renderer exports `PANDOC_MERMAID_BACKGROUND_EXPLICIT` as `1` only when the c
 
 The plan is the verifiable contract of the render: it is what makes it possible to compare render implementations without reading code, and the shipped conformance suite enforces it. Four recorded cases in `tests/conformance/` are compared by `python3 scripts/dev/check-plan-conformance.py` over normalized plans; [the architecture guide](../dev/architecture.md) documents what is normalized and how to add a case.
 
-### Quick drafts without a configuration
+### Loose Markdown files
 
-For loose Markdown files that just need a quick printed PDF — a draft, meeting notes, a single document — `skelepress draft` synthesizes the minimal configuration in memory and runs the same render pipeline:
-
-```bash
-skelepress draft notas.md agenda.md          # -> skeledraft-20261116-174500-0427.pdf
-skelepress draft -t "Contract" doc.md       # manual title, slug-named output
-skelepress draft -o /tmp/out.pdf doc.md     # explicit output path
-```
-
-Defaults are draft defaults, not book defaults: no table of contents, no title page, no numbered sections — just pagination with the toolkit's default template. Without `-t`, the output is named `skeledraft-YYYYMMDD-HHMMSS-NNNN.pdf` (local second-resolution timestamp plus a short random tail), so successive drafts sort by date and never collide — not even two drafts started within the same minute; `-t` names the output from the title slug (`<slug>-draft.pdf`, deterministic: a new draft with the same title replaces the previous one). `-o` places the PDF at the exact path you point it, replacing an existing file there.
-
-All inputs must be existing Markdown files; relative paths are resolved from the directory you run the command from. The synthesized configuration is validated against the same schema contract as any configuration, and the mandatory preflight applies — so a missing `pandoc` or TeX engine fails with the same diagnostics as `render`. The command is fully additive: config-driven `render` behavior is unchanged.
+On 4.x development, use a configuration and `skelepress render -c skelepress.config.yaml`.
+For configuration-free PDFs, see [migration guidance](migration.md#quick-pdfs-on-the-development-branch).
 
 ## Recommended flow
 

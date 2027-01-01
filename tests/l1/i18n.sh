@@ -19,8 +19,8 @@ run_i18n_brazilian_messages_test() {
 
   assert_locale_result "$sandbox" 0 "$help"$'\n' '' "Brazilian Portuguese bootstrap help" \
     env SKELEPRESS_LANG=pt-BR bash "$ROOT_DIR/scripts/delivery/bootstrap.sh" --help
-  assert_locale_result "$sandbox" 1 '' "❌ Arquivo não encontrado: $sandbox/missing.md"$'\n' \
-    "Brazilian Portuguese CLI file diagnostic" env SKELEPRESS_LANG=pt-BR "$CLI" draft "$sandbox/missing.md"
+  assert_locale_result "$sandbox" 1 "❌ Você deve informar -c <skelepress.config.yaml>"$'\n' '' \
+    "Brazilian Portuguese CLI configuration diagnostic" env SKELEPRESS_LANG=pt-BR "$CLI" render
 
   rm -rf "$sandbox"
 }
@@ -64,12 +64,6 @@ run_i18n_catalog_copy_test() {
   else
     fail "French help unexpectedly writes to stderr"
   fi
-  if grep -Fqx '  - draft synthétise une configuration minimale (skeledraft-AAAAMMJJ-HHMMSS-NNNN.pdf par défaut ; -t titre, -o sortie) et exécute le pipeline de rendu standard.' "$sandbox/stdout"; then
-    pass "French help documents the full draft date in year, month and day order"
-  else
-    fail "French help should document skeledraft-AAAAMMJJ-HHMMSS-NNNN.pdf"
-  fi
-
   # Check the raw catalogs: the JSON loader otherwise overwrites repeated keys,
   # and argparse normalizes the spacing in book --help.
   if "${REAL_PYTHON3}" - "$ROOT_DIR/i18n/locales" <<'PY'

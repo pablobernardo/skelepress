@@ -24,6 +24,7 @@ validate-config|Validate a configuration against its schema
 render|Render a validated configuration to PDF, EPUB or HTML
 EOF
   assert_not_contains "$out" '(^|[[:space:]])book([[:space:]]|$)' "help does not advertise book"
+  assert_not_contains "$out" '(^|[[:space:]])draft([[:space:]]|$)' "help does not advertise draft"
   assert_contains "$out" "docs/user/usage.md" "help points to other command documentation"
   local alias alias_out
   alias_out="$(mktemp)"
