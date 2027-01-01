@@ -5,7 +5,6 @@ package renderplan
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -14,36 +13,22 @@ import (
 	"time"
 )
 
-func TestAssemblePlainMarkdownLegacy(t *testing.T) {
-	if testing.Short() {
-		t.Skip("legacy Python comparison")
-	}
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("legacy comparison requires python3")
-	}
+func TestAssemblePlainMarkdownReference(t *testing.T) {
 	root := manualRoot(t)
 	cases := filepath.Join(root, "tests/conformance/cases")
-	// Execute only the reference dry-run and merger, not any rendering engine.
-	const oracle = `import os, runpy, sys
-sys.path.insert(0, os.path.dirname(sys.argv[1]))
-merge = runpy.run_path(sys.argv[1])["merged_markdown"]
-sys.stdout.buffer.write(merge(sys.argv[2:], False).encode("utf-8"))`
+	// Exact UTF-8 bytes from merged_markdown(chapters, False) for minimal.yaml
+	// at a4f03f5cc851eaf76151684322f79bef0dee822b, including all separators.
+	want := []byte("\n# Introduction\n\nA neutral chapter for the render-plan contract.\n\n\n" +
+		"\n# Details\n\nA second chapter makes ordering observable.\n\n\n")
 	for _, tc := range []struct{ name, cwd, selected string }{
 		{"relative from fixture", cases, "minimal.yaml"},
 		{"absolute from elsewhere", t.TempDir(), filepath.Join(cases, "minimal.yaml")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Chdir(tc.cwd)
-			legacy := legacyPDFDryRun(t, root, tc.selected, false)
-			cmd := exec.Command(python, append([]string{"-B", "-c", oracle, filepath.Join(root, "scripts/runtime/render-native.py")}, legacy.Chapters...)...)
-			want, err := cmd.Output()
-			if err != nil {
-				t.Fatal(err)
-			}
 			got, err := LoadPDFMarkdown(tc.selected, root, time.Time{})
 			if err != nil || !bytes.Equal(got, want) {
-				t.Fatalf("got %q, %v; legacy %q", got, err, want)
+				t.Fatalf("got %q, %v; want %q", got, err, want)
 			}
 		})
 	}
