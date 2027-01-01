@@ -39,8 +39,8 @@ run_locale_regional_exact_test() {
       "regional Python lookup for $raw" env SKELEPRESS_LANG="$raw" "$REAL_PYTHON3" \
       "$ROOT_DIR/scripts/runtime/validate-config.py" "$sandbox/missing.yaml" \
       "$ROOT_DIR/schemas/skelepress-config.schema.json"
-    assert_locale_result "$sandbox" 1 '' "❌ Ficheiro não encontrado: $sandbox/missing.md"$'\n' \
-      "European Portuguese CLI file diagnostic for $raw" env SKELEPRESS_LANG="$raw" "$CLI" draft "$sandbox/missing.md"
+    assert_locale_result "$sandbox" 1 "❌ Indique -c <skelepress.config.yaml>"$'\n' '' \
+      "European Portuguese CLI configuration diagnostic for $raw" env SKELEPRESS_LANG="$raw" "$CLI" render
   done
 
   local -a isolated=(env HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config"

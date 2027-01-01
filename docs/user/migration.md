@@ -4,6 +4,21 @@ What a consuming repository has to act on when the toolkit version changes,
 newest first. Toolkit versions and the configuration contract `version` are
 independent.
 
+## Quick PDFs on the development branch
+
+The development Bash CLI rejects `skelepress draft` as an unknown command.
+It does not create a temporary configuration, write a PDF or fall back to 3.x.
+For loose Markdown, keep using a separate stable 3.x installation:
+
+```sh
+skelepress draft -t "Meeting notes" -o notes.pdf notes.md
+```
+
+Choose an unused output path: stable 3.x can replace an existing PDF.
+To migrate, list the files in order in your project configuration, set the
+title and PDF output there and run `skelepress render -c skelepress.config.yaml`.
+Check pagination, title page, numbering and contents settings before publishing.
+
 ## Bookkit on the development branch
 
 The Bash CLI rejects `book` without writes. The Python builder is gone;

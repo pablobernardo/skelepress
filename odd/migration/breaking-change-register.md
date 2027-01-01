@@ -30,6 +30,18 @@ against the [task register](../v4-index.md#task-register) and require its
 contract tests and migration evidence before claiming recovery. At T4 attach
 examples, changelog, version assessment and actual [control results](adr/009.md#required-evidence-before-retiring-controls).
 
+### T4.D2 — Draft development withdrawal
+
+The maintainer approved [T4.D2](../tasks/t4-retire-draft.md) under DEV-01,
+[ADR 009](adr/009.md) and [ADR 002](adr/002.md) to remove temporary YAML
+synthesis and its Bash dispatch. Target major 4 only; stable 3.x, YAML v1 and
+configured render are unchanged. Keep `VERSION` until release preparation.
+See [migration and examples](../../docs/user/migration.md#quick-pdfs-on-the-development-branch)
+and the [changelog](../../CHANGELOG.md#unreleased). Verify unknown-command
+rejection without writes or fallback, localized render errors and packages.
+A future native preview for loose Markdown or Studio could support ordered
+inputs, a title and an explicit destination without synthesizing YAML.
+
 ### T4.D1b — Bookkit development withdrawal
 
 The maintainer approved [T4.D1b](../tasks/t4-d1b.md) under DEV-01,
