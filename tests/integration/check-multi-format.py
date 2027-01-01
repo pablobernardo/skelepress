@@ -136,6 +136,35 @@ if "-o" in sys.argv:
         self.assertFalse((self.root / "out/formats-test.md").exists())
         self.assertEqual(result.stdout.count("Native mode enabled"), 2)
 
+    def test_dated_outputs_survive_config_reuse(self):
+        self.config["output"].update(formats=["pdf", "epub"], suffix="${date:YYYYMMDD}")
+        path = self.root / "skelepress.config.yaml"
+        path.write_text(json.dumps(self.config))
+        (self.root / "sitecustomize.py").write_text("""import datetime, os
+class Fixed(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 11, int(os.environ["TEST_DAY"]), 15, 2, tzinfo=tz)
+datetime.datetime = Fixed
+""")
+        for day in (21, 22):
+            result = subprocess.run(
+                [str(ROOT / "bin/skelepress"), "render", "-c", str(path)],
+                capture_output=True, text=True,
+                env=dict(self.env, PYTHONPATH=str(self.root), TEST_DAY=str(day)))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stderr, "")
+            self.assertEqual(path.read_text(), json.dumps(self.config))
+            for ext in ("pdf", "epub"):
+                name = f"formats-202611{day}.{ext}"
+                self.assertIn(name, result.stdout)
+                artifact = self.root / "out" / name
+                self.assertEqual(artifact.read_text(), "fixture artifact")
+                if day == 21:
+                    artifact.write_text("previous")
+                else:
+                    self.assertEqual((self.root / f"out/formats-20261121.{ext}").read_text(), "previous")
+
     def test_partial_failures_keep_successes_in_both_orders(self):
         for formats in (["pdf", "epub"], ["epub", "pdf"]):
             for failed in formats:
