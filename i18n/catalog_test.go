@@ -1,6 +1,8 @@
 package i18n
 
 import (
+	"maps"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -36,6 +38,16 @@ func TestResolve(t *testing.T) {
 }
 
 func TestShippedCatalogs(t *testing.T) {
+	// Translations can reorder or repeat a named substitution.
+	placeholder := regexp.MustCompile(`\{[a-zA-Z_][a-zA-Z0-9_]*\}`)
+	names := func(message string) map[string]bool {
+		set := make(map[string]bool)
+		for _, name := range placeholder.FindAllString(message, -1) {
+			set[name] = true
+		}
+		return set
+	}
+
 	english, err := English()
 	if err != nil {
 		t.Fatal(err)
@@ -52,9 +64,14 @@ func TestShippedCatalogs(t *testing.T) {
 			if len(messages) != len(english) {
 				t.Errorf("%d messages, want %d", len(messages), len(english))
 			}
-			for key := range english {
-				if _, present := messages[key]; !present {
+			for key, source := range english {
+				message, present := messages[key]
+				if !present {
 					t.Errorf("missing key %q", key)
+					continue
+				}
+				if got, want := names(message), names(source); !maps.Equal(got, want) {
+					t.Errorf("%s placeholders = %v, want %v", key, got, want)
 				}
 			}
 		})

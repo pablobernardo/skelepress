@@ -45,8 +45,15 @@ test:
 	bash tests/run.sh
 
 .PHONY: gate-native
+gate-native: SHELL := /bin/bash
 gate-native:
-	GOENV=off GOFLAGS='' GOTOOLCHAIN=local go test -count=1 -v -tags nativepdf ./tests/native
+	set -eo pipefail; log=$$(mktemp); trap 'rm -f "$$log"' EXIT; \
+	GOENV=off GOFLAGS='' GOTOOLCHAIN=local go test -count=1 -v -tags nativepdf ./tests/native | tee "$$log"; \
+	for name in invalid destination discovery explicit; do \
+		grep -Eq "^[[:space:]]*--- PASS: TestNativePDF/$$name " "$$log" || { \
+			echo "Missing native PDF pass: $$name" >&2; exit 1; \
+		}; \
+	done
 
 # Everything a pull request is verified with, runnable without CI.
 gate:
