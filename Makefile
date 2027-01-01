@@ -44,6 +44,10 @@ render:
 test:
 	bash tests/run.sh
 
+.PHONY: gate-native
+gate-native:
+	GOENV=off GOFLAGS='' GOTOOLCHAIN=local go test -count=1 -v -tags nativepdf ./tests/native
+
 # Everything a pull request is verified with, runnable without CI.
 gate:
 	bash tests/run.sh
