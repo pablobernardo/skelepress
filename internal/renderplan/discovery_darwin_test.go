@@ -4,7 +4,6 @@ package renderplan
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -40,7 +39,7 @@ func discoveryProject(t *testing.T, root string, extraNames ...string) (string, 
 	}, extraNames...) {
 		writeDiscoveryFixture(t, filepath.Join(dir, name), []byte("# Chapter\n"))
 	}
-	// The minimal legacy fixture keeps this test on the public schema and CLI.
+	// Use the same schema-valid fixture as the minimal integration project.
 	data, err := os.ReadFile(filepath.Join(root, "tests/integration/minimal-project/skelepress.config.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,69 +53,85 @@ func discoveryProject(t *testing.T, root string, extraNames ...string) (string, 
 	return project, []byte(cfg)
 }
 
-func legacyPDFDryRun(t *testing.T, root, selected string, noChapters bool) PDFInputs {
-	t.Helper()
-	cmd := exec.Command(filepath.Join(root, "bin/skelepress"), "render", "--dry-run", "--json", "--formats", "pdf", "-c", selected)
-	cmd.Env = append(cmd.Environ(), "SKELEPRESS_LANG=en", "PYTHONDONTWRITEBYTECODE=1")
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	stdout, err := cmd.Output()
-	if stderr.String() != "✅ Config valid\n" {
-		t.Fatalf("legacy stderr = %q; stdout = %q; error = %v", &stderr, stdout, err)
+// Recorded from bin/skelepress render --dry-run --json --formats pdf at
+// a4f03f5cc851eaf76151684322f79bef0dee822b. Substitute only the roots;
+// keep the symlink traversal literal and inject the recorded date below.
+func discoveryReference(root, project string, names ...string) PDFInputs {
+	out := project + "/uncreated/output/ci-minimal-fixed"
+	for i, name := range names {
+		names[i] = project + "/bridge/../chapter files/" + name
 	}
-	if noChapters {
-		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 || string(stdout) != "❌ No chapters found to render\n" {
-			t.Fatalf("legacy no-match stdout = %q, error = %v", stdout, err)
-		}
-		return PDFInputs{}
-	}
-	if err != nil {
-		t.Fatalf("legacy plan: %v; stdout = %q", err, stdout)
-	}
-	var plan struct {
-		Chapters []string
-		Pandoc   struct{ Argv []string }
-	}
-	if err := json.Unmarshal(stdout, &plan); err != nil {
-		t.Fatal(err)
-	}
-	return PDFInputs{Chapters: plan.Chapters, Argv: plan.Pandoc.Argv}
+	return PDFInputs{Chapters: names, Argv: []string{
+		"pandoc", out + ".md", "--pdf-engine=pdflatex", "--template=" + root + "/templates/default.tex",
+		"--lua-filter=" + root + "/filters/inline-code-breaks.lua",
+		"--lua-filter=" + root + "/filters/heading-page-break.lua",
+		"-V", "fig-pos=!htbp", "--resource-path=" + project + "/chapters:" + project,
+		"-V", "title=CI Minimal Render", "-V", "babel-lang=english",
+		"--metadata", "titlepage=true", "-o", out + ".pdf",
+	}}
 }
 
-func TestPDFDiscoveryLegacyDryRun(t *testing.T) {
-	if testing.Short() {
-		t.Skip("legacy CLI integration")
+func manualReference(root string) PDFInputs {
+	manual := root + "/examples/manual"
+	dir := manual + "/chapters/"
+	out := root + "/examples/.output/manual/honest-machine-manual-20270101"
+	return PDFInputs{
+		Chapters: []string{
+			dir + "01-overview.md", dir + "02-installation.md", dir + "03-operation.md",
+			dir + "04-error-codes.md", dir + "05-maintenance.md", dir + "05a-visual-check.md", dir + "06-appendix.md",
+		},
+		Argv: []string{
+			"pandoc", out + ".md", "--pdf-engine=xelatex", "--template=" + root + "/templates/default.tex",
+			"--lua-filter=" + root + "/filters/emoji.lua", "--lua-filter=" + root + "/filters/mermaid.lua",
+			"--lua-filter=" + root + "/filters/inline-code-breaks.lua",
+			"--lua-filter=" + root + "/filters/heading-page-break.lua",
+			"--lua-filter=" + manual + "/filters/mark-check.lua",
+			"--toc", "--toc-depth=3", "--number-sections", "-V", "fig-pos=!htbp",
+			"--resource-path=" + manual + "/chapters:" + manual + "/media:" + manual,
+			"-V", "title=The Honest Machine", "-V", "subtitle=Operator's Manual, first edition",
+			"-V", "publisher=Public Domain Press", "-V", "author=The Example Maintainers",
+			"-V", "date=2026", "-V", "rights=CC0 1.0 Universal — public domain dedication",
+			"--metadata", "keywords=manual, verification, evidence, fictional device",
+			"--metadata", "subject=Example manual for the skelepress toolkit",
+			"-V", "babel-lang=english", "--metadata", "titlepage=true", "-o", out + ".pdf",
+		},
 	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("legacy CLI requires python3")
-	}
+}
+
+func TestPDFDiscoveryReference(t *testing.T) {
+	date := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	long := "chapter-" + strings.Repeat("9", 100) + ".md"
 	root := manualRoot(t)
 	project, cfg := discoveryProject(t, root)
 	mixed, mixedCfg := discoveryProject(t, root, "digit-11.md", garayChapter)
 	outside := t.TempDir()
 	for _, tc := range []struct {
 		name, cwd, config, rejection string
-		chapters, argv               int
+		want                         PDFInputs
 		fixture                      []byte
 		replace                      [2]string
 	}{
-		{name: "ASCII natural", cwd: project, config: "natural.yaml", fixture: cfg, chapters: discoveryFixtureCount, argv: 17},
-		{name: "mixed alphabetical", cwd: mixed, config: "alphabetical.yaml", fixture: mixedCfg, chapters: discoveryFixtureCount + 2, argv: 17,
+		{name: "ASCII natural", cwd: project, config: "natural.yaml", fixture: cfg, want: discoveryReference(root, project,
+			"2-start.md", ".hidden.md", ".md", "A2.md", "a10.md", "chapter-2.md", "chapter-02.md",
+			"chapter-10.md", long, "dangling.md", "dir.md", "linked.md", "space [a] \\ mark.md")},
+		{name: "mixed alphabetical", cwd: mixed, config: "alphabetical.yaml", fixture: mixedCfg, want: discoveryReference(root, mixed,
+			".hidden.md", ".md", "2-start.md", "A2.md", "a10.md", "chapter-02.md", "chapter-10.md",
+			"chapter-2.md", long, "dangling.md", "digit-11.md", garayChapter, "dir.md", "linked.md", "space [a] \\ mark.md"),
 			replace: [2]string{"order: natural", "order: alphabetical"}},
-		{name: "natural rejects Garay digit", cwd: mixed, config: "garay.yaml", fixture: mixedCfg, chapters: discoveryFixtureCount + 2, argv: 17,
+		{name: "natural rejects Garay digit", cwd: mixed, config: "garay.yaml", fixture: mixedCfg,
 			rejection: "pdf_non_ascii_natural_chapter"},
-		{name: "explicit accepts Garay digit", cwd: mixed, config: "garay-explicit.yaml", fixture: mixedCfg, chapters: 2, argv: 17,
+		{name: "explicit accepts Garay digit", cwd: mixed, config: "garay-explicit.yaml", fixture: mixedCfg, want: discoveryReference(root, mixed, garayChapter, "digit-11.md"),
 			replace: [2]string{"explicit_files: []", `explicit_files: ["` + garayChapter + `", "digit-11.md"]`}},
 		{name: "no matches", cwd: project, config: "empty.yaml", fixture: cfg, rejection: "pdf_no_chapters",
 			replace: [2]string{"./bridge//../chapter files", "empty"}},
-		{name: "unsupported glob", cwd: project, config: "unsupported.yaml", fixture: cfg, rejection: "pdf_unsupported_chapter_glob", chapters: 4, argv: 17,
+		{name: "unsupported glob", cwd: project, config: "unsupported.yaml", fixture: cfg, rejection: "pdf_unsupported_chapter_glob",
 			replace: [2]string{`glob: "*.md"`, `glob: "chapter-*.md"`}},
-		{name: "format-selected explicit chapters", cwd: project, config: "mixed-explicit.yaml", fixture: cfg, chapters: 4, argv: 17,
+		{name: "format-selected explicit chapters", cwd: project, config: "mixed-explicit.yaml", fixture: cfg, want: discoveryReference(root, project,
+			"chapter-10.md", "chapter-2.md", ".hidden.md", "chapter-10.md"),
 			replace: [2]string{"explicit_files: []", `explicit_files: [chapter-10.md, {file: missing.md, formats: [epub]}, {file: chapter-2.md, formats: [epub, pdf]}, {file: .hidden.md}, {file: chapter-10.md, formats: [pdf]}]`}},
 		{name: "all explicit chapters excluded", cwd: project, config: "excluded.yaml", fixture: cfg, rejection: "pdf_no_chapters",
 			replace: [2]string{"explicit_files: []", `explicit_files: [{file: missing.md, formats: [epub, html]}]`}},
-		{name: "explicit manual", cwd: root, config: "examples/manual/skelepress.config.yaml", chapters: 7, argv: 37},
+		{name: "explicit manual", cwd: root, config: "examples/manual/skelepress.config.yaml", want: manualReference(root)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			absolute := filepath.Join(tc.cwd, tc.config)
@@ -127,23 +142,10 @@ func TestPDFDiscoveryLegacyDryRun(t *testing.T) {
 				}
 				writeDiscoveryFixture(t, absolute, data)
 			}
-			var want PDFInputs
-			date := time.Now()
+			want := tc.want
 			for i, invocation := range [][2]string{{tc.cwd, tc.config}, {outside, absolute}} {
 				t.Run([]string{"relative", "absolute"}[i], func(t *testing.T) {
 					t.Chdir(invocation[0])
-					legacy := legacyPDFDryRun(t, root, invocation[1], tc.chapters == 0)
-					if tc.fixture == nil && date.Format("20060102") != time.Now().Format("20060102") {
-						t.Skip("manual suffix date crossed midnight")
-					}
-					if len(legacy.Chapters) != tc.chapters || len(legacy.Argv) != tc.argv {
-						t.Fatalf("unexpected legacy plan: %+v", legacy)
-					}
-					if i == 0 {
-						want = legacy
-					} else if !slices.Equal(legacy.Chapters, want.Chapters) || !slices.Equal(legacy.Argv, want.Argv) {
-						t.Fatalf("legacy cwd affected the plan:\nrelative %+v\nabsolute %+v", want, legacy)
-					}
 					got, err := LoadPDF(invocation[1], root, date)
 					if tc.rejection != "" {
 						if err == nil || err.Error() != tc.rejection || got.Chapters != nil || got.Argv != nil {
