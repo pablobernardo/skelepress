@@ -54,8 +54,7 @@ than assumed.
 
 The suite is one process: `tests/run.sh` sources active areas under `tests/l1/`
 (and, for rendering and EPUB, every file in their subject directories) and
-runs them in order. The loader and registration check omit `tests/l1/bookkit.sh`:
-it is historical source, not coverage, pending deletion in T4.D1b.2. There is no per-area flag, so when you touch one area, read
+runs them in order. There is no per-area flag, so when you touch one area, read
 its file and expect the whole suite to tell you what else broke.
 
 ### Opt-in real EPUB reader proof

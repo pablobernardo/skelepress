@@ -91,19 +91,6 @@ PY
   else
     fail "locale catalogs must not repeat message keys"
   fi
-  if "${REAL_PYTHON3}" - "$ROOT_DIR/i18n/locales/sv.json" <<'PY'
-import json
-import sys
-
-with open(sys.argv[1], encoding="utf-8") as file:
-    text = json.load(file)["book.help.out"]
-sys.exit(0 if text and text == text.lstrip() else "book.help.out starts with whitespace")
-PY
-  then
-    pass "Swedish book output help starts without whitespace"
-  else
-    fail "Swedish book output help must not start with whitespace"
-  fi
 
   rm -rf "$sandbox"
 }

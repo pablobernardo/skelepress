@@ -21,8 +21,6 @@ source "${ROOT_DIR}/tests/lib.sh"
 active_areas=()
 for area in "${ROOT_DIR}"/tests/l1/*.sh "${ROOT_DIR}"/tests/l1/*/*.sh; do
   [[ -e "$area" ]] || continue
-  # Historical source only until T4.D1b.2; neither load nor register it.
-  [[ "$area" != "${ROOT_DIR}/tests/l1/bookkit.sh" ]] || continue
   active_areas+=("$area")
   source "$area"
 done
