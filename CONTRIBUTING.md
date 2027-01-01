@@ -256,7 +256,9 @@ gh run view --log
 
 ### Native PDF acceptance (4.x development)
 
-On Darwin ARM64 with local APFS, run `make gate-native` or directly:
+On Darwin ARM64 with local APFS, run `make gate-native`. It requires a pass
+for each named case below, even when Go exits successfully. For diagnostics,
+run the underlying test directly and check all four results manually:
 
 ```sh
 GOENV=off GOFLAGS='' GOTOOLCHAIN=local go test -count=1 -v -tags nativepdf ./tests/native
