@@ -1,6 +1,11 @@
 # bookkit — build books with the skelepress toolkit
 
-`scripts/tools/bookkit/build.py` turns declarative book manifests into
+> **Stable 3.x reference.** The 4.x development payload retains both schemas,
+> but has neither the Python builder nor the `book` command. Use the matching
+> stable installation or checkout for the commands below; see the
+> [migration guide](../../../docs/user/migration.md#bookkit-on-the-development-branch).
+
+The Python builder turns declarative book manifests into
 standard `skelepress.config.yaml` files and renders them through the public
 `skelepress` CLI. It is a shipped, versioned tool: a consuming repository
 uses it as-is instead of writing its own adapter, and the book format it

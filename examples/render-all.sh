@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Render every example from wherever this script is invoked.
+# Render every config-driven example from wherever this script is invoked.
 cd "$(dirname "$0")"
 
 SKELEPRESS_BIN="${SKELEPRESS_BIN:-../bin/skelepress}"
@@ -49,15 +49,3 @@ render_example ohmyfake/skelepress.config.yaml
 render_example no-titlepage/skelepress.config.yaml
 render_example manual/skelepress.config.yaml
 render_example documentation/skelepress.config.yaml
-
-# The book volumes are declared as manifests, and bookkit generates PDF-only
-# configurations for them, so a request that leaves pdf out has nothing to render
-# here. Skipping it is what keeps the EPUB acceptance job free of LaTeX.
-if [[ -z "$FORMATS" || "$FORMATS" == *pdf* ]]; then
-  # The book example declares manifests instead of a configuration, so it goes
-  # through the subcommand that turns them into one config per volume and renders
-  # each: same runner, same CLI, one shape fewer.
-  "$SKELEPRESS_BIN" book --out .output/book-kit book-kit/single book-kit/series
-else
-  echo "→ book-kit skipped: its volumes generate PDF-only configurations"
-fi

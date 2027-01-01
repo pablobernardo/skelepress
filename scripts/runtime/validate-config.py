@@ -2,9 +2,7 @@
 """Contract validator for skelepress.config.yaml.
 
 The YAML loader and the JSON-Schema-subset validator live in the shared
-schema_runtime module so the bookkit tool (scripts/tools/bookkit) applies
-exactly the same rules; this file keeps the pdf-config-specific path checks
-and the CLI contract.
+schema_runtime module; this file keeps the config-specific path checks and CLI contract.
 """
 from __future__ import annotations
 

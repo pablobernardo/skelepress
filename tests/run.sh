@@ -18,8 +18,12 @@ source "${ROOT_DIR}/tests/lib.sh"
 # One file per area, plus one directory per artifact type where the subject
 # count justifies it (render/, epub/). Both levels are sourced here and both
 # are scanned by the registration test.
+active_areas=()
 for area in "${ROOT_DIR}"/tests/l1/*.sh "${ROOT_DIR}"/tests/l1/*/*.sh; do
   [[ -e "$area" ]] || continue
+  # Historical source only until T4.D1b.2; neither load nor register it.
+  [[ "$area" != "${ROOT_DIR}/tests/l1/bookkit.sh" ]] || continue
+  active_areas+=("$area")
   source "$area"
 done
 
@@ -170,21 +174,6 @@ main() {
   run_webp_html_conversion_test
   run_render_formats_override_test
   run_plan_conformance_tests
-  run_bookkit_accented_slug_test
-  run_bookkit_series_prefix_test
-  run_bookkit_single_target_in_series_test
-  run_book_default_output_test
-  run_book_running_headers_test
-  run_bookkit_tests
-  run_bookkit_output_collision_test
-  run_bookkit_toc_separators_test
-  run_bookkit_series_defaults_test
-  run_bookkit_volume_metadata_test
-  run_bookkit_volume_crosscheck_test
-  run_bookkit_series_formats_template_test
-  run_bookkit_template_absolute_path_test
-  run_bookkit_template_resolution_test
-  run_book_command_test
 
   echo ""
   echo "Summary: PASS=${PASS} FAIL=${FAIL}"

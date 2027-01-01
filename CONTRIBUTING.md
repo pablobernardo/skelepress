@@ -52,9 +52,10 @@ working copy.
 put its output in the pull request so the decision to merge is recorded rather
 than assumed.
 
-The suite is one process: `tests/run.sh` sources every area file under `tests/l1/`
+The suite is one process: `tests/run.sh` sources active areas under `tests/l1/`
 (and, for rendering and EPUB, every file in their subject directories) and
-runs them in order. There is no per-area flag, so when you touch one area, read
+runs them in order. The loader and registration check omit `tests/l1/bookkit.sh`:
+it is historical source, not coverage, pending deletion in T4.D1b.2. There is no per-area flag, so when you touch one area, read
 its file and expect the whole suite to tell you what else broke.
 
 ### Opt-in real EPUB reader proof
@@ -210,7 +211,7 @@ Notes:
   command logs, and JSON evidence. Run `python3 tests/integration/test-check-book-styles.py`
   to check rejection cases without TeX.
 
-The assertions under `tests/l1/` are the source of truth for suite coverage.
+The active assertions under `tests/l1/` are the source of truth for suite coverage.
 The suite runs automatically in GitHub Actions on Linux for every pull request
 and push as **L1**. The same suite runs on macOS **weekly and on demand**, not on
 every pull request: hosted macOS capacity can leave a job unacquired for fifteen
