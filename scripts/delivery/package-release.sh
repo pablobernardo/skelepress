@@ -14,8 +14,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# One payload, shared with the local installer: what an installation carries is
-# decided in `payload.sh`, so the artifact and a local install cannot drift.
+# The release artifact and payload fixtures share the rules in `payload.sh`.
 # The packager asks for the committed content, so a file nobody versioned cannot
 # travel and an uncommitted edit cannot change the hash a release is accepted on.
 # shellcheck source=payload.sh

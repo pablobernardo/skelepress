@@ -95,33 +95,6 @@ with tempfile.TemporaryDirectory(prefix="skelepress-rename-") as directory:
     check(all((r.returncode, r.stdout, r.stderr) == (1, expected, "") for r in results)
           and not out.exists() and snapshot() == before,
           "retired book rejects help and check without emitting either config filename")
-
-    # HOME and every install override are isolated; no existing installation is touched.
-    old_root = work / ".local/share/pandoc-pdf"
-    old_root.mkdir(parents=True)
-    marker = old_root / "untouched"
-    marker.write_text("historical installation\n")
-    install_env = dict(env, PANDOC_PDF_INSTALL_HOME=str(work / "old-override"),
-                       PANDOC_PDF_INSTALL_DIR=str(work / "old-bin"))
-    result = subprocess.run(["/bin/bash", str(root / "scripts/delivery/install-local.sh")],
-                            cwd=work, env=install_env, capture_output=True, text=True)
-    check(result.returncode == 0 and result.stderr == ""
-          and (work / ".local/share/skelepress/current/bin/skelepress").is_file()
-          and (work / ".local/bin/skelepress").is_symlink()
-          and not (work / ".local/bin/pandoc-pdf").exists()
-          and not (work / "old-override").exists() and not (work / "old-bin").exists()
-          and marker.read_text() == "historical installation\n",
-          "installer uses new default root, ignores old overrides and creates no shim", result)
-    install_env.update(SKELEPRESS_INSTALL_HOME=str(work / "managed"),
-                       SKELEPRESS_INSTALL_DIR=str(work / "new-bin"))
-    result = subprocess.run(["/bin/bash", str(root / "scripts/delivery/install-local.sh"), "dev"],
-                            cwd=work, env=install_env, capture_output=True, text=True)
-    check(result.returncode == 0 and result.stderr == ""
-          and (work / f"managed/versions/v{version}-dev/bin/skelepress").is_file()
-          and (work / "new-bin/skelepress-dev").is_symlink()
-          and not (work / "new-bin/pandoc-pdf-dev").exists()
-          and not (work / "managed/current").exists(),
-          "installer honors new overrides and preserves separate development layout", result)
 PY
   then
     while IFS=$'\t' read -r result message; do
@@ -159,8 +132,8 @@ BASH
     printf 'Symlink-root probe stderr:\n%s\n' "$(<"${sandbox}/stderr")"
   fi
   assert_exit_code "0" "$code" "rename contract passes through a symlink root"
-  assert_contains "${sandbox}/stdout" '^Summary: PASS=14 FAIL=0$' \
-    "symlink-root probe preserves all fourteen rename assertions"
+  assert_contains "${sandbox}/stdout" '^Summary: PASS=12 FAIL=0$' \
+    "symlink-root probe preserves all twelve retained rename assertions"
   if [[ ! -s "${sandbox}/stderr" ]]; then
     pass "symlink-root probe has empty stderr"
   else

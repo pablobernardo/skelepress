@@ -11,6 +11,9 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ### Removed
 
+- 4.x development removes both managed checkout installation modes. Existing
+  installations and published releases are unchanged. [Build the native CLI
+  directly](docs/user/install.md#run-the-native-cli-from-a-development-checkout).
 - 4.x development removes `skelepress draft`. Use a configured render or
   [keep quick PDFs on stable 3.x](docs/user/migration.md#quick-pdfs-on-the-development-branch).
 - 4.x development no longer ships or runs Python Bookkit. `skelepress book`

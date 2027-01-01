@@ -28,11 +28,11 @@ make test        # the whole suite
 `make bootstrap` installs system dependencies and is slow the first time. For
 everything except an actual render, `make test` needs no extra setup.
 
-For managed local installations, the `skelepress-dev` development symlink and
-bootstrap options (dry-run, non-interactive and CI), see
-[development installation](docs/user/install.md#development-installation-from-the-repo).
-`make install-release` installs the latest published release instead of the
-working copy.
+For bootstrap options (dry-run, non-interactive and CI), see
+[development setup](docs/user/install.md#development-installation-from-the-repo).
+[Build and run the native CLI directly](docs/user/install.md#run-the-native-cli-from-a-development-checkout)
+without a managed install. `make install-release` still installs the latest
+published release, not the working copy.
 
 ## Commands you will use
 
@@ -43,7 +43,6 @@ working copy.
 | `make validate CONFIG=path/to/skelepress.config.yaml` | Validates a configuration against the schema |
 | `make doctor` | Checks the local toolchain |
 | `make epubcheck FILE=path/to/publication.epub` | Validates a finished publication with EPUBCheck. Optional, needs a JVM; see [dependency policy](docs/dev/dependency-policy.md) |
-| `make install-local-dev` | Puts the working copy on `PATH` for manual testing |
 | `python3 scripts/dev/check-i18n.py` | Catalog parity and placeholders |
 | `python3 scripts/dev/check-docs.py` | No document points at something missing |
 

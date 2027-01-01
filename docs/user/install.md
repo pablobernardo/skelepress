@@ -96,30 +96,29 @@ bash scripts/delivery/bootstrap.sh --yes          # non-interactive equivalent
 bash scripts/delivery/bootstrap.sh --ci           # CI equivalent
 ```
 
-## Install from a local repository into the managed layout
+## Run the native CLI from a development checkout
 
-Once the repo is cloned, you can install it into the same layout used by `install-release` (so that `update` works correctly) and additionally create the development symlink:
+4.x development no longer supports `make install-local`, `make install-local-dev`
+or the direct checkout installer. Build and run the native CLI from the repository
+root without changing `PATH` or any managed installation:
 
 ```bash
-make install-local          # versions/v<version> + current + bin, exactly like a release
-make install-local-dev      # versions/v<version>-dev + skelepress-dev -> bin/skelepress of the repo
+go build -o ./skelepress-native ./cmd/skelepress
+./skelepress-native version
 ```
 
-A local install carries **the released payload**, from the same list the packager
-uses, so it exercises what an installation actually receives: no `examples/`, no
-`Makefile` and no repository tooling.
+The native CLI has a limited command set. For release workflows, select an
+existing stable installation or use the [published release](#quick-install-from-a-release-recommended-for-end-users)
+explicitly. For historical checkout installation instructions, consult the
+[pinned 3.x guide](https://github.com/pablobernardo/skelepress/blob/v3.12.0/docs/user/install.md).
+Existing managed versions, `current` and `skelepress-dev` links are not migrated
+or removed.
 
-The directory is named after the release tag, `versions/v<version>`, which is
-what the network installer writes. A development install gets its own
-`versions/v<version>-dev` and **does not touch `current`**: the stable binary
-keeps pointing where it pointed, and `skelepress-dev` is the separate
-development entrypoint.
-
-### Isolated installations for acceptance runs
+## Isolated installations for acceptance runs
 
 Three variables decide where an installation lives, and they are independent:
 
-- `SKELEPRESS_INSTALL_HOME` — managed root used by `scripts/delivery/install.sh` and `make install-local`, and honoured by `skelepress update` as a fallback.
+- `SKELEPRESS_INSTALL_HOME` — managed root used by `scripts/delivery/install.sh` and honoured by `skelepress update` as a fallback.
 - `SKELEPRESS_INSTALL_DIR` — directory that receives the entrypoint symlink, also honoured by `skelepress update` (it beats the `skelepress` found on `PATH`).
 - `SKELEPRESS_UPDATE_HOME` — managed root used by `skelepress update`; it wins over `SKELEPRESS_INSTALL_HOME`.
 
@@ -185,9 +184,9 @@ Option B — use Ruby with stdlib YAML (it ships by default on macOS).
 
 ## Put the CLI on PATH (development)
 
-> **For end users:** use `make install-local`, described in 'Install from a local repository', instead of this section.
-
-This section describes installation for **local development** (from the cloned repo):
+For end users, use a [published release](#quick-install-from-a-release-recommended-for-end-users).
+The manual links below are for testing the legacy CLI from a cloned repo. Do not
+replace a launcher owned by an existing installation.
 
 ```bash
 mkdir -p "$HOME/.local/bin"

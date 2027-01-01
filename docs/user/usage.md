@@ -350,7 +350,7 @@ Layout managed by the updater (default paths):
 Notes:
 
 - `skelepress-dev` is reserved for local development and **does not allow** installation with `update`.
-- The managed root comes from `SKELEPRESS_UPDATE_HOME`, then `SKELEPRESS_INSTALL_HOME` (the variable `install.sh` and `make install-local` already honour), then `~/.local/share/skelepress`.
+- The managed root comes from `SKELEPRESS_UPDATE_HOME`, then `SKELEPRESS_INSTALL_HOME` (also honoured by `install.sh`), then `~/.local/share/skelepress`.
 - The binary directory comes from `--install-dir`, then `SKELEPRESS_INSTALL_DIR`, then the directory of the `skelepress` found on `PATH` when it is writable, then `~/.local/bin`. A declared location beats the `PATH` heuristic: the updater never relocates an installation that declared where it lives.
 
 Useful flags:
