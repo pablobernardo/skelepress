@@ -6,7 +6,6 @@ run_checkout_install_retired_test() {
   if ! output=$("$REAL_PYTHON3" - "$ROOT_DIR" <<'PY'
 import os
 from pathlib import Path
-import re
 import shutil
 import stat
 import subprocess
@@ -56,20 +55,21 @@ with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as direct
         result = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
         return result.returncode, result.stdout, result.stderr
 
-    def reject(args, code, scenario=""):
+    def reject(args, code=None, scenario=""):
         before = snapshot()
         observed = invoke(args, checkout)
         unchanged = snapshot() == before
         message = " ".join(map(str, args))
         if scenario:
             message += f" ({scenario})"
-            stderr_ok = re.fullmatch(
-                r"Makefile:[0-9]+: \*\*\* Local checkout installation is unavailable "
-                r"on the 4\.x development branch\.  Stop\.\n", observed[2]) is not None
+            # Make may add its own messages to either stream.
+            diagnostic = "Local checkout installation is unavailable on the 4.x development branch"
+            rejected = observed[0] > 0 and diagnostic in observed[2].splitlines()
         else:
             # Compare with this host's missing-file diagnostic.
             stderr_ok = invoke(args, control) == (code, "", observed[2])
-        ok = observed[:2] == (code, "") and stderr_ok and unchanged
+            rejected = observed[:2] == (code, "") and stderr_ok
+        ok = rejected and unchanged
         if not ok:
             display = repr(observed).replace(str(work), "<sandbox>")
             message += f": got {display}; fixture unchanged={unchanged}"
@@ -79,14 +79,14 @@ with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as direct
         sys.exit("checkout installer must not be a symlink")
     for target in ("install-local", "install-local-dev"):
         command = ["make", target]
-        reject(command, 2, "clean checkout")
+        reject(command, scenario="clean checkout")
         collision = checkout / target
         collision.write_text("#!/bin/sh\nexit 0\n")
         collision.chmod(0o751)
-        reject(command, 2, "existing executable")
+        reject(command, scenario="existing executable")
         helper = collision.with_suffix(".sh")
         collision.rename(helper)
-        reject(command, 2, "only .sh helper")
+        reject(command, scenario="only .sh helper")
         helper.unlink()
         collision.unlink(missing_ok=True)
     for args in ([], ["dev"]):

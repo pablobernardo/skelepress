@@ -17,7 +17,7 @@ install-release:
 
 .PHONY: install-local install-local-dev
 install-local install-local-dev:
-	$(error Local checkout installation is unavailable on the 4.x development branch)
+	@printf '%s\n' 'Local checkout installation is unavailable on the 4.x development branch' >&2; exit 1
 
 package-release:
 	bash scripts/delivery/package-release.sh dist
