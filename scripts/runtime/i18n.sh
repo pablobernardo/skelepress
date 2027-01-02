@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared i18n runtime for the bash entry points (bin/skelepress, scripts/delivery/bootstrap.sh).
+# Shared i18n runtime for bin/skelepress.
 #
 # Sourced, never executed. Contract: set I18N_ROOT to the toolkit root before
 # sourcing. Optionally set GLOBAL_ENV_FILE / SKELEPRESS_PROJECT_ENV to override

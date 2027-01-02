@@ -30,6 +30,17 @@ against the [task register](../v4-index.md#task-register) and require its
 contract tests and migration evidence before claiming recovery. At T4 attach
 examples, changelog, version assessment and actual [control results](adr/009.md#required-evidence-before-retiring-controls).
 
+### T4.D3.2b — Bootstrap withdrawal
+
+The maintainer approved [T4.D3.2b](../tasks/t4-d3-2b.md) under DEV-01,
+[ADR 009](adr/009.md) and [ADR 002](adr/002.md). Automatic dependency setup
+is temporarily unavailable on 4.x development, with no replacement or
+fallback. The four Make names explicitly refuse without provisioning or
+altering installations. Prepare [dependencies explicitly](../../docs/user/install.md#development-dependency-setup)
+or select stable 3.x separately. Published install, update and CI provisioning
+are unchanged. This targets toolkit 4.0 only; YAML v1 and `VERSION` are unchanged.
+See [Unreleased](../../CHANGELOG.md#unreleased).
+
 ### T4.D3.2a — Checkout installation withdrawal
 
 The maintainer approved [T4.D3.2a](../tasks/t4-d3-2-local-install.md) under

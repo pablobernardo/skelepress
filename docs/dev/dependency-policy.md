@@ -6,7 +6,7 @@ Reduce supply-chain risk by pinning critical runtime versions and keeping an exp
 
 ## Pandoc and TeX: what CI actually runs
 
-Neither is pinned by this repository: `scripts/delivery/bootstrap.sh` and CI install
+Neither is pinned by this repository: CI installs
 whatever the distribution provides, which lags the current release. That has a
 consequence worth stating plainly: **CI can be green while the toolkit is broken
 for anyone on a current Pandoc.**
@@ -50,8 +50,8 @@ evidence. Release preparation must explicitly request and inspect both jobs.
 The template's default prose and mono faces do not contain the six ballot and
 warning symbols of #83 (`☐ ☑ ☒ ✅ ❌ ⚠`). The template maps exactly those glyphs,
 and only those glyphs, to GNU FreeSerif when the font exists (D14 in
-`docs/dev/architecture.md`). This font is an **optional** dependency: the toolkit,
-`bootstrap.sh` and ordinary CI do not install or download it. The opt-in
+`docs/dev/architecture.md`). This font is an **optional** dependency: the toolkit
+and ordinary CI do not install or download it. The opt-in
 `run_release_acceptance` profile installs `fonts-freefont-ttf` only in its
 disposable VM to exercise symbol rendering and retain review evidence. It does
 not change consumer prerequisites or the font-absent degradation below.
@@ -234,8 +234,7 @@ its containment is a deliberate decision (D21 in `docs/dev/architecture.md`):
 ## Pinned critical dependencies
 
 - `@mermaid-js/mermaid-cli@10.9.1`
-  - Usage: `scripts/delivery/bootstrap.sh` (default of `MERMAID_CLI_VERSION`, so a run can
-    override it), L3 workflow in `.github/workflows/ci.yml`.
+  - Usage: rendering jobs in `.github/workflows/ci.yml`.
 
 ### Why this one is a tested version, not an enforced one
 
@@ -247,21 +246,15 @@ not, and `mmdc` then exits non-zero with `Could not find chrome-headless-shell`.
 
 So the contract is the smoke test, not the number:
 
-- **10.9.1** is what the toolkit installs and what CI renders with. It is the
-  version to compare against when reporting a bug.
+- **10.9.1** is what CI renders with. Compare against it when reporting a bug.
 - **Any other version is accepted** if `skelepress doctor` renders its test
   diagram. `doctor` reports the version it found, and on failure prints the two
   fixes from `docs/user/install.md`.
 - **Do not pin a user's system-wide install from this repository.** The
-  remediation for a browserless `mermaid-cli` is documented in `docs/user/install.md`,
-  and `make bootstrap` only warns, because downloading a browser is the user's
-  decision.
+  remediation for a browserless `mermaid-cli` is documented in `docs/user/install.md`.
 
-The pin lives in three places — `scripts/delivery/bootstrap.sh`, `.github/workflows/ci.yml`
-and this list — and they must change together. `ci.yml` carries a comment
-pointing here for exactly that reason.
-- `pyyaml==6.0.2`
-  - Usage: `scripts/delivery/bootstrap.sh` (assisted installation when the YAML parser is missing).
+Keep the workflow pins and this list in sync.
+
 - Python **3.9** (floor, not a pin: any newer interpreter is accepted)
   - Usage: the renderer, `validate-config` and the preflight all run under
     `python3` from `PATH`. The minimum is enforced by `skelepress doctor` and
@@ -278,7 +271,7 @@ pointing here for exactly that reason.
 
 ## Update process
 
-1. Update the pinned version in bootstrap/workflows.
+1. Update the pinned version in the relevant workflows.
 2. Run `tests/run.sh`.
 3. Run the security workflow (`security.yml`).
 4. Update `CHANGELOG.md` (Unreleased) and, when the process itself changes, `docs/dev/releasing.md`.

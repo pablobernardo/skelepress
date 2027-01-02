@@ -1,8 +1,7 @@
 """Optional WebP conversion for the HTML render.
 
 The codec is the system binary `cwebp` (packaged by apt as `webp`, brew as
-`webp`, pacman as `libwebp`, dnf/yum/apk as `libwebp-tools`; the toolkit's
-`bootstrap.sh` installs it). When it is absent the HTML render degrades with
+`webp`, pacman as `libwebp`, dnf/yum/apk as `libwebp-tools`). When it is absent the HTML render degrades with
 a note instead of failing; `skelepress doctor` is the surface that names the
 missing capability before a render.
 

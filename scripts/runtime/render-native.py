@@ -1153,7 +1153,7 @@ def execute_single_plan(plan: dict, reader_styles: list[Style]) -> int:
         )
         if capability_error is not None:
             print(
-                f"⚠️  {t('render.warn.webp_unavailable', 'WebP conversion is enabled but cwebp is unavailable; the HTML embeds the original images. The toolkit bootstrap installs it, or your package manager: apt install webp / brew install webp')}"
+                f"⚠️  {t('render.warn.webp_unavailable', 'WebP conversion is enabled but cwebp is unavailable; the HTML embeds the original images. Install cwebp with your package manager.')}"
             )
         else:
             if skipped:

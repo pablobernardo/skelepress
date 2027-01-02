@@ -37,9 +37,8 @@ See [running-header layout and page exceptions](usage.md#pdf-running-headers).
 ## Optional WebP image conversion
 
 Enable `output.html.image_conversion: true` for the self-contained HTML only
-when the system has the **`cwebp` codec** installed: `make bootstrap`
-(`scripts/delivery/bootstrap.sh`) installs it alongside the other render
-dependencies — the package is `webp` in apt and Homebrew, `libwebp` in pacman,
+when the system has the **`cwebp` codec** installed. Use your package manager:
+the package is `webp` in apt and Homebrew, `libwebp` in pacman,
 `libwebp-tools` in dnf/yum/apk, and the upstream binaries from Google's WebP
 project cover the rest. Nothing is compiled from source.
 

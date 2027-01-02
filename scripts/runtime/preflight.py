@@ -495,7 +495,7 @@ def main() -> None:
     # engine: which(3) decides, no subprocess run. Lax mode may waive it because
     # the render degrades to the original images with a note.
     if needs_webp and not image_runtime.cwebp_available():
-        missing.append(t("doctor.missing.webp", "cwebp for HTML image conversion (bootstrap installs it, or your package manager: apt install webp / brew install webp)"))
+        missing.append(t("doctor.missing.webp", "cwebp for HTML image conversion (install it with your package manager)"))
     mermaid_error = None
     if mermaid_enabled and "mmdc" in required and command_exists("mmdc"):
         mermaid_error = mermaid_smoke_check()
