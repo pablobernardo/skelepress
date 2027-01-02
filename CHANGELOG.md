@@ -11,6 +11,10 @@ The project follows semantic versioning and keeps two versioned contracts:
 
 ### Removed
 
+- 4.x development temporarily withdraws automatic dependency setup. The four
+  bootstrap Make targets refuse without changes to the system or existing
+  installations. See [development dependency setup](docs/user/install.md#development-dependency-setup).
+
 - 4.x development removes both managed checkout installation modes. Existing
   installations and published releases are unchanged. [Build the native CLI
   directly](docs/user/install.md#run-the-native-cli-from-a-development-checkout).

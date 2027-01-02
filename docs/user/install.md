@@ -66,35 +66,13 @@ The skill uses `validate-config`, `doctor` and `render`, preserves existing cont
 and disabled filters, and reports PDF warnings and any missing visual proof. It
 does not author missing documentation or fix the toolkit's known font limitations.
 
-## Development installation (from the repo)
+## Development dependency setup
 
-From the repository root:
-
-```bash
-make bootstrap
-```
-
-This command runs `scripts/delivery/bootstrap.sh`, which:
-
-- detects the operating system,
-- detects a compatible Linux package manager (`apt-get`, `dnf`, `yum`, `pacman`, `zypper`, `apk`),
-- installs common dependencies (macOS/Linux, where possible),
-- ensures a YAML parser is available (PyYAML or Ruby YAML),
-- creates the `skelepress` symlink in `~/.local/bin`,
-- runs `doctor` to verify the environment.
-
-Note: critical dependency versions are managed in `docs/dev/dependency-policy.md`.
-
-Useful options:
-
-```bash
-make bootstrap-dry                       # shows actions without running them
-make bootstrap-yes                       # non-interactive mode
-make bootstrap-ci                        # CI mode (--yes --skip-link)
-bash scripts/delivery/bootstrap.sh --no-install   # only verifies dependencies + symlink
-bash scripts/delivery/bootstrap.sh --yes          # non-interactive equivalent
-bash scripts/delivery/bootstrap.sh --ci           # CI equivalent
-```
+Automatic dependency setup is temporarily unavailable on the 4.x development
+branch. `bootstrap`, `bootstrap-dry`, `bootstrap-yes` and `bootstrap-ci` are
+reserved Make targets that fail without provisioning or changing installations.
+Use the [dependency list](#system-dependencies) to prepare your own toolchain or
+explicitly choose an existing stable installation.
 
 ## Run the native CLI from a development checkout
 
@@ -136,7 +114,7 @@ Install at least:
 - YAML parser: **PyYAML** for Python or **Ruby's stdlib YAML**
 - `curl`
 - `mmdc` (Mermaid CLI)
-- `cwebp` — only for `output.html.image_conversion: true`; `make bootstrap` installs it (the package is `webp` in apt and Homebrew, `libwebp` in pacman, `libwebp-tools` in dnf/yum/apk/zypper; manual instructions at [optional dependencies](dependencies.md#optional-webp-image-conversion)). A render without it degrades to the original images with a note rather than failing.
+- `cwebp` — only for `output.html.image_conversion: true`; see [optional WebP dependencies](dependencies.md#optional-webp-image-conversion). Without it, rendering retains the original images and emits a note.
 - Optional: **GNU FreeSerif**, so the six ballot/warning symbols (`☐ ☑ ☒ ✅ ❌ ⚠`)
   appear in PDF prose and inline code. A full TeX Live/MacTeX install already
   ships it; on Debian/Ubuntu: `sudo apt install fonts-freefont-ttf`. Without it
@@ -172,7 +150,7 @@ Rules that avoid the usual breakage:
 - Install `mermaid-cli` **one** way. Homebrew and npm can both provide `mmdc`; whichever comes first in `PATH` wins, and mixing them is how a working setup becomes "no browser" after an upgrade.
 - After upgrading `mermaid-cli`, its Puppeteer may expect a different browser revision. Repeat the browser install if `skelepress doctor` complains.
 
-`skelepress doctor` verifies this by rendering a test diagram, so the failure surfaces before a long render. `make bootstrap` does the same check at the end of an install: if `mermaid-cli` is present but cannot render, it prints both fixes above. It never downloads a browser on its own, because a silent 200 MB download is not something an installer should decide for you.
+`skelepress doctor` verifies this by rendering a test diagram, so the failure surfaces before a long render.
 
 Option A (recommended) — install PyYAML:
 

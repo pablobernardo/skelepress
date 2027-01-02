@@ -15,6 +15,7 @@ import tempfile
 root = Path(sys.argv[1])
 version = (root / "VERSION").read_text().strip()
 installer = Path("scripts/delivery/install-local.sh")
+bootstrap = Path("scripts/delivery/bootstrap.sh")
 
 with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as directory:
     work = Path(directory)
@@ -26,6 +27,8 @@ with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as direct
     # the test checkout, so even the pre-retirement commands cannot install.
     if os.path.lexists(root / installer):
         shutil.copy2(root / installer, checkout / installer, follow_symlinks=False)
+    if os.path.lexists(root / bootstrap):
+        (checkout / bootstrap).write_text("printf 'unexpected bootstrap execution\\n' >&2\nexit 97\n")
 
     managed, launchers = work / "managed", work / "bin"
     launchers.mkdir()
@@ -55,7 +58,8 @@ with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as direct
         result = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
         return result.returncode, result.stdout, result.stderr
 
-    def reject(args, code=None, scenario=""):
+    def reject(args, code=None, scenario="",
+               diagnostic="Local checkout installation is unavailable on the 4.x development branch"):
         before = snapshot()
         observed = invoke(args, checkout)
         unchanged = snapshot() == before
@@ -63,7 +67,6 @@ with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as direct
         if scenario:
             message += f" ({scenario})"
             # Make may add its own messages to either stream.
-            diagnostic = "Local checkout installation is unavailable on the 4.x development branch"
             rejected = observed[0] > 0 and diagnostic in observed[2].splitlines()
         else:
             # Compare with this host's missing-file diagnostic.
@@ -91,6 +94,24 @@ with tempfile.TemporaryDirectory(prefix="skelepress-retired-install-") as direct
         collision.unlink(missing_ok=True)
     for args in ([], ["dev"]):
         reject(["/bin/bash", installer, *args], 127)
+
+    refusal = "Automatic dependency setup is unavailable on the 4.x development branch"
+    reject(["make"], scenario="default target", diagnostic=refusal)
+    for target in ("bootstrap", "bootstrap-dry", "bootstrap-yes", "bootstrap-ci"):
+        command = ["make", target]
+        reject(command, scenario="clean checkout", diagnostic=refusal)
+        collision = checkout / target
+        collision.mkdir()
+        reject(command, scenario="existing directory", diagnostic=refusal)
+        collision.rmdir()
+        collision.write_text("#!/bin/sh\nexit 0\n")
+        collision.chmod(0o751)
+        reject(command, scenario="existing executable", diagnostic=refusal)
+        helper = collision.with_suffix(".sh")
+        collision.rename(helper)
+        reject(command, scenario="only .sh helper", diagnostic=refusal)
+        helper.unlink()
+    reject(["/bin/bash", bootstrap], 127)
 PY
 ); then
     fail "checkout install rejection fixture failed"

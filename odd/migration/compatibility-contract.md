@@ -24,6 +24,10 @@ Bind all comparisons to the public executable and its shipped tools. Preserve th
 | `book [args...]` | Stable 3.x grammar including `--help`, `--check`, `--out`; standalone/series manifests, per-volume configs, order, naming, formats and output roots. `--check` emits configs but does not render. [Temporarily withdrawn in development](breaking-change-register.md#t4d1b--bookkit-development-withdrawal). | V4-015 |
 | `update [--check]`, `update --to vX.Y.Z`, `update --install-dir <path>` and the [installer](../../docs/user/install.md) | Stable discovery, explicit tag handling, managed-root/bin resolution and environment precedence, archive verification, clean failure, rollback and old executable continuity. Test local/dev install separately from the published install. | V4-016, V4-017; V4-036 owns channel isolation |
 
+On 4.x development, the four former bootstrap Make targets refuse without
+provisioning or changing installations; see the [temporary withdrawal](breaking-change-register.md#t4d32b--bootstrap-withdrawal).
+Use explicit dependency setup; archive installation and update remain separate.
+
 The existing legacy trust model permits trusted configurations and extensions; capturing rejection rules is not approval for new restrictions or for executing untrusted configurations. Verify the [security model](security-model.md) and [security policy](../../.github/SECURITY.md), including path/URL policy, mandatory preflight, missing resources, integrity validation and safe failure. Capture unchanged outputs or untouched install roots on rejection when the public contract promises them. Native subprocess bounds and platform paths are owned by V4-009 and V4-014.
 
 ## Native prototype — initial CLI-01 slice

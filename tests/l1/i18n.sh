@@ -2,23 +2,8 @@
 # i18n area tests. Sourced by tests/run.sh (not run standalone).
 
 run_i18n_brazilian_messages_test() {
-  local sandbox help
+  local sandbox
   sandbox="$(new_test_tmpdir)"
-  help="$(printf '%s\n' \
-    'Instalação de dependências — Skelepress' \
-    '' \
-    'Uso:' \
-    '  scripts/delivery/bootstrap.sh [--dry-run] [--no-install] [--skip-link] [--yes] [--ci]' \
-    '' \
-    'Opções:' \
-    '  --dry-run    Mostra os comandos sem executá-los' \
-    '  --no-install Só verifica as dependências, sem instalá-las' \
-    '  --skip-link  Não cria o link simbólico em ~/.local/bin/skelepress' \
-    '  --yes        Modo não interativo (confirma a instalação automaticamente)' \
-    '  --ci         Atalho para CI: equivalente a --yes --skip-link')"
-
-  assert_locale_result "$sandbox" 0 "$help"$'\n' '' "Brazilian Portuguese bootstrap help" \
-    env SKELEPRESS_LANG=pt-BR bash "$ROOT_DIR/scripts/delivery/bootstrap.sh" --help
   assert_locale_result "$sandbox" 1 "❌ Você deve informar -c <skelepress.config.yaml>"$'\n' '' \
     "Brazilian Portuguese CLI configuration diagnostic" env SKELEPRESS_LANG=pt-BR "$CLI" render
 
@@ -167,27 +152,14 @@ run_shared_i18n_runtime_test() {
   fi
   pass "scripts/runtime/i18n.sh exists"
 
-  local entry
-  for entry in bin/skelepress scripts/delivery/bootstrap.sh; do
-    if grep -q 'scripts/runtime/i18n.sh' "${ROOT_DIR}/${entry}"; then
-      pass "${entry} sources the shared i18n runtime"
-    else
-      fail "${entry} must source scripts/runtime/i18n.sh instead of duplicating locale logic"
-    fi
-    if grep -qE '^resolve_lang\(\) \{|^list_supported_locales\(\) \{' "${ROOT_DIR}/${entry}"; then
-      fail "${entry} still defines its own locale resolution"
-    else
-      pass "${entry} has no local locale resolution"
-    fi
-  done
-
-  local out
-  out="$(mktemp)"
-  if SKELEPRESS_LANG=es bash "${ROOT_DIR}/scripts/delivery/bootstrap.sh" --help >"$out" 2>&1; then
-    pass "bootstrap --help runs with the shared runtime"
+  if grep -q 'scripts/runtime/i18n.sh' "${ROOT_DIR}/bin/skelepress"; then
+    pass "bin/skelepress sources the shared i18n runtime"
   else
-    fail "bootstrap --help should run with the shared runtime"
+    fail "bin/skelepress must source scripts/runtime/i18n.sh instead of duplicating locale logic"
   fi
-  assert_contains "$out" "Bootstrap de instalación" "bootstrap inherits the project language"
-  rm -f "$out"
+  if grep -qE '^resolve_lang\(\) \{|^list_supported_locales\(\) \{' "${ROOT_DIR}/bin/skelepress"; then
+    fail "bin/skelepress still defines its own locale resolution"
+  else
+    pass "bin/skelepress has no local locale resolution"
+  fi
 }

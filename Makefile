@@ -1,16 +1,7 @@
 .PHONY: bootstrap bootstrap-dry bootstrap-yes bootstrap-ci install-release package-release doctor validate render test epubcheck
 
-bootstrap:
-	bash scripts/delivery/bootstrap.sh
-
-bootstrap-dry:
-	bash scripts/delivery/bootstrap.sh --dry-run
-
-bootstrap-yes:
-	bash scripts/delivery/bootstrap.sh --yes
-
-bootstrap-ci:
-	bash scripts/delivery/bootstrap.sh --ci
+bootstrap bootstrap-dry bootstrap-yes bootstrap-ci:
+	@printf '%s\n' 'Automatic dependency setup is unavailable on the 4.x development branch' >&2; exit 1
 
 install-release:
 	bash scripts/delivery/install.sh

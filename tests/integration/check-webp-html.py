@@ -273,7 +273,11 @@ class WebpDegradationTest(unittest.TestCase):
     def test_missing_cwebp_degrades_with_a_note(self):
         result = self.render(self.mocked_env())
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("WebP conversion is enabled but cwebp", result.stdout)
+        self.assertIn(
+            "⚠️  WebP conversion is enabled but cwebp is unavailable; the HTML embeds the "
+            "original images. Install cwebp with your package manager.",
+            result.stdout.splitlines(),
+        )
         artifact = next((self.root / "out").glob("*.html"))
         text = artifact.read_text(encoding="utf-8")
         self.assertNotIn("data:image/webp;", text)
@@ -287,7 +291,10 @@ class WebpDegradationTest(unittest.TestCase):
             capture_output=True, text=True, env=env,
         )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("cwebp", result.stdout)
+        self.assertIn(
+            "   - cwebp for HTML image conversion (install it with your package manager)",
+            result.stdout.splitlines(),
+        )
 
         # The configuration built without the option keeps passing here.
         self.config["output"]["html"] = {"reader": True}

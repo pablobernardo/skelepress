@@ -21,15 +21,11 @@ documentation example keep the same scope and order.
 ```bash
 git clone <your fork>
 cd skelepress
-make bootstrap   # pandoc, a TeX engine, mermaid-cli and the Python helpers
 make test        # the whole suite
 ```
 
-`make bootstrap` installs system dependencies and is slow the first time. For
-everything except an actual render, `make test` needs no extra setup.
-
-For bootstrap options (dry-run, non-interactive and CI), see
-[development setup](docs/user/install.md#development-installation-from-the-repo).
+Automatic dependency setup is unavailable on 4.x development. For actual
+renders, prepare the [publishing dependencies](docs/user/install.md#system-dependencies).
 [Build and run the native CLI directly](docs/user/install.md#run-the-native-cli-from-a-development-checkout)
 without a managed install. `make install-release` still installs the latest
 published release, not the working copy.
@@ -131,7 +127,7 @@ for locale selection and fallback.
 | The CLI surface | `bin/skelepress` and its catalog keys, then `tests/l1/help.sh`, then `docs/user/usage.md` |
 | Rendering | `scripts/runtime/render-native.py`, plus the checks in `scripts/runtime/preflight.py`; the matching file under `tests/l1/render/` |
 | A filter | `filters/<name>.lua`; a failure must be loud, never silent |
-| Dependencies | `scripts/delivery/bootstrap.sh`, `.github/workflows/`, `docs/dev/dependency-policy.md` |
+| Dependencies | `.github/workflows/`, `docs/dev/dependency-policy.md` |
 | A breaking change | The affected areas, an explicit migration guide when the change reaches a consumer other than the maintainer, updated examples and a `CHANGELOG.md` entry; apply the toolkit and contract version rules in `AGENTS.md` |
 
 [`docs/README.md`](docs/README.md) maps every document to the question it answers.
